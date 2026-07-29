@@ -5,7 +5,7 @@ import {
   fromJsonString,
   toJson,
   toJsonString
-} from "./chunk-RQE5CLH2.js";
+} from "./chunk-RNOTE2SB.js";
 import {
   MethodOptions_IdempotencyLevel,
   base64Decode,
@@ -15,7 +15,7 @@ import {
   fromBinary,
   messageDesc,
   toBinary
-} from "./chunk-5J2BFMBY.js";
+} from "./chunk-3OR2GMTP.js";
 
 // node_modules/@connectrpc/connect/dist/esm/code.js
 var Code;
@@ -3254,4 +3254,4 @@ export {
   runStreamingCall,
   createRouterTransport
 };
-//# sourceMappingURL=chunk-C7ZZOCXU.js.map
+//# sourceMappingURL=chunk-U2K7AXER.js.map

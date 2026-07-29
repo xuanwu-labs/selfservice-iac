@@ -12,7 +12,7 @@ import {
   isFieldSet,
   protoCamelCase,
   toBinary
-} from "./chunk-5J2BFMBY.js";
+} from "./chunk-3OR2GMTP.js";
 
 // node_modules/@bufbuild/protobuf/dist/esm/codegenv2/embed.js
 function embedFileDesc(file) {
@@ -318,4 +318,4 @@ export {
   scalarTypeScriptType,
   scalarJsonType
 };
-//# sourceMappingURL=chunk-4QD57P37.js.map
+//# sourceMappingURL=chunk-2FWLYUUM.js.map

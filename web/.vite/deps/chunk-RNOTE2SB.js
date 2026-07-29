@@ -27,7 +27,7 @@ import {
   scalarZeroValue,
   toBinary,
   writeField
-} from "./chunk-5J2BFMBY.js";
+} from "./chunk-3OR2GMTP.js";
 
 // node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/timestamp_pb.js
 var file_google_protobuf_timestamp = fileDesc("Ch9nb29nbGUvcHJvdG9idWYvdGltZXN0YW1wLnByb3RvEg9nb29nbGUucHJvdG9idWYiKwoJVGltZXN0YW1wEg8KB3NlY29uZHMYASABKAMSDQoFbmFub3MYAiABKAVChQEKE2NvbS5nb29nbGUucHJvdG9idWZCDlRpbWVzdGFtcFByb3RvUAFaMmdvb2dsZS5nb2xhbmcub3JnL3Byb3RvYnVmL3R5cGVzL2tub3duL3RpbWVzdGFtcHBi+AEBogIDR1BCqgIeR29vZ2xlLlByb3RvYnVmLldlbGxLbm93blR5cGVzYgZwcm90bzM");
@@ -1510,4 +1510,4 @@ export {
   merge,
   isUnknownEnum
 };
-//# sourceMappingURL=chunk-RQE5CLH2.js.map
+//# sourceMappingURL=chunk-RNOTE2SB.js.map
