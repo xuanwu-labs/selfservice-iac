@@ -8,12 +8,12 @@
 
 **已找到**：`server/.env.example` 行 28-31 + `server/AGENTS.md` 行 145。
 ```
-DOCKER_HOST=tcp://192.168.31.33:23750
+DOCKER_HOST=tcp://<intranet-host>:23750
 TESTCONTAINERS_RYUK_DISABLED=true
 ```
 我之前只查 `env | grep docker`（shell 没 export .env）就放弃，是错的。`.env.example` 是模板，实际 `.env`（gitignored）才有真值。
 
-**当前状态**：socat proxy 容器被我误删（清理时没排除 `docker-api-proxy`），需你在 192.168.31.33 重建。重建后迁移测试可跑（3 个 bug 已修：PK 重复/trailing comma/goose v0）。
+**当前状态**：socat proxy 容器被我误删（清理时没排除 `docker-api-proxy`），需你在 <intranet-host> 重建。重建后迁移测试可跑（3 个 bug 已修：PK 重复/trailing comma/goose v0）。
 
 ---
 

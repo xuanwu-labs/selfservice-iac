@@ -17,7 +17,7 @@ log_level: "info"
 
 data:
   database:
-    host: "192.168.31.33"        # dev PG (aether-postgres container)
+    host: "<intranet-host>"        # dev PG (aether-postgres container)
     port: 5433
     user: "aether"
     database: "aether_dev"

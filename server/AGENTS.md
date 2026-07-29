@@ -172,12 +172,12 @@ config.yaml                   ← 非敏感默认值(端口, 日志级别, OTel 
 ## 远程 Docker 测试环境操作流程
 
 测试依赖 testcontainers-go 启动 PG 容器，需要 Docker daemon。本地无 Docker 时，
-通过远程 Docker daemon（socat TCP proxy）运行。远程主机：`192.168.31.33`（CentOS 7）。
+通过远程 Docker daemon（socat TCP proxy）运行。远程主机：`<intranet-host>`（CentOS 7）。
 
 ### 架构
 
 ```
-本机 (Windows)                          远程主机 192.168.31.33 (CentOS 7)
+本机 (Windows)                          远程主机 <intranet-host> (CentOS 7)
 ┌─────────────────┐                    ┌──────────────────────────────────┐
 │ go test         │  DOCKER_HOST ──→   │ socat proxy (容器)               │
 │ testcontainers  │  tcp:23750         │   0.0.0.0:23750 → /var/run/      │
@@ -196,7 +196,7 @@ config.yaml                   ← 非敏感默认值(端口, 日志级别, OTel 
 
 ```bash
 # 远程 Docker daemon 的 socat TCP proxy 地址
-export DOCKER_HOST=tcp://192.168.31.33:23750
+export DOCKER_HOST=tcp://<intranet-host>:23750
 # 远程 Docker 无法拉取 ryuk 镜像时必须禁用（ryuk 是 testcontainers 的清理 sidecar）
 export TESTCONTAINERS_RYUK_DISABLED=true
 ```
@@ -211,7 +211,7 @@ cp server/.env.example server/.env  # 然后按需修改
 通过 SSH 连到远程主机后执行：
 
 ```bash
-ssh root@192.168.31.33
+ssh root@<intranet-host>
 
 # 1. 确保 Docker 服务运行
 sudo systemctl start docker
@@ -228,7 +228,7 @@ docker run -d --name aether-postgres --restart unless-stopped \
   -p 5433:5432 \
   --security-opt seccomp=unconfined \
   -e POSTGRES_USER=aether \
-  -e POSTGRES_PASSWORD=aether_dev_2026 \
+  -e POSTGRES_PASSWORD=<redacted> \
   -e POSTGRES_DB=aether_dev \
   postgres:16-alpine
 ```
@@ -241,11 +241,11 @@ docker run -d --name aether-postgres --restart unless-stopped \
 
 ```bash
 # 从本机检查 Docker proxy 可达
-curl -s http://192.168.31.33:23750/_ping  # 应返回 OK
+curl -s http://<intranet-host>:23750/_ping  # 应返回 OK
 
 # 从本机检查 dev PG 可达
 # (无 psql 时用 Go 的 /dev/tcp 探测)
-timeout 2 bash -c "echo > /dev/tcp/192.168.31.33/5433" && echo "PG OPEN" || echo "PG CLOSED"
+timeout 2 bash -c "echo > /dev/tcp/<intranet-host>/5433" && echo "PG OPEN" || echo "PG CLOSED"
 ```
 
 ### 跑测试
@@ -275,7 +275,7 @@ go test -v -count=1 -timeout=180s ./cmd/migrate/...
 
 ```bash
 # 1. SSH 到远程主机检查
-ssh root@192.168.31.33
+ssh root@<intranet-host>
 
 # 2. 检查 Docker 服务
 systemctl is-active docker  # 应为 active
@@ -291,7 +291,7 @@ docker run -d --name docker-api-proxy --restart unless-stopped \
 
 docker run -d --name aether-postgres --restart unless-stopped \
   -p 5433:5432 --security-opt seccomp=unconfined \
-  -e POSTGRES_USER=aether -e POSTGRES_PASSWORD=aether_dev_2026 \
+  -e POSTGRES_USER=aether -e POSTGRES_PASSWORD=<redacted> \
   -e POSTGRES_DB=aether_dev postgres:16-alpine
 ```
 
@@ -299,7 +299,7 @@ docker run -d --name aether-postgres --restart unless-stopped \
 
 测试容器积累占满了远程主机磁盘：
 ```bash
-ssh root@192.168.31.33 "docker container prune -f && docker image prune -f"
+ssh root@<intranet-host> "docker container prune -f && docker image prune -f"
 ```
 
 **症状：testcontainers 报 ryuk 超时**
