@@ -85,7 +85,7 @@
 
 **现象**：MVP 凭据密文用 AES-256-GCM 加密后存 DB `credentials.secret_blob`，密钥来自 `AETHER_SECRET_KEY` env。
 
-**根因**：D23 要求"DB 不存明文，仅存引用"，但 MVP 没有 Vault/KMS。AES-GCM 内嵌 SecretStore 是 doc 04 line 388 写明的 "embedded secret store" fallback。
+**根因**：D23 要求"DB 不存明文，仅存引用"，但 MVP 没有 Vault/KMS。AES-GCM 内嵌 SecretStore 是 docs/06 §2 + docs/06a Day-0 前置项写明的 "平台内嵌 secret store 至少一种可用" fallback。
 
 **临时方案**：`AETHER_SECRET_KEY` 缺失时启动随机生成 + WARN（dev only，重启后旧密文解不开）；生产 MUST 设置该 env。
 

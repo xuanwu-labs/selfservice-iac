@@ -68,7 +68,7 @@
 
 ### Requirement: AES-GCM SecretStore（MVP fallback）
 
-MVP MUST 用 AES-256-GCM 内嵌 SecretStore 作为密文存储 fallback（doc 04 line 388 "embedded secret store"）；Phase 2 平滑迁移到 Vault/KMS（secret_ref 列预留）。
+MVP MUST 用 AES-256-GCM 内嵌 SecretStore 作为密文存储 fallback（docs/06 §2 + docs/06a Day-0 前置项"平台内嵌 secret store 至少一种可用"）；Phase 2 平滑迁移到 Vault/KMS（secret_ref 列预留）。
 
 #### Scenario: 密钥来自环境变量
 
@@ -89,6 +89,8 @@ MVP MUST 用 AES-256-GCM 内嵌 SecretStore 作为密文存储 fallback（doc 04
 **THEN** `Decrypt(blob, aad="state|<name>")` 因 AAD mismatch 失败（GCM tag 校验不过）。
 
 ### Requirement: 删除凭据
+
+平台 MUST 拒绝删除仍被 state_backends / workspaces / modules / module_sources 引用的凭据，并 MUST 在删除未被引用的凭据成功后写审计日志。
 
 #### Scenario: 删除未被引用的凭据
 

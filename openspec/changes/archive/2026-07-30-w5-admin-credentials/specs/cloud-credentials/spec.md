@@ -1,12 +1,14 @@
 # Capability: cloud-credentials（云账号与凭据管理）
 
-> MODIFIED Requirements
+> ADDED Requirements
 
-本次变更把 doc 06 §4a 设计的"统一 `credentials` 表（kind=git|state|cloud|registry）"从 W2 提案提升为 **MVP 已落地**。原 spec/16 只覆盖云凭据三层模型；本次 MODIFIED 补充 git/state 凭据中心 + AES-GCM fallback + 注入路径改 CloneAuth。
+本次变更把 doc 06 §4a 设计的"统一 `credentials` 表（kind=git|state|cloud|registry）"从 W2 提案提升为 **MVP 已落地**。原 spec/16（在 iac-self-service-platform change 内）只覆盖云凭据三层模型；本次首次发布 cloud-credentials capability 到主 specs/，已合并原三层模型 + 新增 git/state 凭据中心 + AES-GCM fallback + 注入路径改 CloneAuth。
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: 凭据注入 Executor（不入 git/日志/codegen）
+
+平台 MUST 通过显式 `CloneAuth` 参数注入 git 凭据（per-call），MUST NOT 使用全局 env 变量（`os.Setenv("GIT_TOKEN")`）做凭据注入（race-prone）。云凭据路径（kind=cloud）仍按 D23 走占位符 + env 注入子进程，本变更不动。
 
 **变更内容**：注入路径从"env var (GIT_TOKEN/GIT_SSH_COMMAND)"升级为"显式 CloneAuth 参数 + CredentialResolver"，消除全局可变 env（race-prone）。
 
@@ -30,6 +32,8 @@
 
 ### Requirement: 统一 credentials 表（新增子项）
 
+平台 MUST 维护统一 `credentials` 表（kind ∈ cloud|git|state|registry）作为所有外部访问密钥的唯一真相源；MUST NOT 在 state_backends/workspaces/modules 表直接存密钥明文。MVP MUST 用 AES-256-GCM 内嵌 SecretStore 作为密文存储 fallback。
+
 **变更内容**：原 spec/16 只设计 cloud_credentials；本次落地统一 `credentials` 表（kind=cloud|git|state|registry），MVP 用 AES-GCM 内嵌 SecretStore fallback。
 
 #### Scenario: 统一表存所有外部访问密钥（新）
@@ -51,6 +55,8 @@
 **THEN** 响应只有 `has_secret: bool`，不含 secret/secret_blob 字段；日志/error 不含明文。
 
 ### Requirement: 云账号与凭据管理界面（扩展）
+
+Admin 凭据管理界面 MUST 遵循 Apple HIG 委派原则：所有需要凭据的入口（State 后端 / infra-repo / 模块源）MUST 从凭据中心下拉选择，MUST NOT 在本地重复录入。测试连接按钮 MUST 调用真实探测（git ls-remote / S3 HeadBucket），MUST NOT 用 setTimeout 伪造。
 
 **变更内容**：原 spec/16 描述"运维查看凭据列表"；本次扩展为 Apple HIG 两 Tab IA（凭据 + 后端），所有需要凭据的入口（State 后端 / infra-repo / 模块源）从凭据中心委派下拉，不在本地重复录入。
 

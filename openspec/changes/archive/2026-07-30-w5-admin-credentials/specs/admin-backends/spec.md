@@ -38,11 +38,15 @@ infra-repo 配置 MUST 通过 `credential_id` 引用凭据中心（kind=git）�
 
 **THEN** 写入 `workspaces` 表 credential_id 列；后续 WorkspaceManager.Clone 通过 CredentialResolver.ResolveGit 解析明文传 CloneAuth。
 
+> **MVP 范围说明（2026-07-30）**：`workspaces.credential_id` 列已落库（migration 017）且 `SaveWorkspace` RPC 正确写入；但 `WorkspaceManager` 整体尚未在 wire 中接入（`wire_gen.go` 传 `nil` pipeline），所以"下一次 Clone 用新凭据"这一步的实际生效依赖 W2-08 orchestrator 落地。spec 声明的契约是 W2-08 接入后 MUST 满足的，不是当前 MVP 已交付的。
+
 #### Scenario: 改 URL 后立即可用
 
 **WHEN** Admin 改了 remote_url 并选了新凭据保存
 
 **THEN** 下一次 Clone 用新凭据，无 401（消除"token 卡 env 改不动"的旧问题）。
+
+> **MVP 范围说明**：同上，依赖 W2-08。当前 Admin 改 URL + 凭据立即落库；执行环节 W2-08 接入后生效。
 
 ### Requirement: 模块源仓库预设
 

@@ -113,7 +113,7 @@ ALTER TABLE modules ADD COLUMN git_credential_id BIGINT NULL REFERENCES credenti
 |---|---|---|
 | 统一表 vs 多表 | **统一 `credentials`** | doc 06 §4a 已论证：单一 SecretStore / 统一轮换 / 统一审计 / 统一注入路径 |
 | scope_type 字段 | **MVP 不加**（隐式 platform） | 多团队隔离是 Phase 2，提前加列徒增复杂度 |
-| 密文存储 | **AES-GCM 密文落 DB** | D23 要求"DB 不存明文"；MVP 无 Vault，AES-GCM 是 doc 04 line 388 写明的 "embedded secret store" fallback |
+| 密文存储 | **AES-GCM 密文落 DB** | D23 要求"DB 不存明文"；MVP 无 Vault，AES-GCM 是 docs/06 §2 + docs/06a Day-0 写明的 "平台内嵌 secret store" fallback |
 | credential_type | **应用层校验组合** | PG CHECK 难表达 kind↔type 依赖，应用层更清晰 |
 | secret_ref 列 | **预留** | Phase 2 迁 Vault 时只改注入路径，schema 不动 |
 
