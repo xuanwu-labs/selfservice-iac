@@ -1,0 +1,169 @@
+// Package repo — lifecycle.go: orchestrator collaborator implementations.
+//
+// Implements the DB-only interfaces the orchestrator.Pipeline needs:
+//   - RequestStore       (GetRequest, UpdateStatus, UpdatePinnedCommit)
+//   - EventLogger        (LogEvent)
+//   - PlanArtifactStore  (SavePlanResult, GetPlanArtifact)
+//
+// The CodegenInputResolver + PlanCtxResolver live in core/orchestrator/resolver.go
+// (they import codegen + registry, which would create a cycle if placed here).
+// PlanArtifactData is a local value type (NOT terramate.PlanArtifact) to avoid
+// importing core/terramate (which would cycle via runner.go → repo).
+//
+// The SQL mirrors the inline queries in api/connect/lifecycle.go (extracted
+// here so the Pipeline stays DB-agnostic).
+package repo
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
+	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
+)
+
+// LifecycleRepo is the concrete orchestrator collaborator. It wraps a pool and
+// satisfies all 5 interfaces via its methods. Wire constructs it once.
+type LifecycleRepo struct {
+	pool *pgxpool.Pool
+}
+
+// NewLifecycleRepo constructs a LifecycleRepo.
+func NewLifecycleRepo(pool *pgxpool.Pool) *LifecycleRepo {
+	return &LifecycleRepo{pool: pool}
+}
+
+// Compile-time interface checks.
+var _ interface {
+	requestStoreAdapter
+} = (*LifecycleRepo)(nil)
+
+// --- RequestStore ---
+
+// lifecycleRequestColumns mirrors the requestColumns constant in lifecycle.go,
+// kept here so this file is self-contained.
+const lifecycleRequestColumns = `id, catalog_item_id, space_id, env_id, tenant_id, team_id, requester_id,
+	kind, source, status, current_stage, form_values_json, form_hash,
+	resolved_params_json, idempotency_key, pinned_commit, plan_artifact_id,
+	cost_estimate_cents, cost_currency, correlation_id, retry_count, version,
+	layer_rule_set_version_id, created_at, updated_at`
+
+// GetRequest loads a request by ID (RequestStore interface).
+func (r *LifecycleRepo) GetRequest(ctx context.Context, id int64) (generated.Request, error) {
+	rows, err := r.pool.Query(ctx, `SELECT `+lifecycleRequestColumns+` FROM requests WHERE id = $1`, id)
+	if err != nil {
+		return generated.Request{}, err
+	}
+	defer rows.Close()
+	return pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[generated.Request])
+}
+
+// UpdateStatus flips status with optimistic lock (RequestStore interface).
+func (r *LifecycleRepo) UpdateStatus(ctx context.Context, id int64, status string, version int32) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE requests SET status = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+		status, id, version)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("lifecycle: optimistic lock failed for request %d at version %d", id, version)
+	}
+	return nil
+}
+
+// UpdatePinnedCommit sets pinned_commit (RequestStore interface, W7-B).
+func (r *LifecycleRepo) UpdatePinnedCommit(ctx context.Context, id int64, commitSHA string, version int32) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE requests SET pinned_commit = $1, version = version + 1 WHERE id = $2 AND version = $3`,
+		commitSHA, id, version)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("lifecycle: optimistic lock failed for request %d at version %d", id, version)
+	}
+	return nil
+}
+
+// requestStoreAdapter is a phantom type to make the compile-time check read naturally.
+type requestStoreAdapter interface {
+	GetRequest(context.Context, int64) (generated.Request, error)
+	UpdateStatus(context.Context, int64, string, int32) error
+	UpdatePinnedCommit(context.Context, int64, string, int32) error
+}
+
+// --- EventLogger ---
+
+// LogEvent appends a request_events row (EventLogger interface).
+func (r *LifecycleRepo) LogEvent(ctx context.Context, requestID int64, from, to, actor string, contextMap map[string]any) error {
+	stage, _ := contextMap["stage"].(string)
+	if stage == "" {
+		stage = string(contextMap["event"].(string))
+	}
+	_, err := r.pool.Exec(ctx,
+		`INSERT INTO request_events (id, request_id, event_type, stage, from_status, to_status, actor_id, actor_type, message, correlation_id)
+		 VALUES ($1, $2, 'state_transition', $3, $4, $5, $6, 'system', $7, '')`,
+		utils.GenerateID(), requestID, stage, from, to, actor, fmt.Sprintf("%s -> %s", from, to))
+	return err
+}
+
+// RecordEvent implements orchestrator.EventRecorder (used by NewEventLogger).
+// It's the same INSERT as LogEvent but with the EventRecorder signature
+// (*string for from/to, time.Time for occurredAt).
+func (r *LifecycleRepo) RecordEvent(ctx context.Context, requestID int64, fromStatus, toStatus *string, actor string, occurredAt time.Time) error {
+	from, to := "", ""
+	if fromStatus != nil {
+		from = *fromStatus
+	}
+	if toStatus != nil {
+		to = *toStatus
+	}
+	_, err := r.pool.Exec(ctx,
+		`INSERT INTO request_events (id, request_id, event_type, stage, from_status, to_status, actor_id, actor_type, message, correlation_id)
+		 VALUES ($1, $2, 'state_transition', $3, $4, $5, $6, 'system', $7, '')`,
+		utils.GenerateID(), requestID, "pipeline", from, to, actor, fmt.Sprintf("%s -> %s", from, to))
+	return err
+}
+
+// --- PlanArtifactStore ---
+
+// SavePlanResult persists a plan artifact (PlanArtifactStore interface, W7-B Step 8).
+// storage_uri holds the planFile path in the worktree (where terramate wrote it).
+func (r *LifecycleRepo) SavePlanResult(ctx context.Context, requestID int64, planFile, planHash string, resAdd, resChange, resDestroy int32) (int64, error) {
+	id := utils.GenerateID()
+	_, err := r.pool.Exec(ctx,
+		`INSERT INTO plan_artifacts
+		  (id, request_id, status, plan_hash, storage_uri, sha256, size_bytes,
+		   pinned_commit, toolchain_profile_hash, provider_lock_hash, tf_version_sha256,
+		   stack_id, state_key, resources_to_add, resources_to_change, resources_to_destroy,
+		   cost_estimate_cents, created_at)
+		 VALUES ($1, $2, 'ready', $3, $4, $3, 0, '', '', '', '', '', '',
+		   $5, $6, $7, 0, now())`,
+		id, requestID, planHash, planFile, resAdd, resChange, resDestroy)
+	if err != nil {
+		return 0, fmt.Errorf("lifecycle: save plan artifact: %w", err)
+	}
+	// Link the request to this artifact.
+	_, _ = r.pool.Exec(ctx, `UPDATE requests SET plan_artifact_id = $1 WHERE id = $2`, id, requestID)
+	return id, nil
+}
+
+// GetPlanArtifact loads the most recent plan artifact for a request.
+func (r *LifecycleRepo) GetPlanArtifact(ctx context.Context, requestID int64) (planFile, planHash string, err error) {
+	err = r.pool.QueryRow(ctx,
+		`SELECT storage_uri, plan_hash FROM plan_artifacts
+		 WHERE request_id = $1 AND status = 'ready'
+		 ORDER BY created_at DESC LIMIT 1`, requestID).Scan(&planFile, &planHash)
+	if err != nil {
+		return "", "", fmt.Errorf("lifecycle: get plan artifact: %w", err)
+	}
+	return planFile, planHash, nil
+}
+
+// --- (CodegenInputResolver + PlanCtxResolver moved to core/orchestrator/resolver.go) ---
+// They import codegen + registry which would cycle if placed in data/repo.

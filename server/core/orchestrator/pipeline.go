@@ -77,10 +77,12 @@ type EventLogger interface {
 // PlanArtifactStore persists the plan result between the planning stage and
 // the applying stage (the state machine forces a pending_approval wait
 // between them, so the planFile path + hash MUST be durable). W7-B Step 8.
+// Uses primitive params (not a struct) so any package can implement it without
+// importing orchestrator's types.
 type PlanArtifactStore interface {
 	// SavePlanResult stores the plan artifact for a request. Returns the
 	// artifact ID (used for later retrieval / display).
-	SavePlanResult(ctx context.Context, requestID int64, plan *terramate.PlanArtifact) (artifactID int64, err error)
+	SavePlanResult(ctx context.Context, requestID int64, planFile, planHash string, resAdd, resChange, resDestroy int32) (artifactID int64, err error)
 	// GetPlanArtifact loads the most recent plan artifact for a request.
 	// Returns the planFile path + hash so the applying stage can run
 	// `terraform apply <planFile>`.
@@ -289,10 +291,9 @@ func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
 	// W7-B: persist the plan artifact so the applying stage can recover the
 	// planFile path after the pending_approval wait.
 	if p.planStore != nil && result != nil {
-		if _, err := p.planStore.SavePlanResult(ctx, req.ID, result); err != nil {
-			// Persisting the artifact is best-effort for the transition; the plan
-			// itself succeeded. Log + continue (apply will fail later if the
-			// artifact is truly missing).
+		if _, err := p.planStore.SavePlanResult(ctx, req.ID,
+			result.PlanFile, result.PlanHash,
+			result.ResourcesToAdd, result.ResourcesToChange, result.ResourcesToDestroy); err != nil {
 			_ = err
 		}
 	}

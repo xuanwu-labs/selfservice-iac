@@ -16,10 +16,15 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/adapters/git"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/audit"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/identity"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel/pathgenerator"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/workspace"
 	"github.com/xuanwu-labs/selfservice-iac/server/data"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/config"
@@ -97,12 +102,29 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	registryService := registry.NewRegistryService(moduleRepo, gitProvider, contractExtractor, credentialResolver)
 	registryHandler := connect.NewRegistryHandler(registryService, pool)
 
-	// Lifecycle handler: Phase 1 uses nil pipeline/approval — the W2
-	// orchestrator adapters are not yet wired (see workspace.NewManager wire
-	// ambiguity). RPCs that touch the pipeline return INTERNAL until the
-	// adapters land; pure-CRUD RPCs (Get/List/Cancel/GetApprovalRun/...)
-	// work today.
-	lifecycleHandler := connect.NewLifecycleHandler(pool, nil, nil)
+	// W7-B: real Pipeline wiring. Resolves TD-001 (workspace.NewManager wire
+	// ambiguity) by constructing inline (not via wire CLI). This connects the
+	// full chain: codegen → workspace manager → terramate runner → state machine.
+	pathGen := pathgenerator.NewPathGenerator()
+	codeGen := codegen.NewGenerator(pathGen)
+	wsManager := workspace.NewManager(cfg.Workspace.WorktreeRoot, cfg.Workspace.NodeID)
+	execAdapter := terramate.NewExecAdapter(cfg.Terramate.BinaryPath)
+	planApplyRunner := terramate.NewPlanApplyRunner(execAdapter, credentialResolver, cfg.Terramate.TerraformPath)
+	lifecycleRepo := repo.NewLifecycleRepo(pool)
+	orchestratorResolver := orchestrator.NewResolver(pool)
+	eventLogger := orchestrator.NewEventLogger(lifecycleRepo)
+	pipeline := orchestrator.NewPipeline(
+		codeGen,           // CodeGenerator
+		planApplyRunner,   // TerramateRunner
+		wsManager,         // WorkspaceManager
+		lifecycleRepo,     // RequestStore
+		eventLogger,       // EventLogger
+		orchestratorResolver, // CodegenInputResolver
+		lifecycleRepo,     // PlanArtifactStore
+		orchestratorResolver, // PlanCtxResolver
+	)
+	// Lifecycle handler now drives real terraform plan/apply.
+	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, nil)
 
 	// Admin handler writes a row per Create/Delete/Save for compliance via the
 	// shared audit logger (registered on the bus above).
