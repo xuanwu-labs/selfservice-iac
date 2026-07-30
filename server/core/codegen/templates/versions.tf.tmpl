@@ -1,0 +1,55 @@
+{{- /* versions.tf.tmpl — auto-rendered from the module's required_providers.
+   This is the "auto-adapt" the operator asked for: the platform extracts
+   required_providers at registration (terraform-config-inspect) and renders
+   them here as the ROOT module's versions.tf. The module itself MUST NOT ship
+   its own versions.tf (would conflict). Credentials are NEVER rendered here —
+   they come from env at runtime (ALICLOUD_ACCESS_KEY etc).
+*/ -}}
+terraform {
+  {{- if .RequiredCore}}
+  required_version = "{{joinRequiredCore .RequiredCore}}"
+  {{- end}}
+  {{- if .Providers}}
+  required_providers {
+    {{- range .Providers}}
+    {{.LocalName}} = {
+      source  = "{{.Source}}"
+      {{- if .Constraints}}
+      version = "{{joinConstraints .Constraints}}"
+      {{- end}}
+    }
+    {{- end}}
+  }
+  {{- end}}
+}
+{{- range .Providers}}
+{{- if eq .LocalName "alicloud"}}
+{{- if $.Region}}
+
+provider "alicloud" {
+  region = "{{$.Region}}"
+}
+{{- end}}
+{{- else if eq .LocalName "aws"}}
+{{- if $.Region}}
+
+provider "aws" {
+  region = "{{$.Region}}"
+}
+{{- end}}
+{{- else if eq .LocalName "azurerm"}}
+{{- if $.Region}}
+
+provider "azurerm" {
+  features {}
+}
+{{- end}}
+{{- else if eq .LocalName "google"}}
+{{- if $.Region}}
+
+provider "google" {
+  region = "{{$.Region}}"
+}
+{{- end}}
+{{- end}}
+{{- end}}

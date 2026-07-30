@@ -41,7 +41,24 @@ var templateFS embed.FS
 // funcMap is the shared template FuncMap. renderHCL is the only custom
 // function; it turns a Go value into HCL attribute syntax (see hcl.go).
 var funcMap = template.FuncMap{
-	"renderHCL": renderHCLValue,
+	"renderHCL":         renderHCLValue,
+	"joinRequiredCore":  joinSpace, // ["~> 1.0", ">= 1.0.0"] → "~> 1.0 >= 1.0.0"
+	"joinConstraints":   joinSpace, // same helper, version constraints are space-joined
+}
+
+// joinSpace joins a []string with single spaces. Used by versions.tf.tmpl to
+// render version-constraint slices (e.g. ["1.280.0"] → "1.280.0"; ["~> 1.0",
+// ">= 1.0.0"] → "~> 1.0 >= 1.0.0"). Returns "" for nil/empty so the template's
+// {{if .Constraints}} guard still works.
+func joinSpace(parts []string) string {
+	out := ""
+	for i, p := range parts {
+		if i > 0 {
+			out += " "
+		}
+		out += p
+	}
+	return out
 }
 
 // tmplCache caches parsed templates by filename. Parsing is deterministic and
@@ -84,6 +101,10 @@ type CodegenInput struct {
 	Backend       BackendConfig           // remote state backend
 	Dependencies  []DependencyRef         // cross-layer upstream refs
 	ComponentName string                  // module block name, e.g. "rds" | "ecs"
+	// Region is the cloud region for the root provider block (e.g. "cn-hangzhou"
+	// for alicloud). Credentials are NEVER rendered — they come from env at
+	// runtime. Empty = no region in the provider block (env-driven).
+	Region string
 }
 
 // FileSet is the generator's output: repo-relative path → file content.
@@ -180,6 +201,21 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		"SharedVars":        sharedVars,
 	}); err != nil {
 		return nil, fmt.Errorf("codegen: render main.tf: %w", err)
+	}
+
+	// versions.tf — auto-rendered from the module's required_providers (the
+	// "auto-adapt" the operator asked for). required_providers is extracted at
+	// registration via terraform-config-inspect and carried in Contract.Providers.
+	// The module itself MUST NOT ship versions.tf (would conflict). Credentials
+	// are NEVER rendered here — injected via env at runtime.
+	if in.Contract != nil && (len(in.Contract.Providers) > 0 || len(in.Contract.RequiredCore) > 0) {
+		if err := addFile(files, pr.RepoPath, "versions.tf", map[string]any{
+			"Providers":    in.Contract.Providers,
+			"RequiredCore": in.Contract.RequiredCore,
+			"Region":       in.Region,
+		}); err != nil {
+			return nil, fmt.Errorf("codegen: render versions.tf: %w", err)
+		}
 	}
 
 	if err := addFile(files, pr.RepoPath, "backend.tf", map[string]any{
