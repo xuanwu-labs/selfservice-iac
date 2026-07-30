@@ -6,21 +6,41 @@ import { cancelRequest, fetchRequests, type Env, type IaCRequest, type RequestSt
 
 const statusColor: Partial<Record<RequestStatus, string>> = {
   draft: 'default',
+  submitted: 'default',
+  generating: 'cyan',
   code_generated: 'cyan',
+  planning: 'blue',
   plan_ready: 'blue',
   pending_approval: 'orange',
-  applying: 'blue',
+  applying: 'processing',
+  reconciling: 'cyan',
   completed: 'green',
+  succeeded: 'green',
   failed: 'red',
+  failed_retryable: 'volcano',
+  failed_terminal: 'red',
+  rejected: 'red',
+  cancelled: 'default',
+  waiting_manual: 'warning',
 }
 const statusLabel: Partial<Record<RequestStatus, string>> = {
   draft: '草稿',
+  submitted: '已提交',
+  generating: '生成代码中',
   code_generated: '已生成代码',
+  planning: 'Plan 执行中',
   plan_ready: 'Plan 就绪',
   pending_approval: '待审批',
   applying: 'Apply 中',
+  reconciling: '同步中',
   completed: '已完成',
+  succeeded: '已完成',
   failed: '失败',
+  failed_retryable: '失败(可重试)',
+  failed_terminal: '失败(终态)',
+  rejected: '已拒绝',
+  cancelled: '已取消',
+  waiting_manual: '等待人工',
 }
 const envColor: Partial<Record<Env, string>> = { dev: 'green', staging: 'orange', prod: 'red' }
 
@@ -73,8 +93,8 @@ export default function RequestsPage() {
     () => ({
       all: requests.length,
       pending: requests.filter((r) => r.status === 'pending_approval').length,
-      in_progress: requests.filter((r) => ['code_generated', 'plan_ready', 'applying'].includes(r.status)).length,
-      done: requests.filter((r) => ['completed', 'failed'].includes(r.status)).length,
+      in_progress: requests.filter((r) => ['submitted', 'generating', 'code_generated', 'planning', 'plan_ready', 'applying', 'reconciling', 'waiting_manual'].includes(r.status)).length,
+      done: requests.filter((r) => ['completed', 'succeeded', 'failed', 'failed_retryable', 'failed_terminal', 'rejected', 'cancelled'].includes(r.status)).length,
     }),
     [requests],
   )
@@ -84,9 +104,9 @@ export default function RequestsPage() {
       case 'pending':
         return requests.filter((r) => r.status === 'pending_approval')
       case 'in_progress':
-        return requests.filter((r) => ['code_generated', 'plan_ready', 'applying'].includes(r.status))
+        return requests.filter((r) => ['submitted', 'generating', 'code_generated', 'planning', 'plan_ready', 'applying', 'reconciling', 'waiting_manual'].includes(r.status))
       case 'done':
-        return requests.filter((r) => ['completed', 'failed'].includes(r.status))
+        return requests.filter((r) => ['completed', 'succeeded', 'failed', 'failed_retryable', 'failed_terminal', 'rejected', 'cancelled'].includes(r.status))
       default:
         return requests
     }

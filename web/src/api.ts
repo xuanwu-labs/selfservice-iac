@@ -926,6 +926,8 @@ export type RequestStatus =
   | 'failed_terminal'
   | 'plan_ready'
   | 'generating'
+  | 'planning'
+  | 'reconciling'
   | 'failed_retryable'
   | 'rejected'
   | 'cancelled'

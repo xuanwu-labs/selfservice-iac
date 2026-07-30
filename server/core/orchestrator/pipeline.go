@@ -112,6 +112,13 @@ type ApprovalRunCreator interface {
 	CreateApprovalRun(ctx context.Context, requestID int64) error
 }
 
+// StackRecorder upserts a stacks row when a request reaches reconciling
+// (W8 P0-1). Without this, the resource inventory (ListStacks) is permanently
+// empty because no path writes stacks rows.
+type StackRecorder interface {
+	RecordStack(ctx context.Context, req Request) error
+}
+
 // Pipeline drives a single request through its lifecycle stages (design D2,
 // D4). It is constructed once (via wire) and called per request. Each call to
 // Execute resumes from the request's current status and runs forward until it
@@ -127,6 +134,7 @@ type Pipeline struct {
 	planStore    PlanArtifactStore
 	planCtxRes   PlanCtxResolver
 	approvalRun  ApprovalRunCreator
+	stackRecorder StackRecorder
 }
 
 // NewPipeline constructs a Pipeline from its injected collaborators.
@@ -141,17 +149,19 @@ func NewPipeline(
 	planStore PlanArtifactStore,
 	planCtxRes PlanCtxResolver,
 	approvalRun ApprovalRunCreator,
+	stackRecorder StackRecorder,
 ) *Pipeline {
 	return &Pipeline{
-		codegen:     cg,
-		terramate:   tr,
-		workspace:   ws,
-		store:       store,
-		events:      events,
-		resolver:    resolver,
-		planStore:   planStore,
-		planCtxRes:  planCtxRes,
-		approvalRun: approvalRun,
+		codegen:       cg,
+		terramate:     tr,
+		workspace:     ws,
+		store:         store,
+		events:        events,
+		resolver:      resolver,
+		planStore:     planStore,
+		planCtxRes:    planCtxRes,
+		approvalRun:   approvalRun,
+		stackRecorder: stackRecorder,
 	}
 }
 
@@ -218,8 +228,14 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 			continue
 
 		case StatusReconciling:
-			// Phase 1: reconcile is a no-op marker; the apply already
-			// committed state. Close out to succeeded.
+			// W8 P0-1: record the deployed stack so it shows up in the resource
+			// inventory (ListStacks). Best-effort — if recording fails, we still
+			// close out to succeeded (the apply already happened).
+			if p.stackRecorder != nil {
+				if err := p.stackRecorder.RecordStack(ctx, req); err != nil {
+					_ = err
+				}
+			}
 			return p.advance(ctx, req, ReconcileDoneEvent, "pipeline")
 
 		case StatusSucceeded, StatusRejected, StatusCancelled, StatusFailedTerminal:

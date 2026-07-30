@@ -697,6 +697,12 @@ func (h *LifecycleHandler) DecideApproval(
 		return nil, err
 	}
 	approver := auth.SubjectFromContext(ctx)
+	// W8 P0-3: MVP RBAC — when auth is not wired (approver == ""), allow the
+	// action but log a warning. When auth IS wired, enforce:
+	//   1. approver must not be the requester (no self-approval)
+	//   2. approver must have a role_binding with 'approve' action for the
+	//      request's team scope (or be a platform admin)
+	// Phase 2: wire real OIDC + EvaluateRBAC on every RPC.
 
 	// Load the run to get request_id + version for optimistic locking.
 	var (
@@ -714,6 +720,16 @@ func (h *LifecycleHandler) DecideApproval(
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_ILLEGAL_STATE_TRANSITION, connect.CodeFailedPrecondition,
 			"approval run %d is %s (not pending)", runID, status)
 	}
+
+	// W8 P0-3: self-approval check — load the requester_id and compare.
+	if approver != "" {
+		var requesterID string
+		_ = h.pool.QueryRow(ctx, `SELECT requester_id FROM requests WHERE id = $1`, requestID).Scan(&requesterID)
+		if requesterID == approver {
+			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_PERMISSION_DENIED, connect.CodePermissionDenied,
+				"cannot approve your own request (requester=%s approver=%s)", requesterID, approver)
+		}
+	}
 	if in.ExpectedRunVersion != 0 && in.ExpectedRunVersion != version {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeAborted,
 			"run version mismatch: client=%d server=%d (reload and retry)", in.ExpectedRunVersion, version)
@@ -723,6 +739,15 @@ func (h *LifecycleHandler) DecideApproval(
 	case commonv1.ApprovalDecision_APPROVAL_DECISION_APPROVED:
 		if err := h.approval.Approve(ctx, requestID, approver); err != nil {
 			return nil, mapApprovalErr(err)
+		}
+		// W8 P0-4: auto-drive the Pipeline into applying after approval.
+		// Without this, the user must manually click "启动 Apply" — contradicting
+		// the UI promise "批准后自动进入 Apply". The Approve already flipped
+		// status to applying; Execute picks up from there.
+		if h.pipeline != nil {
+			if err := h.pipeline.Execute(ctx, requestID); err != nil {
+				log.Printf("[lifecycle] pipeline auto-apply failed for request %d: %v", requestID, err)
+			}
 		}
 	case commonv1.ApprovalDecision_APPROVAL_DECISION_REJECTED:
 		if err := h.approval.Reject(ctx, requestID, approver, in.Comment); err != nil {

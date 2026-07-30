@@ -154,7 +154,7 @@ export default function ModulesPage() {
     setPublishTarget(mod)
     publishForm.setFieldsValue({
       displayName: mod.name,
-      category: 'database',
+      category: categories[0]?.logicalId || '',
       layer: 'application',
       ownerTeamId: '',
     })

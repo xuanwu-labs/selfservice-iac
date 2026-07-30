@@ -208,4 +208,68 @@ func (r *LifecycleRepo) RecordApprovalDecision(ctx context.Context, requestID in
 }
 
 // --- (CodegenInputResolver + PlanCtxResolver moved to core/orchestrator/resolver.go) ---
+
+// --- StackRecorder (W8 P0-1) ---
+
+// RecordStack upserts a stacks row when a request reaches reconciling.
+// Joins catalog_items + layer + request to build the stack identity.
+// This is what makes the resource inventory (ListStacks) show deployed resources.
+func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) error {
+	// Resolve catalog item details for the stack identity.
+	var (
+		layerLogicalID, componentName string
+	)
+	err := r.pool.QueryRow(ctx,
+		`SELECT layer_logical_id, COALESCE(component_name, display_name)
+		 FROM catalog_items WHERE id = $1`, req.CatalogItemID).
+		Scan(&layerLogicalID, &componentName)
+	if err != nil {
+		return fmt.Errorf("lifecycle: record stack: resolve catalog item: %w", err)
+	}
+
+	// Build stack identity (simplified — Phase 2 uses PathGenerator).
+	stackID := fmt.Sprintf("%s-%s-%s", layerLogicalID, componentName, req.EnvID)
+	repoPath := fmt.Sprintf("%s/%s-%s", layerLogicalID, componentName, req.EnvID)
+	stateKey := repoPath
+	slug := slugifyStack(componentName)
+
+	id := utils.GenerateID()
+	_, err = r.pool.Exec(ctx,
+		`INSERT INTO stacks
+		  (id, stack_id, catalog_item_id, space_id, layer, component, env,
+		   tenant_id, owner_team_id, repo_path, state_key, terramate_tags_json,
+		   pinned_commit, migration_status, version, created_at, updated_at)
+		 VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'stable', 0, now(), now())
+		 ON CONFLICT (stack_id) DO UPDATE SET
+		   pinned_commit = EXCLUDED.pinned_commit,
+		   updated_at = now()`,
+		id, stackID, req.CatalogItemID, layerLogicalID, slug, req.EnvID,
+		req.TenantID, req.TeamID, repoPath, stateKey,
+		`[]`, // tags — Phase 2 populates from PathGenerator
+		req.PinnedCommit)
+	if err != nil {
+		return fmt.Errorf("lifecycle: record stack: upsert: %w", err)
+	}
+	return nil
+}
+
+// slugifyStack converts a component name to a slug-safe identifier.
+func slugifyStack(name string) string {
+	out := []byte{}
+	for _, c := range name {
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' {
+			if c >= 'A' && c <= 'Z' {
+				c += 32 // to lowercase
+			}
+			out = append(out, byte(c))
+		} else if c == ' ' {
+			out = append(out, '-')
+		}
+	}
+	if len(out) == 0 {
+		return "component"
+	}
+	return string(out)
+}
+
 // They import codegen + registry which would cycle if placed in data/repo.

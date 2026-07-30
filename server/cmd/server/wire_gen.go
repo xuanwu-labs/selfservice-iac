@@ -124,6 +124,7 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 		lifecycleRepo,        // PlanArtifactStore
 		orchestratorResolver, // PlanCtxResolver
 		lifecycleRepo,        // ApprovalRunCreator (W8-A)
+		lifecycleRepo,        // StackRecorder (W8 P0-1)
 	)
 	// W8-A: wire real ApprovalService (was nil → DecideApproval would panic).
 	approvalService := orchestrator.NewApprovalService(lifecycleRepo, eventLogger, lifecycleRepo)
