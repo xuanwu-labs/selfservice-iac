@@ -948,7 +948,7 @@ export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
 
 export type CatalogLayer = 'global' | 'middleware' | 'application'
 export type CatalogCategory = 'database' | 'compute' | 'network' | 'storage' | 'middleware'
-export type CatalogStatus = 'published' | 'draft' | 'deprecated'
+export type CatalogStatus = 'published' | 'active' | 'draft' | 'deprecated'
 
 // Env values cover both what the UI surfaces (dev/staging/prod) and the
 // optional DR environment; backend values are mapped to these in mapRequest.

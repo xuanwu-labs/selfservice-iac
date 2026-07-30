@@ -220,7 +220,7 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		layerLogicalID, componentName string
 	)
 	err := r.pool.QueryRow(ctx,
-		`SELECT layer_logical_id, COALESCE(component_name, display_name)
+		`SELECT layer_logical_id, display_name
 		 FROM catalog_items WHERE id = $1`, req.CatalogItemID).
 		Scan(&layerLogicalID, &componentName)
 	if err != nil {

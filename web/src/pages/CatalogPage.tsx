@@ -13,12 +13,14 @@ const fallbackLabel = (slug: string): string => slug
 
 const statusColor: Record<CatalogStatus, string> = {
   published: 'green',
+  active: 'green',
   draft: 'orange',
   deprecated: 'red',
 }
 
 const statusLabel: Record<CatalogStatus, string> = {
   published: '已发布',
+  active: '已发布',
   draft: '草稿',
   deprecated: '已废弃',
 }

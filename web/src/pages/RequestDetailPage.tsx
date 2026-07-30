@@ -17,21 +17,41 @@ const { Title, Text } = Typography
 
 const statusColor: Partial<Record<RequestStatus, string>> = {
   draft: 'default',
+  submitted: 'default',
+  generating: 'cyan',
   code_generated: 'cyan',
+  planning: 'blue',
   plan_ready: 'blue',
   pending_approval: 'orange',
-  applying: 'blue',
+  applying: 'processing',
+  reconciling: 'cyan',
   completed: 'green',
+  succeeded: 'green',
   failed: 'red',
+  failed_retryable: 'volcano',
+  failed_terminal: 'red',
+  rejected: 'red',
+  cancelled: 'default',
+  waiting_manual: 'warning',
 }
 const statusLabel: Partial<Record<RequestStatus, string>> = {
   draft: '草稿',
+  submitted: '已提交',
+  generating: '生成代码中',
   code_generated: '已生成代码',
+  planning: 'Plan 执行中',
   plan_ready: 'Plan 就绪',
   pending_approval: '待审批',
   applying: 'Apply 中',
+  reconciling: '同步中',
   completed: '已完成',
+  succeeded: '已完成',
   failed: '失败',
+  failed_retryable: '失败(可重试)',
+  failed_terminal: '失败(终态)',
+  rejected: '已拒绝',
+  cancelled: '已取消',
+  waiting_manual: '等待人工',
 }
 const envColor: Partial<Record<Env, string>> = { dev: 'green', staging: 'orange', prod: 'red' }
 
@@ -119,6 +139,7 @@ export default function RequestDetailPage() {
   const canAdvance =
     !!detail && ['plan_ready', 'applying'].includes(detail.statusKey)
   const canApprove = !!detail && detail.statusKey === 'pending_approval'
+  const canRetry = !!detail && detail.statusKey === 'failed_retryable'
 
   if (error && !detail) {
     return (
@@ -179,6 +200,14 @@ export default function RequestDetailPage() {
               <Button danger loading={advancing}>驳回</Button>
             </Popconfirm>
             <Text type="secondary">等待审批：批准后自动进入 Apply</Text>
+          </Space>
+        )}
+        {canRetry && (
+          <Space style={{ marginTop: 16 }}>
+            <Popconfirm title="确认重试该工单？" onConfirm={handleAdvance} okText="重试" cancelText="取消">
+              <Button type="primary" loading={advancing}>重试</Button>
+            </Popconfirm>
+            <Text type="secondary">工单执行失败，可重试重新执行</Text>
           </Space>
         )}
       </Card>
