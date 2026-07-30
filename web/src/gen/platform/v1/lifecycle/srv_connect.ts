@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CancelRequestRequest, CancelRequestResponse, CreateRequestRequest, CreateRequestResponse, DecideApprovalRequest, DecideApprovalResponse, EvaluateGateRequest, EvaluateGateResponse, GetApprovalRunRequest, GetApprovalRunResponse, GetArtifactRequest, GetArtifactResponse, GetRequestRequest, GetRequestResponse, ListPendingApprovalsRequest, ListPendingApprovalsResponse, ListRequestEventsRequest, ListRequestEventsResponse, ListRequestsRequest, ListRequestsResponse, StartApplyRequest, StartApplyResponse, StartPlanRequest, StartPlanResponse } from "./dto_pbjs";
+import { CancelRequestRequest, CancelRequestResponse, CreateRequestRequest, CreateRequestResponse, DecideApprovalRequest, DecideApprovalResponse, EvaluateGateRequest, EvaluateGateResponse, GetApprovalRunRequest, GetApprovalRunResponse, GetArtifactRequest, GetArtifactResponse, GetRequestRequest, GetRequestResponse, ListPendingApprovalsRequest, ListPendingApprovalsResponse, ListRequestEventsRequest, ListRequestEventsResponse, ListRequestsRequest, ListRequestsResponse, ListStacksRequest, ListStacksResponse, StartApplyRequest, StartApplyResponse, StartPlanRequest, StartPlanResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -134,6 +134,17 @@ export const LifecycleService = {
       name: "StartApply",
       I: StartApplyRequest,
       O: StartApplyResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * --- Stacks (W8-B: resource inventory) ---
+     *
+     * @generated from rpc aether.platform.v1.lifecycle.LifecycleService.ListStacks
+     */
+    listStacks: {
+      name: "ListStacks",
+      I: ListStacksRequest,
+      O: ListStacksResponse,
       kind: MethodKind.Unary,
     },
   }

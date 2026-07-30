@@ -29,4 +29,6 @@ service LifecycleService {
   rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse) {}
   // --- Apply ---
   rpc StartApply(StartApplyRequest) returns (StartApplyResponse) {}
+  // --- Stacks (W8-B: resource inventory) ---
+  rpc ListStacks(ListStacksRequest) returns (ListStacksResponse) {}
 }

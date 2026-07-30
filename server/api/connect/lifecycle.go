@@ -781,6 +781,89 @@ func (h *LifecycleHandler) StartApply(
 }
 
 // ============================================================
+// Stacks (W8-B: resource inventory)
+// ============================================================
+
+// ListStacks returns deployed stacks (resource inventory) for the resource
+// dashboard. Optional filters: layer, env, team_id. Replaces the old
+// LayerCatalogPage that wrongly showed catalog items instead of running resources.
+func (h *LifecycleHandler) ListStacks(
+	ctx context.Context,
+	req *connect.Request[lifecyclev1.ListStacksRequest],
+) (*connect.Response[lifecyclev1.ListStacksResponse], error) {
+	if h.pool == nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"lifecycle handler has no db pool")
+	}
+	q := `SELECT id, stack_id, catalog_item_id, COALESCE(space_id::text,''), layer, component, env,
+	      tenant_id, owner_team_id::text, repo_path, state_key, terramate_tags_json,
+	      COALESCE(state_backend_id::text,''), pinned_commit, migration_status,
+	      COALESCE(sunset_deadline::text,''), version, created_at, updated_at
+	      FROM stacks`
+	args := []any{}
+	conds := []string{}
+	if req.Msg.Layer != "" {
+		args = append(args, req.Msg.Layer)
+		conds = append(conds, fmt.Sprintf("layer = $%d", len(args)))
+	}
+	if req.Msg.Env != "" {
+		args = append(args, req.Msg.Env)
+		conds = append(conds, fmt.Sprintf("env = $%d", len(args)))
+	}
+	if req.Msg.TeamId != "" {
+		args = append(args, req.Msg.TeamId)
+		conds = append(conds, fmt.Sprintf("owner_team_id = $%d", len(args)))
+	}
+	if len(conds) > 0 {
+		q += " WHERE " + strings.Join(conds, " AND ")
+	}
+	q += " ORDER BY layer, component, env"
+	rows, err := h.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"list stacks: %v", err)
+	}
+	defer rows.Close()
+	out := []*lifecyclev1.Stack{}
+	for rows.Next() {
+		var (
+			id, stackID, catalogItemID, spaceID, layer, component, envID, tenantID string
+			ownerTeamID, repoPath, stateKey, pinnedCommit, migrationStatus, sunsetDeadline string
+			stateBackendID                                                        string
+			tagsJSON                                                              []byte
+			version                                                               int32
+		)
+		_ = ownerTeamID
+		if err := rows.Scan(&id, &stackID, &catalogItemID, &spaceID, &layer, &component, &envID,
+			&tenantID, &ownerTeamID, &repoPath, &stateKey, &tagsJSON,
+			&stateBackendID, &pinnedCommit, &migrationStatus, &sunsetDeadline,
+			&version); err != nil {
+			continue
+		}
+		var tags []string
+		_ = json.Unmarshal(tagsJSON, &tags)
+		out = append(out, &lifecyclev1.Stack{
+			Id:              id,
+			StackId:         stackID,
+			CatalogItemId:   catalogItemID,
+			SpaceId:         spaceID,
+			Layer:           layer,
+			Component:       component,
+			Env:             envID,
+			TenantId:        tenantID,
+			OwnerTeamId:     ownerTeamID,
+			RepoPath:        repoPath,
+			StateKey:        stateKey,
+			TerramateTags:   tags,
+			StateBackendId:  stateBackendID,
+			PinnedCommit:    pinnedCommit,
+			SunsetDeadline:  sunsetDeadline,
+		})
+	}
+	return connect.NewResponse(&lifecyclev1.ListStacksResponse{Stacks: out}), nil
+}
+
+// ============================================================
 // Helpers: persistence
 // ============================================================
 

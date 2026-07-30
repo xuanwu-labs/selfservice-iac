@@ -358,3 +358,15 @@ message StackDependency {
   string output_key = 6;                  // upstream output key
   string inject_as = 7;                   // data block alias in generated main.tf
 }
+
+// --- W8-B: Stacks (resource inventory) ---
+
+message ListStacksRequest {
+  string layer = 1;         // optional filter
+  string env = 2;           // optional filter
+  string team_id = 3;       // optional filter
+}
+
+message ListStacksResponse {
+  repeated Stack stacks = 1;
+}

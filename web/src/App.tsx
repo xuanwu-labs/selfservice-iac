@@ -29,7 +29,7 @@ interface MenuItem {
 
 const menuItems: MenuItem[] = [
   { key: 'catalog', label: '资源目录', icon: <AppstoreOutlined />, path: '/catalog' },
-  { key: 'layers', label: '分层目录', icon: <BlockOutlined />, path: '/layers' },
+  { key: 'layers', label: '资源清单', icon: <BlockOutlined />, path: '/layers' },
   { key: 'modules', label: '模块仓库', icon: <ClusterOutlined />, path: '/modules' },
   { key: 'requests', label: '我的工单', icon: <FileTextOutlined />, path: '/requests' },
   { key: 'approvals', label: '审批中心', icon: <AuditOutlined />, path: '/approvals' },
@@ -39,7 +39,7 @@ const menuItems: MenuItem[] = [
 const titleMap: Record<string, string> = {
   '/': '首页',
   '/catalog': '资源目录',
-  '/layers': '分层目录',
+  '/layers': '资源清单',
   '/modules': '模块仓库',
   '/requests': '我的工单',
   '/approvals': '审批中心',

@@ -69,6 +69,9 @@ const (
 	// LifecycleServiceStartApplyProcedure is the fully-qualified name of the LifecycleService's
 	// StartApply RPC.
 	LifecycleServiceStartApplyProcedure = "/aether.platform.v1.lifecycle.LifecycleService/StartApply"
+	// LifecycleServiceListStacksProcedure is the fully-qualified name of the LifecycleService's
+	// ListStacks RPC.
+	LifecycleServiceListStacksProcedure = "/aether.platform.v1.lifecycle.LifecycleService/ListStacks"
 )
 
 // LifecycleServiceClient is a client for the aether.platform.v1.lifecycle.LifecycleService service.
@@ -90,6 +93,8 @@ type LifecycleServiceClient interface {
 	DecideApproval(context.Context, *connect.Request[lifecycle.DecideApprovalRequest]) (*connect.Response[lifecycle.DecideApprovalResponse], error)
 	// --- Apply ---
 	StartApply(context.Context, *connect.Request[lifecycle.StartApplyRequest]) (*connect.Response[lifecycle.StartApplyResponse], error)
+	// --- Stacks (W8-B: resource inventory) ---
+	ListStacks(context.Context, *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error)
 }
 
 // NewLifecycleServiceClient constructs a client for the
@@ -176,6 +181,12 @@ func NewLifecycleServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(lifecycleServiceMethods.ByName("StartApply")),
 			connect.WithClientOptions(opts...),
 		),
+		listStacks: connect.NewClient[lifecycle.ListStacksRequest, lifecycle.ListStacksResponse](
+			httpClient,
+			baseURL+LifecycleServiceListStacksProcedure,
+			connect.WithSchema(lifecycleServiceMethods.ByName("ListStacks")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -193,6 +204,7 @@ type lifecycleServiceClient struct {
 	getApprovalRun       *connect.Client[lifecycle.GetApprovalRunRequest, lifecycle.GetApprovalRunResponse]
 	decideApproval       *connect.Client[lifecycle.DecideApprovalRequest, lifecycle.DecideApprovalResponse]
 	startApply           *connect.Client[lifecycle.StartApplyRequest, lifecycle.StartApplyResponse]
+	listStacks           *connect.Client[lifecycle.ListStacksRequest, lifecycle.ListStacksResponse]
 }
 
 // CreateRequest calls aether.platform.v1.lifecycle.LifecycleService.CreateRequest.
@@ -255,6 +267,11 @@ func (c *lifecycleServiceClient) StartApply(ctx context.Context, req *connect.Re
 	return c.startApply.CallUnary(ctx, req)
 }
 
+// ListStacks calls aether.platform.v1.lifecycle.LifecycleService.ListStacks.
+func (c *lifecycleServiceClient) ListStacks(ctx context.Context, req *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error) {
+	return c.listStacks.CallUnary(ctx, req)
+}
+
 // LifecycleServiceHandler is an implementation of the aether.platform.v1.lifecycle.LifecycleService
 // service.
 type LifecycleServiceHandler interface {
@@ -275,6 +292,8 @@ type LifecycleServiceHandler interface {
 	DecideApproval(context.Context, *connect.Request[lifecycle.DecideApprovalRequest]) (*connect.Response[lifecycle.DecideApprovalResponse], error)
 	// --- Apply ---
 	StartApply(context.Context, *connect.Request[lifecycle.StartApplyRequest]) (*connect.Response[lifecycle.StartApplyResponse], error)
+	// --- Stacks (W8-B: resource inventory) ---
+	ListStacks(context.Context, *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error)
 }
 
 // NewLifecycleServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -356,6 +375,12 @@ func NewLifecycleServiceHandler(svc LifecycleServiceHandler, opts ...connect.Han
 		connect.WithSchema(lifecycleServiceMethods.ByName("StartApply")),
 		connect.WithHandlerOptions(opts...),
 	)
+	lifecycleServiceListStacksHandler := connect.NewUnaryHandler(
+		LifecycleServiceListStacksProcedure,
+		svc.ListStacks,
+		connect.WithSchema(lifecycleServiceMethods.ByName("ListStacks")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aether.platform.v1.lifecycle.LifecycleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LifecycleServiceCreateRequestProcedure:
@@ -382,6 +407,8 @@ func NewLifecycleServiceHandler(svc LifecycleServiceHandler, opts ...connect.Han
 			lifecycleServiceDecideApprovalHandler.ServeHTTP(w, r)
 		case LifecycleServiceStartApplyProcedure:
 			lifecycleServiceStartApplyHandler.ServeHTTP(w, r)
+		case LifecycleServiceListStacksProcedure:
+			lifecycleServiceListStacksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -437,4 +464,8 @@ func (UnimplementedLifecycleServiceHandler) DecideApproval(context.Context, *con
 
 func (UnimplementedLifecycleServiceHandler) StartApply(context.Context, *connect.Request[lifecycle.StartApplyRequest]) (*connect.Response[lifecycle.StartApplyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.lifecycle.LifecycleService.StartApply is not implemented"))
+}
+
+func (UnimplementedLifecycleServiceHandler) ListStacks(context.Context, *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.lifecycle.LifecycleService.ListStacks is not implemented"))
 }

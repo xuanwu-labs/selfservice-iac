@@ -1,152 +1,111 @@
-import { useEffect, useState } from 'react'
-import { Card, Col, Row, Table, Tag, Typography, Space, Button } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import { useNavigate } from 'react-router-dom'
-import { fetchCatalogItems, type CatalogItem, type CatalogLayer } from '../api'
-import RequestFormModal from '../components/RequestFormModal'
+// LayerCatalogPage → 资源清单 (Resource Inventory)
+//
+// W8-B redesign: this page now shows DEPLOYED STACKS (running resources),
+// NOT catalog items. The old version re-fetched catalogItems (same as
+// CatalogPage) — a redundant second catalog view. Now it calls listStacks
+// to show what's actually deployed, grouped by layer.
+//
+// CatalogPage = "申请入口" (request entry — browse catalog, apply)
+// This page  = "我有哪些资源在运行" (what's running, grouped by layer)
 
-const { Text, Title, Paragraph } = Typography
+import { useEffect, useState } from 'react'
+import { Card, Col, Empty, Row, Space, Table, Tag, Typography } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { listStacks, type StackResource } from '../api'
+
+const { Text, Paragraph } = Typography
 
 interface LayerConfig {
-  key: CatalogLayer
+  key: string
   title: string
   color: string
-  pathTemplate: string
   desc: string
 }
 
 const layerConfigs: LayerConfig[] = [
-  { key: 'global', title: '全局层 (Global)', color: '#f5222d', pathTemplate: 'global/{{.component}}-{{.tenant}}-{{.env}}', desc: 'VPC、ACK、CEN 等全局共享基础设施。平台运维团队维护。跨租户共享。' },
-  { key: 'middleware', title: '中间件层 (Middleware)', color: '#fa8c16', pathTemplate: 'middleware/{{.tenant}}/{{.component}}-{{.env}}', desc: 'RDS、Redis、Kafka 等共享中间件。DBA + 中间件团队维护。上层通过 remote_state 引用。' },
-  { key: 'application', title: '应用层 (Application)', color: '#52c41a', pathTemplate: 'application/{{.tenant}}/{{.team}}/{{if .space}}{{.space}}/{{end}}{{.component}}-{{.env}}', desc: '业务 ECS、SLB 等。各业务团队独立维护。按团队+环境隔离。' },
+  { key: 'global', title: '全局层 (Global)', color: '#1677ff', desc: 'VPC、SLB、NAT 等环境级共享资源' },
+  { key: 'middleware', title: '中间件层 (Middleware)', color: '#722ed1', desc: 'Redis、Kafka 等共享中间件集群' },
+  { key: 'application', title: '应用层 (Application)', color: '#52c41a', desc: '业务自有资源（RDS/ECS）' },
 ]
 
-const dagCode = `# 跨层依赖方向（DAG，单向无环）
-#
-#   Global (VPC/ACK) ──→ Middleware (RDS/Redis) ──→ Application (ECS/SLB)
-#        │                      │                         │
-#        └── CEN ───────────────┘                         │
-#                               └── ACK ─────────────────┘
-#
-# 路径模板（D29 layer-first Path Contract）：
-#   global:       global/vpc-platform-default-prod
-#   middleware:   middleware/platform-default/rds-prod
-#   application:  application/platform-default/team-a/orders/ecs-prod
-#
-# 跨层引用：上层通过 terraform_remote_state 读下层 outputs`
-
 export default function LayerCatalogPage() {
-  const [items, setItems] = useState<CatalogItem[]>([])
+  const [stacks, setStacks] = useState<StackResource[]>([])
   const [loading, setLoading] = useState(false)
-  // P1-5: per-row apply button opens the same RequestFormModal the catalog page
-  // uses, so a user can request a resource directly from the layer view.
-  const [modalOpen, setModalOpen] = useState(false)
-  const [activeItem, setActiveItem] = useState<CatalogItem | null>(null)
-  const navigate = useNavigate()
 
   useEffect(() => {
     setLoading(true)
-    fetchCatalogItems().then((data) => {
-      setItems(data)
-      setLoading(false)
-    })
+    listStacks()
+      .then((data) => setStacks(data))
+      .catch(() => setStacks([]))
+      .finally(() => setLoading(false))
   }, [])
 
-  const openRequest = (item: CatalogItem) => {
-    setActiveItem(item)
-    setModalOpen(true)
-  }
-
-  const columns: ColumnsType<CatalogItem> = [
-    { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '分类', dataIndex: 'category', key: 'category' },
-    { title: '归属团队', dataIndex: 'owner', key: 'owner' },
-    {
-      title: '路径模板',
-      dataIndex: 'pathTemplate',
-      key: 'pathTemplate',
-      render: (t: string) => (t ? <Text code copyable>{t}</Text> : '-'),
-    },
+  const columns: ColumnsType<StackResource> = [
+    { title: '组件', dataIndex: 'component', key: 'component' },
+    { title: '环境', dataIndex: 'env', key: 'env', render: (e) => <Tag color="blue">{e}</Tag> },
     {
       title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      render: (s) => <Tag color={s === 'published' ? 'green' : s === 'draft' ? 'orange' : 'red'}>{s}</Tag>,
+      dataIndex: 'migrationStatus',
+      key: 'migrationStatus',
+      render: (s) => {
+        const color = s === 'stable' ? 'green' : s === 'deprecated' ? 'red' : 'orange'
+        return <Tag color={color}>{s || 'stable'}</Tag>
+      },
     },
     {
-      title: '操作',
-      key: 'action',
-      width: 80,
-      render: (_, record) => (
-        <Button
-          type="link"
-          size="small"
-          disabled={record.status === 'deprecated'}
-          onClick={() => openRequest(record)}
-        >
-          申请
-        </Button>
-      ),
+      title: '提交',
+      dataIndex: 'pinnedCommit',
+      key: 'pinnedCommit',
+      render: (c: string) => (c ? <Text code>{c.substring(0, 8)}</Text> : '—'),
+      width: 100,
     },
   ]
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Card title="依赖图 (DAG)" size="small">
-        <pre style={{ background: '#0f1419', color: '#e6e6e6', padding: 16, borderRadius: 6, fontSize: 12, margin: 0, overflow: 'auto' }}>
-{dagCode}
-        </pre>
+      <Card size="small">
+        <Paragraph type="secondary" style={{ margin: 0 }}>
+          资源清单：展示当前已部署的 Stack（运行中的资源实例），按层分组。
+          申请新资源请到 <Text strong>资源目录</Text> 页面。
+        </Paragraph>
       </Card>
 
-      <Row gutter={16}>
-        {layerConfigs.map((cfg) => {
-          const layerItems = items.filter((i) => i.layer === cfg.key)
-          return (
-            <Col span={8} key={cfg.key}>
-              <Card
-                title={
-                  <Space>
-                    <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: cfg.color }} />
-                    {cfg.title}
-                    <Tag>{layerItems.length}</Tag>
-                  </Space>
-                }
-              >
-                <Paragraph type="secondary" style={{ fontSize: 12, minHeight: 44 }}>
-                  {cfg.desc}
-                </Paragraph>
-                <Title level={5} style={{ marginTop: 0 }}>路径模板</Title>
-                <Paragraph><Text code copyable>{cfg.pathTemplate}</Text></Paragraph>
-                <Table<CatalogItem>
-                  rowKey="id"
-                  size="small"
-                  loading={loading}
-                  dataSource={layerItems}
-                  columns={columns}
-                  pagination={false}
-                  scroll={{ y: 320 }}
-                  locale={{ emptyText: <Text type="secondary" style={{ fontSize: 12 }}>本层暂无上架资源</Text> }}
-                />
-              </Card>
-            </Col>
-          )
-        })}
-      </Row>
-
-      <RequestFormModal
-        open={modalOpen}
-        catalogItem={activeItem}
-        onCancel={() => setModalOpen(false)}
-        onSubmit={(requestId) => {
-          // Match CatalogPage: after submit, jump to the requests list so the
-          // user can watch the new ticket progress.
-          navigate('/requests')
-          // navigate happens on next tick; brief inline confirmation is omitted
-          // to avoid a dangling toast after unmount — the requests page is the
-          // source of truth for the new ticket (requestId available here).
-          void requestId
-        }}
-      />
+      {stacks.length === 0 && !loading ? (
+        <Empty description="暂无已部署资源。提交申请工单并完成审批 + Apply 后，资源会出现在这里。" />
+      ) : (
+        <Row gutter={16}>
+          {layerConfigs.map((cfg) => {
+            const layerStacks = stacks.filter((s) => s.layer === cfg.key)
+            return (
+              <Col span={8} key={cfg.key}>
+                <Card
+                  title={
+                    <Space>
+                      <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: cfg.color }} />
+                      {cfg.title}
+                      <Tag>{layerStacks.length}</Tag>
+                    </Space>
+                  }
+                >
+                  <Paragraph type="secondary" style={{ fontSize: 12, minHeight: 44 }}>
+                    {cfg.desc}
+                  </Paragraph>
+                  <Table<StackResource>
+                    rowKey="id"
+                    size="small"
+                    loading={loading}
+                    dataSource={layerStacks}
+                    columns={columns}
+                    pagination={false}
+                    scroll={{ y: 280 }}
+                    locale={{ emptyText: <span style={{ fontSize: 12, color: '#999' }}>本层暂无部署资源</span> }}
+                  />
+                </Card>
+              </Col>
+            )
+          })}
+        </Row>
+      )}
     </Space>
   )
 }

@@ -264,6 +264,46 @@ export async function startApply(requestId: string) {
   await lifecycleClient.startApply({ requestId })
 }
 
+// W8-B: Stacks (resource inventory — shows deployed resources, not catalog items)
+export interface StackResource {
+  id: string
+  stackId: string
+  catalogItemId: string
+  layer: string
+  component: string
+  env: string
+  tenantId: string
+  ownerTeamId: string
+  repoPath: string
+  stateKey: string
+  pinnedCommit: string
+  migrationStatus: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export async function listStacks(filter?: { layer?: string; env?: string; teamId?: string }): Promise<StackResource[]> {
+  const resp = await lifecycleClient.listStacks({
+    layer: filter?.layer ?? '',
+    env: filter?.env ?? '',
+    teamId: filter?.teamId ?? '',
+  })
+  return (resp.stacks || []).map((s: any) => ({
+    id: s.id || '',
+    stackId: s.stackId || '',
+    catalogItemId: s.catalogItemId || '',
+    layer: s.layer || '',
+    component: s.component || '',
+    env: s.env || '',
+    tenantId: s.tenantId || '',
+    ownerTeamId: s.ownerTeamId || '',
+    repoPath: s.repoPath || '',
+    stateKey: s.stateKey || '',
+    pinnedCommit: s.pinnedCommit || '',
+    migrationStatus: s.migrationStatus || '',
+  }))
+}
+
 // === Admin API (W5: Connect-RPC AdminService) ===
 // These replaced the old Phase-1 gin REST endpoints in /admin/* — the Connect
 // path runs through the full interceptor chain (Auth + RBAC + Audit +
