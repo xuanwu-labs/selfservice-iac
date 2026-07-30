@@ -685,6 +685,53 @@ function mapTeamGrant(g: any): TeamCloudGrant {
   }
 }
 
+// --- Catalog Categories (dynamic taxonomy) ---
+
+export interface CatalogCategoryDef {
+  logicalId: string
+  displayName: string
+  sortOrder: number
+  notes: string
+  createdAt: string
+}
+
+export async function listCatalogCategories(): Promise<CatalogCategoryDef[]> {
+  const resp = await adminClient.listCatalogCategories({})
+  return (resp.items || []).map((c: any) => ({
+    logicalId: c?.logicalId || '',
+    displayName: c?.displayName || '',
+    sortOrder: c?.sortOrder || 0,
+    notes: c?.notes || '',
+    createdAt: c?.createdAt || '',
+  }))
+}
+
+export async function saveCatalogCategory(input: {
+  logicalId: string
+  displayName: string
+  sortOrder?: number
+  notes?: string
+}): Promise<CatalogCategoryDef> {
+  const resp = await adminClient.saveCatalogCategory({
+    logicalId: input.logicalId,
+    displayName: input.displayName,
+    sortOrder: input.sortOrder ?? 0,
+    notes: input.notes ?? '',
+  })
+  const c = resp.category
+  return {
+    logicalId: c?.logicalId || '',
+    displayName: c?.displayName || '',
+    sortOrder: c?.sortOrder || 0,
+    notes: c?.notes || '',
+    createdAt: c?.createdAt || '',
+  }
+}
+
+export async function deleteCatalogCategory(logicalId: string): Promise<void> {
+  await adminClient.deleteCatalogCategory({ logicalId })
+}
+
 export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
   const resp = await lifecycleClient.getRequest({ requestId: id })
   const r = mapRequest(resp.request || {})

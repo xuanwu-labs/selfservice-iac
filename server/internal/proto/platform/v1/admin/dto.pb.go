@@ -2857,6 +2857,355 @@ func (*DeleteTeamGrantResponse) Descriptor() ([]byte, []int) {
 	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{46}
 }
 
+// CatalogCategory is one admin-curated category (mirrors layer_logical_refs).
+type CatalogCategory struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LogicalId     string                 `protobuf:"bytes,1,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"`       // stable slug, e.g. "database"
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"` // "数据库"
+	SortOrder     int32                  `protobuf:"varint,3,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`      // UI ordering
+	Notes         string                 `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogCategory) Reset() {
+	*x = CatalogCategory{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogCategory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogCategory) ProtoMessage() {}
+
+func (x *CatalogCategory) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogCategory.ProtoReflect.Descriptor instead.
+func (*CatalogCategory) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CatalogCategory) GetLogicalId() string {
+	if x != nil {
+		return x.LogicalId
+	}
+	return ""
+}
+
+func (x *CatalogCategory) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *CatalogCategory) GetSortOrder() int32 {
+	if x != nil {
+		return x.SortOrder
+	}
+	return 0
+}
+
+func (x *CatalogCategory) GetNotes() string {
+	if x != nil {
+		return x.Notes
+	}
+	return ""
+}
+
+func (x *CatalogCategory) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type SaveCatalogCategoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LogicalId     string                 `protobuf:"bytes,1,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"` // empty = create; non-empty = update
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	SortOrder     int32                  `protobuf:"varint,3,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
+	Notes         string                 `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveCatalogCategoryRequest) Reset() {
+	*x = SaveCatalogCategoryRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCatalogCategoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCatalogCategoryRequest) ProtoMessage() {}
+
+func (x *SaveCatalogCategoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCatalogCategoryRequest.ProtoReflect.Descriptor instead.
+func (*SaveCatalogCategoryRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SaveCatalogCategoryRequest) GetLogicalId() string {
+	if x != nil {
+		return x.LogicalId
+	}
+	return ""
+}
+
+func (x *SaveCatalogCategoryRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *SaveCatalogCategoryRequest) GetSortOrder() int32 {
+	if x != nil {
+		return x.SortOrder
+	}
+	return 0
+}
+
+func (x *SaveCatalogCategoryRequest) GetNotes() string {
+	if x != nil {
+		return x.Notes
+	}
+	return ""
+}
+
+type SaveCatalogCategoryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Category      *CatalogCategory       `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveCatalogCategoryResponse) Reset() {
+	*x = SaveCatalogCategoryResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCatalogCategoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCatalogCategoryResponse) ProtoMessage() {}
+
+func (x *SaveCatalogCategoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCatalogCategoryResponse.ProtoReflect.Descriptor instead.
+func (*SaveCatalogCategoryResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SaveCatalogCategoryResponse) GetCategory() *CatalogCategory {
+	if x != nil {
+		return x.Category
+	}
+	return nil
+}
+
+type ListCatalogCategoriesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogCategoriesRequest) Reset() {
+	*x = ListCatalogCategoriesRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogCategoriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogCategoriesRequest) ProtoMessage() {}
+
+func (x *ListCatalogCategoriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogCategoriesRequest.ProtoReflect.Descriptor instead.
+func (*ListCatalogCategoriesRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{50}
+}
+
+type ListCatalogCategoriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*CatalogCategory     `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogCategoriesResponse) Reset() {
+	*x = ListCatalogCategoriesResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogCategoriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogCategoriesResponse) ProtoMessage() {}
+
+func (x *ListCatalogCategoriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogCategoriesResponse.ProtoReflect.Descriptor instead.
+func (*ListCatalogCategoriesResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ListCatalogCategoriesResponse) GetItems() []*CatalogCategory {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type DeleteCatalogCategoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LogicalId     string                 `protobuf:"bytes,1,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCatalogCategoryRequest) Reset() {
+	*x = DeleteCatalogCategoryRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCatalogCategoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCatalogCategoryRequest) ProtoMessage() {}
+
+func (x *DeleteCatalogCategoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCatalogCategoryRequest.ProtoReflect.Descriptor instead.
+func (*DeleteCatalogCategoryRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *DeleteCatalogCategoryRequest) GetLogicalId() string {
+	if x != nil {
+		return x.LogicalId
+	}
+	return ""
+}
+
+type DeleteCatalogCategoryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCatalogCategoryResponse) Reset() {
+	*x = DeleteCatalogCategoryResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCatalogCategoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCatalogCategoryResponse) ProtoMessage() {}
+
+func (x *DeleteCatalogCategoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCatalogCategoryResponse.ProtoReflect.Descriptor instead.
+func (*DeleteCatalogCategoryResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{53}
+}
+
 var File_platform_v1_admin_dto_proto protoreflect.FileDescriptor
 
 const file_platform_v1_admin_dto_proto_rawDesc = "" +
@@ -3079,7 +3428,32 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2(.aether.platform.v1.admin.TeamCloudGrantR\x05items\"(\n" +
 	"\x16DeleteTeamGrantRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteTeamGrantResponseBXZVgithub.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1b\x06proto3"
+	"\x17DeleteTeamGrantResponse\"\xa7\x01\n" +
+	"\x0fCatalogCategory\x12\x1d\n" +
+	"\n" +
+	"logical_id\x18\x01 \x01(\tR\tlogicalId\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1d\n" +
+	"\n" +
+	"sort_order\x18\x03 \x01(\x05R\tsortOrder\x12\x14\n" +
+	"\x05notes\x18\x04 \x01(\tR\x05notes\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\tR\tcreatedAt\"\x93\x01\n" +
+	"\x1aSaveCatalogCategoryRequest\x12\x1d\n" +
+	"\n" +
+	"logical_id\x18\x01 \x01(\tR\tlogicalId\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1d\n" +
+	"\n" +
+	"sort_order\x18\x03 \x01(\x05R\tsortOrder\x12\x14\n" +
+	"\x05notes\x18\x04 \x01(\tR\x05notes\"d\n" +
+	"\x1bSaveCatalogCategoryResponse\x12E\n" +
+	"\bcategory\x18\x01 \x01(\v2).aether.platform.v1.admin.CatalogCategoryR\bcategory\"\x1e\n" +
+	"\x1cListCatalogCategoriesRequest\"`\n" +
+	"\x1dListCatalogCategoriesResponse\x12?\n" +
+	"\x05items\x18\x01 \x03(\v2).aether.platform.v1.admin.CatalogCategoryR\x05items\"=\n" +
+	"\x1cDeleteCatalogCategoryRequest\x12\x1d\n" +
+	"\n" +
+	"logical_id\x18\x01 \x01(\tR\tlogicalId\"\x1f\n" +
+	"\x1dDeleteCatalogCategoryResponseBXZVgithub.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1b\x06proto3"
 
 var (
 	file_platform_v1_admin_dto_proto_rawDescOnce sync.Once
@@ -3093,55 +3467,62 @@ func file_platform_v1_admin_dto_proto_rawDescGZIP() []byte {
 	return file_platform_v1_admin_dto_proto_rawDescData
 }
 
-var file_platform_v1_admin_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_platform_v1_admin_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_platform_v1_admin_dto_proto_goTypes = []any{
-	(*Credential)(nil),                 // 0: aether.platform.v1.admin.Credential
-	(*CreateCredentialRequest)(nil),    // 1: aether.platform.v1.admin.CreateCredentialRequest
-	(*CreateCredentialResponse)(nil),   // 2: aether.platform.v1.admin.CreateCredentialResponse
-	(*ListCredentialsRequest)(nil),     // 3: aether.platform.v1.admin.ListCredentialsRequest
-	(*ListCredentialsResponse)(nil),    // 4: aether.platform.v1.admin.ListCredentialsResponse
-	(*DeleteCredentialRequest)(nil),    // 5: aether.platform.v1.admin.DeleteCredentialRequest
-	(*DeleteCredentialResponse)(nil),   // 6: aether.platform.v1.admin.DeleteCredentialResponse
-	(*TestCredentialRequest)(nil),      // 7: aether.platform.v1.admin.TestCredentialRequest
-	(*TestCredentialResponse)(nil),     // 8: aether.platform.v1.admin.TestCredentialResponse
-	(*StateBackend)(nil),               // 9: aether.platform.v1.admin.StateBackend
-	(*SaveStateBackendRequest)(nil),    // 10: aether.platform.v1.admin.SaveStateBackendRequest
-	(*SaveStateBackendResponse)(nil),   // 11: aether.platform.v1.admin.SaveStateBackendResponse
-	(*ListStateBackendsRequest)(nil),   // 12: aether.platform.v1.admin.ListStateBackendsRequest
-	(*ListStateBackendsResponse)(nil),  // 13: aether.platform.v1.admin.ListStateBackendsResponse
-	(*DeleteStateBackendRequest)(nil),  // 14: aether.platform.v1.admin.DeleteStateBackendRequest
-	(*DeleteStateBackendResponse)(nil), // 15: aether.platform.v1.admin.DeleteStateBackendResponse
-	(*ModuleSource)(nil),               // 16: aether.platform.v1.admin.ModuleSource
-	(*SaveModuleSourceRequest)(nil),    // 17: aether.platform.v1.admin.SaveModuleSourceRequest
-	(*SaveModuleSourceResponse)(nil),   // 18: aether.platform.v1.admin.SaveModuleSourceResponse
-	(*ListModuleSourcesRequest)(nil),   // 19: aether.platform.v1.admin.ListModuleSourcesRequest
-	(*ListModuleSourcesResponse)(nil),  // 20: aether.platform.v1.admin.ListModuleSourcesResponse
-	(*DeleteModuleSourceRequest)(nil),  // 21: aether.platform.v1.admin.DeleteModuleSourceRequest
-	(*DeleteModuleSourceResponse)(nil), // 22: aether.platform.v1.admin.DeleteModuleSourceResponse
-	(*Workspace)(nil),                  // 23: aether.platform.v1.admin.Workspace
-	(*SaveWorkspaceRequest)(nil),       // 24: aether.platform.v1.admin.SaveWorkspaceRequest
-	(*SaveWorkspaceResponse)(nil),      // 25: aether.platform.v1.admin.SaveWorkspaceResponse
-	(*GetWorkspaceRequest)(nil),        // 26: aether.platform.v1.admin.GetWorkspaceRequest
-	(*GetWorkspaceResponse)(nil),       // 27: aether.platform.v1.admin.GetWorkspaceResponse
-	(*Team)(nil),                       // 28: aether.platform.v1.admin.Team
-	(*CreateTeamRequest)(nil),          // 29: aether.platform.v1.admin.CreateTeamRequest
-	(*CreateTeamResponse)(nil),         // 30: aether.platform.v1.admin.CreateTeamResponse
-	(*ListTeamsRequest)(nil),           // 31: aether.platform.v1.admin.ListTeamsRequest
-	(*ListTeamsResponse)(nil),          // 32: aether.platform.v1.admin.ListTeamsResponse
-	(*CloudAccount)(nil),               // 33: aether.platform.v1.admin.CloudAccount
-	(*SaveCloudAccountRequest)(nil),    // 34: aether.platform.v1.admin.SaveCloudAccountRequest
-	(*SaveCloudAccountResponse)(nil),   // 35: aether.platform.v1.admin.SaveCloudAccountResponse
-	(*ListCloudAccountsRequest)(nil),   // 36: aether.platform.v1.admin.ListCloudAccountsRequest
-	(*ListCloudAccountsResponse)(nil),  // 37: aether.platform.v1.admin.ListCloudAccountsResponse
-	(*DeleteCloudAccountRequest)(nil),  // 38: aether.platform.v1.admin.DeleteCloudAccountRequest
-	(*DeleteCloudAccountResponse)(nil), // 39: aether.platform.v1.admin.DeleteCloudAccountResponse
-	(*TeamCloudGrant)(nil),             // 40: aether.platform.v1.admin.TeamCloudGrant
-	(*SaveTeamGrantRequest)(nil),       // 41: aether.platform.v1.admin.SaveTeamGrantRequest
-	(*SaveTeamGrantResponse)(nil),      // 42: aether.platform.v1.admin.SaveTeamGrantResponse
-	(*ListTeamGrantsRequest)(nil),      // 43: aether.platform.v1.admin.ListTeamGrantsRequest
-	(*ListTeamGrantsResponse)(nil),     // 44: aether.platform.v1.admin.ListTeamGrantsResponse
-	(*DeleteTeamGrantRequest)(nil),     // 45: aether.platform.v1.admin.DeleteTeamGrantRequest
-	(*DeleteTeamGrantResponse)(nil),    // 46: aether.platform.v1.admin.DeleteTeamGrantResponse
+	(*Credential)(nil),                    // 0: aether.platform.v1.admin.Credential
+	(*CreateCredentialRequest)(nil),       // 1: aether.platform.v1.admin.CreateCredentialRequest
+	(*CreateCredentialResponse)(nil),      // 2: aether.platform.v1.admin.CreateCredentialResponse
+	(*ListCredentialsRequest)(nil),        // 3: aether.platform.v1.admin.ListCredentialsRequest
+	(*ListCredentialsResponse)(nil),       // 4: aether.platform.v1.admin.ListCredentialsResponse
+	(*DeleteCredentialRequest)(nil),       // 5: aether.platform.v1.admin.DeleteCredentialRequest
+	(*DeleteCredentialResponse)(nil),      // 6: aether.platform.v1.admin.DeleteCredentialResponse
+	(*TestCredentialRequest)(nil),         // 7: aether.platform.v1.admin.TestCredentialRequest
+	(*TestCredentialResponse)(nil),        // 8: aether.platform.v1.admin.TestCredentialResponse
+	(*StateBackend)(nil),                  // 9: aether.platform.v1.admin.StateBackend
+	(*SaveStateBackendRequest)(nil),       // 10: aether.platform.v1.admin.SaveStateBackendRequest
+	(*SaveStateBackendResponse)(nil),      // 11: aether.platform.v1.admin.SaveStateBackendResponse
+	(*ListStateBackendsRequest)(nil),      // 12: aether.platform.v1.admin.ListStateBackendsRequest
+	(*ListStateBackendsResponse)(nil),     // 13: aether.platform.v1.admin.ListStateBackendsResponse
+	(*DeleteStateBackendRequest)(nil),     // 14: aether.platform.v1.admin.DeleteStateBackendRequest
+	(*DeleteStateBackendResponse)(nil),    // 15: aether.platform.v1.admin.DeleteStateBackendResponse
+	(*ModuleSource)(nil),                  // 16: aether.platform.v1.admin.ModuleSource
+	(*SaveModuleSourceRequest)(nil),       // 17: aether.platform.v1.admin.SaveModuleSourceRequest
+	(*SaveModuleSourceResponse)(nil),      // 18: aether.platform.v1.admin.SaveModuleSourceResponse
+	(*ListModuleSourcesRequest)(nil),      // 19: aether.platform.v1.admin.ListModuleSourcesRequest
+	(*ListModuleSourcesResponse)(nil),     // 20: aether.platform.v1.admin.ListModuleSourcesResponse
+	(*DeleteModuleSourceRequest)(nil),     // 21: aether.platform.v1.admin.DeleteModuleSourceRequest
+	(*DeleteModuleSourceResponse)(nil),    // 22: aether.platform.v1.admin.DeleteModuleSourceResponse
+	(*Workspace)(nil),                     // 23: aether.platform.v1.admin.Workspace
+	(*SaveWorkspaceRequest)(nil),          // 24: aether.platform.v1.admin.SaveWorkspaceRequest
+	(*SaveWorkspaceResponse)(nil),         // 25: aether.platform.v1.admin.SaveWorkspaceResponse
+	(*GetWorkspaceRequest)(nil),           // 26: aether.platform.v1.admin.GetWorkspaceRequest
+	(*GetWorkspaceResponse)(nil),          // 27: aether.platform.v1.admin.GetWorkspaceResponse
+	(*Team)(nil),                          // 28: aether.platform.v1.admin.Team
+	(*CreateTeamRequest)(nil),             // 29: aether.platform.v1.admin.CreateTeamRequest
+	(*CreateTeamResponse)(nil),            // 30: aether.platform.v1.admin.CreateTeamResponse
+	(*ListTeamsRequest)(nil),              // 31: aether.platform.v1.admin.ListTeamsRequest
+	(*ListTeamsResponse)(nil),             // 32: aether.platform.v1.admin.ListTeamsResponse
+	(*CloudAccount)(nil),                  // 33: aether.platform.v1.admin.CloudAccount
+	(*SaveCloudAccountRequest)(nil),       // 34: aether.platform.v1.admin.SaveCloudAccountRequest
+	(*SaveCloudAccountResponse)(nil),      // 35: aether.platform.v1.admin.SaveCloudAccountResponse
+	(*ListCloudAccountsRequest)(nil),      // 36: aether.platform.v1.admin.ListCloudAccountsRequest
+	(*ListCloudAccountsResponse)(nil),     // 37: aether.platform.v1.admin.ListCloudAccountsResponse
+	(*DeleteCloudAccountRequest)(nil),     // 38: aether.platform.v1.admin.DeleteCloudAccountRequest
+	(*DeleteCloudAccountResponse)(nil),    // 39: aether.platform.v1.admin.DeleteCloudAccountResponse
+	(*TeamCloudGrant)(nil),                // 40: aether.platform.v1.admin.TeamCloudGrant
+	(*SaveTeamGrantRequest)(nil),          // 41: aether.platform.v1.admin.SaveTeamGrantRequest
+	(*SaveTeamGrantResponse)(nil),         // 42: aether.platform.v1.admin.SaveTeamGrantResponse
+	(*ListTeamGrantsRequest)(nil),         // 43: aether.platform.v1.admin.ListTeamGrantsRequest
+	(*ListTeamGrantsResponse)(nil),        // 44: aether.platform.v1.admin.ListTeamGrantsResponse
+	(*DeleteTeamGrantRequest)(nil),        // 45: aether.platform.v1.admin.DeleteTeamGrantRequest
+	(*DeleteTeamGrantResponse)(nil),       // 46: aether.platform.v1.admin.DeleteTeamGrantResponse
+	(*CatalogCategory)(nil),               // 47: aether.platform.v1.admin.CatalogCategory
+	(*SaveCatalogCategoryRequest)(nil),    // 48: aether.platform.v1.admin.SaveCatalogCategoryRequest
+	(*SaveCatalogCategoryResponse)(nil),   // 49: aether.platform.v1.admin.SaveCatalogCategoryResponse
+	(*ListCatalogCategoriesRequest)(nil),  // 50: aether.platform.v1.admin.ListCatalogCategoriesRequest
+	(*ListCatalogCategoriesResponse)(nil), // 51: aether.platform.v1.admin.ListCatalogCategoriesResponse
+	(*DeleteCatalogCategoryRequest)(nil),  // 52: aether.platform.v1.admin.DeleteCatalogCategoryRequest
+	(*DeleteCatalogCategoryResponse)(nil), // 53: aether.platform.v1.admin.DeleteCatalogCategoryResponse
 }
 var file_platform_v1_admin_dto_proto_depIdxs = []int32{
 	0,  // 0: aether.platform.v1.admin.CreateCredentialResponse.credential:type_name -> aether.platform.v1.admin.Credential
@@ -3158,11 +3539,13 @@ var file_platform_v1_admin_dto_proto_depIdxs = []int32{
 	33, // 11: aether.platform.v1.admin.ListCloudAccountsResponse.items:type_name -> aether.platform.v1.admin.CloudAccount
 	40, // 12: aether.platform.v1.admin.SaveTeamGrantResponse.grant:type_name -> aether.platform.v1.admin.TeamCloudGrant
 	40, // 13: aether.platform.v1.admin.ListTeamGrantsResponse.items:type_name -> aether.platform.v1.admin.TeamCloudGrant
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	47, // 14: aether.platform.v1.admin.SaveCatalogCategoryResponse.category:type_name -> aether.platform.v1.admin.CatalogCategory
+	47, // 15: aether.platform.v1.admin.ListCatalogCategoriesResponse.items:type_name -> aether.platform.v1.admin.CatalogCategory
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_admin_dto_proto_init() }
@@ -3176,7 +3559,7 @@ func file_platform_v1_admin_dto_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_admin_dto_proto_rawDesc), len(file_platform_v1_admin_dto_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   47,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

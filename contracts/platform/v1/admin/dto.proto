@@ -319,3 +319,37 @@ message DeleteTeamGrantRequest {
 }
 
 message DeleteTeamGrantResponse {}
+
+// --- Catalog Categories (dynamic taxonomy) ---
+
+// CatalogCategory is one admin-curated category (mirrors layer_logical_refs).
+message CatalogCategory {
+  string logical_id = 1;     // stable slug, e.g. "database"
+  string display_name = 2;   // "数据库"
+  int32  sort_order = 3;     // UI ordering
+  string notes = 4;
+  string created_at = 5;
+}
+
+message SaveCatalogCategoryRequest {
+  string logical_id = 1;     // empty = create; non-empty = update
+  string display_name = 2;
+  int32  sort_order = 3;
+  string notes = 4;
+}
+
+message SaveCatalogCategoryResponse {
+  CatalogCategory category = 1;
+}
+
+message ListCatalogCategoriesRequest {}
+
+message ListCatalogCategoriesResponse {
+  repeated CatalogCategory items = 1;
+}
+
+message DeleteCatalogCategoryRequest {
+  string logical_id = 1;
+}
+
+message DeleteCatalogCategoryResponse {}

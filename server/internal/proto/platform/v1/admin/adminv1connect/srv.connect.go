@@ -91,6 +91,15 @@ const (
 	// AdminServiceDeleteTeamGrantProcedure is the fully-qualified name of the AdminService's
 	// DeleteTeamGrant RPC.
 	AdminServiceDeleteTeamGrantProcedure = "/aether.platform.v1.admin.AdminService/DeleteTeamGrant"
+	// AdminServiceSaveCatalogCategoryProcedure is the fully-qualified name of the AdminService's
+	// SaveCatalogCategory RPC.
+	AdminServiceSaveCatalogCategoryProcedure = "/aether.platform.v1.admin.AdminService/SaveCatalogCategory"
+	// AdminServiceListCatalogCategoriesProcedure is the fully-qualified name of the AdminService's
+	// ListCatalogCategories RPC.
+	AdminServiceListCatalogCategoriesProcedure = "/aether.platform.v1.admin.AdminService/ListCatalogCategories"
+	// AdminServiceDeleteCatalogCategoryProcedure is the fully-qualified name of the AdminService's
+	// DeleteCatalogCategory RPC.
+	AdminServiceDeleteCatalogCategoryProcedure = "/aether.platform.v1.admin.AdminService/DeleteCatalogCategory"
 )
 
 // AdminServiceClient is a client for the aether.platform.v1.admin.AdminService service.
@@ -122,6 +131,10 @@ type AdminServiceClient interface {
 	SaveTeamGrant(context.Context, *connect.Request[admin.SaveTeamGrantRequest]) (*connect.Response[admin.SaveTeamGrantResponse], error)
 	ListTeamGrants(context.Context, *connect.Request[admin.ListTeamGrantsRequest]) (*connect.Response[admin.ListTeamGrantsResponse], error)
 	DeleteTeamGrant(context.Context, *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error)
+	// ---- Catalog Categories (dynamic taxonomy) ----
+	SaveCatalogCategory(context.Context, *connect.Request[admin.SaveCatalogCategoryRequest]) (*connect.Response[admin.SaveCatalogCategoryResponse], error)
+	ListCatalogCategories(context.Context, *connect.Request[admin.ListCatalogCategoriesRequest]) (*connect.Response[admin.ListCatalogCategoriesResponse], error)
+	DeleteCatalogCategory(context.Context, *connect.Request[admin.DeleteCatalogCategoryRequest]) (*connect.Response[admin.DeleteCatalogCategoryResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the aether.platform.v1.admin.AdminService service.
@@ -255,31 +268,52 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("DeleteTeamGrant")),
 			connect.WithClientOptions(opts...),
 		),
+		saveCatalogCategory: connect.NewClient[admin.SaveCatalogCategoryRequest, admin.SaveCatalogCategoryResponse](
+			httpClient,
+			baseURL+AdminServiceSaveCatalogCategoryProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SaveCatalogCategory")),
+			connect.WithClientOptions(opts...),
+		),
+		listCatalogCategories: connect.NewClient[admin.ListCatalogCategoriesRequest, admin.ListCatalogCategoriesResponse](
+			httpClient,
+			baseURL+AdminServiceListCatalogCategoriesProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListCatalogCategories")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteCatalogCategory: connect.NewClient[admin.DeleteCatalogCategoryRequest, admin.DeleteCatalogCategoryResponse](
+			httpClient,
+			baseURL+AdminServiceDeleteCatalogCategoryProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("DeleteCatalogCategory")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	createCredential   *connect.Client[admin.CreateCredentialRequest, admin.CreateCredentialResponse]
-	listCredentials    *connect.Client[admin.ListCredentialsRequest, admin.ListCredentialsResponse]
-	deleteCredential   *connect.Client[admin.DeleteCredentialRequest, admin.DeleteCredentialResponse]
-	testCredential     *connect.Client[admin.TestCredentialRequest, admin.TestCredentialResponse]
-	saveStateBackend   *connect.Client[admin.SaveStateBackendRequest, admin.SaveStateBackendResponse]
-	listStateBackends  *connect.Client[admin.ListStateBackendsRequest, admin.ListStateBackendsResponse]
-	deleteStateBackend *connect.Client[admin.DeleteStateBackendRequest, admin.DeleteStateBackendResponse]
-	saveModuleSource   *connect.Client[admin.SaveModuleSourceRequest, admin.SaveModuleSourceResponse]
-	listModuleSources  *connect.Client[admin.ListModuleSourcesRequest, admin.ListModuleSourcesResponse]
-	deleteModuleSource *connect.Client[admin.DeleteModuleSourceRequest, admin.DeleteModuleSourceResponse]
-	saveWorkspace      *connect.Client[admin.SaveWorkspaceRequest, admin.SaveWorkspaceResponse]
-	getWorkspace       *connect.Client[admin.GetWorkspaceRequest, admin.GetWorkspaceResponse]
-	createTeam         *connect.Client[admin.CreateTeamRequest, admin.CreateTeamResponse]
-	listTeams          *connect.Client[admin.ListTeamsRequest, admin.ListTeamsResponse]
-	saveCloudAccount   *connect.Client[admin.SaveCloudAccountRequest, admin.SaveCloudAccountResponse]
-	listCloudAccounts  *connect.Client[admin.ListCloudAccountsRequest, admin.ListCloudAccountsResponse]
-	deleteCloudAccount *connect.Client[admin.DeleteCloudAccountRequest, admin.DeleteCloudAccountResponse]
-	saveTeamGrant      *connect.Client[admin.SaveTeamGrantRequest, admin.SaveTeamGrantResponse]
-	listTeamGrants     *connect.Client[admin.ListTeamGrantsRequest, admin.ListTeamGrantsResponse]
-	deleteTeamGrant    *connect.Client[admin.DeleteTeamGrantRequest, admin.DeleteTeamGrantResponse]
+	createCredential      *connect.Client[admin.CreateCredentialRequest, admin.CreateCredentialResponse]
+	listCredentials       *connect.Client[admin.ListCredentialsRequest, admin.ListCredentialsResponse]
+	deleteCredential      *connect.Client[admin.DeleteCredentialRequest, admin.DeleteCredentialResponse]
+	testCredential        *connect.Client[admin.TestCredentialRequest, admin.TestCredentialResponse]
+	saveStateBackend      *connect.Client[admin.SaveStateBackendRequest, admin.SaveStateBackendResponse]
+	listStateBackends     *connect.Client[admin.ListStateBackendsRequest, admin.ListStateBackendsResponse]
+	deleteStateBackend    *connect.Client[admin.DeleteStateBackendRequest, admin.DeleteStateBackendResponse]
+	saveModuleSource      *connect.Client[admin.SaveModuleSourceRequest, admin.SaveModuleSourceResponse]
+	listModuleSources     *connect.Client[admin.ListModuleSourcesRequest, admin.ListModuleSourcesResponse]
+	deleteModuleSource    *connect.Client[admin.DeleteModuleSourceRequest, admin.DeleteModuleSourceResponse]
+	saveWorkspace         *connect.Client[admin.SaveWorkspaceRequest, admin.SaveWorkspaceResponse]
+	getWorkspace          *connect.Client[admin.GetWorkspaceRequest, admin.GetWorkspaceResponse]
+	createTeam            *connect.Client[admin.CreateTeamRequest, admin.CreateTeamResponse]
+	listTeams             *connect.Client[admin.ListTeamsRequest, admin.ListTeamsResponse]
+	saveCloudAccount      *connect.Client[admin.SaveCloudAccountRequest, admin.SaveCloudAccountResponse]
+	listCloudAccounts     *connect.Client[admin.ListCloudAccountsRequest, admin.ListCloudAccountsResponse]
+	deleteCloudAccount    *connect.Client[admin.DeleteCloudAccountRequest, admin.DeleteCloudAccountResponse]
+	saveTeamGrant         *connect.Client[admin.SaveTeamGrantRequest, admin.SaveTeamGrantResponse]
+	listTeamGrants        *connect.Client[admin.ListTeamGrantsRequest, admin.ListTeamGrantsResponse]
+	deleteTeamGrant       *connect.Client[admin.DeleteTeamGrantRequest, admin.DeleteTeamGrantResponse]
+	saveCatalogCategory   *connect.Client[admin.SaveCatalogCategoryRequest, admin.SaveCatalogCategoryResponse]
+	listCatalogCategories *connect.Client[admin.ListCatalogCategoriesRequest, admin.ListCatalogCategoriesResponse]
+	deleteCatalogCategory *connect.Client[admin.DeleteCatalogCategoryRequest, admin.DeleteCatalogCategoryResponse]
 }
 
 // CreateCredential calls aether.platform.v1.admin.AdminService.CreateCredential.
@@ -382,6 +416,21 @@ func (c *adminServiceClient) DeleteTeamGrant(ctx context.Context, req *connect.R
 	return c.deleteTeamGrant.CallUnary(ctx, req)
 }
 
+// SaveCatalogCategory calls aether.platform.v1.admin.AdminService.SaveCatalogCategory.
+func (c *adminServiceClient) SaveCatalogCategory(ctx context.Context, req *connect.Request[admin.SaveCatalogCategoryRequest]) (*connect.Response[admin.SaveCatalogCategoryResponse], error) {
+	return c.saveCatalogCategory.CallUnary(ctx, req)
+}
+
+// ListCatalogCategories calls aether.platform.v1.admin.AdminService.ListCatalogCategories.
+func (c *adminServiceClient) ListCatalogCategories(ctx context.Context, req *connect.Request[admin.ListCatalogCategoriesRequest]) (*connect.Response[admin.ListCatalogCategoriesResponse], error) {
+	return c.listCatalogCategories.CallUnary(ctx, req)
+}
+
+// DeleteCatalogCategory calls aether.platform.v1.admin.AdminService.DeleteCatalogCategory.
+func (c *adminServiceClient) DeleteCatalogCategory(ctx context.Context, req *connect.Request[admin.DeleteCatalogCategoryRequest]) (*connect.Response[admin.DeleteCatalogCategoryResponse], error) {
+	return c.deleteCatalogCategory.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the aether.platform.v1.admin.AdminService service.
 type AdminServiceHandler interface {
 	// ---- Credentials ----
@@ -411,6 +460,10 @@ type AdminServiceHandler interface {
 	SaveTeamGrant(context.Context, *connect.Request[admin.SaveTeamGrantRequest]) (*connect.Response[admin.SaveTeamGrantResponse], error)
 	ListTeamGrants(context.Context, *connect.Request[admin.ListTeamGrantsRequest]) (*connect.Response[admin.ListTeamGrantsResponse], error)
 	DeleteTeamGrant(context.Context, *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error)
+	// ---- Catalog Categories (dynamic taxonomy) ----
+	SaveCatalogCategory(context.Context, *connect.Request[admin.SaveCatalogCategoryRequest]) (*connect.Response[admin.SaveCatalogCategoryResponse], error)
+	ListCatalogCategories(context.Context, *connect.Request[admin.ListCatalogCategoriesRequest]) (*connect.Response[admin.ListCatalogCategoriesResponse], error)
+	DeleteCatalogCategory(context.Context, *connect.Request[admin.DeleteCatalogCategoryRequest]) (*connect.Response[admin.DeleteCatalogCategoryResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -540,6 +593,24 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("DeleteTeamGrant")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceSaveCatalogCategoryHandler := connect.NewUnaryHandler(
+		AdminServiceSaveCatalogCategoryProcedure,
+		svc.SaveCatalogCategory,
+		connect.WithSchema(adminServiceMethods.ByName("SaveCatalogCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListCatalogCategoriesHandler := connect.NewUnaryHandler(
+		AdminServiceListCatalogCategoriesProcedure,
+		svc.ListCatalogCategories,
+		connect.WithSchema(adminServiceMethods.ByName("ListCatalogCategories")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceDeleteCatalogCategoryHandler := connect.NewUnaryHandler(
+		AdminServiceDeleteCatalogCategoryProcedure,
+		svc.DeleteCatalogCategory,
+		connect.WithSchema(adminServiceMethods.ByName("DeleteCatalogCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aether.platform.v1.admin.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceCreateCredentialProcedure:
@@ -582,6 +653,12 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceListTeamGrantsHandler.ServeHTTP(w, r)
 		case AdminServiceDeleteTeamGrantProcedure:
 			adminServiceDeleteTeamGrantHandler.ServeHTTP(w, r)
+		case AdminServiceSaveCatalogCategoryProcedure:
+			adminServiceSaveCatalogCategoryHandler.ServeHTTP(w, r)
+		case AdminServiceListCatalogCategoriesProcedure:
+			adminServiceListCatalogCategoriesHandler.ServeHTTP(w, r)
+		case AdminServiceDeleteCatalogCategoryProcedure:
+			adminServiceDeleteCatalogCategoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -669,4 +746,16 @@ func (UnimplementedAdminServiceHandler) ListTeamGrants(context.Context, *connect
 
 func (UnimplementedAdminServiceHandler) DeleteTeamGrant(context.Context, *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.DeleteTeamGrant is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SaveCatalogCategory(context.Context, *connect.Request[admin.SaveCatalogCategoryRequest]) (*connect.Response[admin.SaveCatalogCategoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.SaveCatalogCategory is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListCatalogCategories(context.Context, *connect.Request[admin.ListCatalogCategoriesRequest]) (*connect.Response[admin.ListCatalogCategoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.ListCatalogCategories is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) DeleteCatalogCategory(context.Context, *connect.Request[admin.DeleteCatalogCategoryRequest]) (*connect.Response[admin.DeleteCatalogCategoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.DeleteCatalogCategory is not implemented"))
 }

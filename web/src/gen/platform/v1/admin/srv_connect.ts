@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CreateCredentialRequest, CreateCredentialResponse, CreateTeamRequest, CreateTeamResponse, DeleteCloudAccountRequest, DeleteCloudAccountResponse, DeleteCredentialRequest, DeleteCredentialResponse, DeleteModuleSourceRequest, DeleteModuleSourceResponse, DeleteStateBackendRequest, DeleteStateBackendResponse, DeleteTeamGrantRequest, DeleteTeamGrantResponse, GetWorkspaceRequest, GetWorkspaceResponse, ListCloudAccountsRequest, ListCloudAccountsResponse, ListCredentialsRequest, ListCredentialsResponse, ListModuleSourcesRequest, ListModuleSourcesResponse, ListStateBackendsRequest, ListStateBackendsResponse, ListTeamGrantsRequest, ListTeamGrantsResponse, ListTeamsRequest, ListTeamsResponse, SaveCloudAccountRequest, SaveCloudAccountResponse, SaveModuleSourceRequest, SaveModuleSourceResponse, SaveStateBackendRequest, SaveStateBackendResponse, SaveTeamGrantRequest, SaveTeamGrantResponse, SaveWorkspaceRequest, SaveWorkspaceResponse, TestCredentialRequest, TestCredentialResponse } from "./dto_pbjs";
+import { CreateCredentialRequest, CreateCredentialResponse, CreateTeamRequest, CreateTeamResponse, DeleteCatalogCategoryRequest, DeleteCatalogCategoryResponse, DeleteCloudAccountRequest, DeleteCloudAccountResponse, DeleteCredentialRequest, DeleteCredentialResponse, DeleteModuleSourceRequest, DeleteModuleSourceResponse, DeleteStateBackendRequest, DeleteStateBackendResponse, DeleteTeamGrantRequest, DeleteTeamGrantResponse, GetWorkspaceRequest, GetWorkspaceResponse, ListCatalogCategoriesRequest, ListCatalogCategoriesResponse, ListCloudAccountsRequest, ListCloudAccountsResponse, ListCredentialsRequest, ListCredentialsResponse, ListModuleSourcesRequest, ListModuleSourcesResponse, ListStateBackendsRequest, ListStateBackendsResponse, ListTeamGrantsRequest, ListTeamGrantsResponse, ListTeamsRequest, ListTeamsResponse, SaveCatalogCategoryRequest, SaveCatalogCategoryResponse, SaveCloudAccountRequest, SaveCloudAccountResponse, SaveModuleSourceRequest, SaveModuleSourceResponse, SaveStateBackendRequest, SaveStateBackendResponse, SaveTeamGrantRequest, SaveTeamGrantResponse, SaveWorkspaceRequest, SaveWorkspaceResponse, TestCredentialRequest, TestCredentialResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -218,6 +218,35 @@ export const AdminService = {
       name: "DeleteTeamGrant",
       I: DeleteTeamGrantRequest,
       O: DeleteTeamGrantResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * ---- Catalog Categories (dynamic taxonomy) ----
+     *
+     * @generated from rpc aether.platform.v1.admin.AdminService.SaveCatalogCategory
+     */
+    saveCatalogCategory: {
+      name: "SaveCatalogCategory",
+      I: SaveCatalogCategoryRequest,
+      O: SaveCatalogCategoryResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.ListCatalogCategories
+     */
+    listCatalogCategories: {
+      name: "ListCatalogCategories",
+      I: ListCatalogCategoriesRequest,
+      O: ListCatalogCategoriesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.DeleteCatalogCategory
+     */
+    deleteCatalogCategory: {
+      name: "DeleteCatalogCategory",
+      I: DeleteCatalogCategoryRequest,
+      O: DeleteCatalogCategoryResponse,
       kind: MethodKind.Unary,
     },
   }

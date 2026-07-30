@@ -2,18 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Card, Col, Empty, Row, Select, Space, Statistic, Table, Tag, Button, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
-import { fetchCatalogItems, type CatalogCategory, type CatalogItem, type CatalogStatus } from '../api'
+import { fetchCatalogItems, listCatalogCategories, type CatalogCategoryDef, type CatalogItem, type CatalogStatus } from '../api'
 import RequestFormModal from '../components/RequestFormModal'
 
 const { Text } = Typography
 
-const categoryLabel: Record<CatalogCategory, string> = {
-  database: '数据库',
-  compute: '计算',
-  network: '网络',
-  storage: '存储',
-  middleware: '中间件',
-}
+// categoryLabels is now populated dynamically from the backend (catalog_categories
+// table). Fallback to the slug itself when no display name is found.
+const fallbackLabel = (slug: string): string => slug
 
 const statusColor: Record<CatalogStatus, string> = {
   published: 'green',
@@ -30,10 +26,19 @@ const statusLabel: Record<CatalogStatus, string> = {
 export default function CatalogPage() {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [category, setCategory] = useState<CatalogCategory | 'all'>('all')
+  const [category, setCategory] = useState<string>('all')
+  const [categories, setCategories] = useState<CatalogCategoryDef[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const [activeItem, setActiveItem] = useState<CatalogItem | null>(null)
   const navigate = useNavigate()
+
+  // Build a label map from the dynamically-fetched categories. Falls back to
+  // the slug itself when no display name is found (e.g. legacy data).
+  const categoryLabelMap = useMemo(() => {
+    const m: Record<string, string> = {}
+    for (const c of categories) m[c.logicalId] = c.displayName
+    return m
+  }, [categories])
 
   useEffect(() => {
     setLoading(true)
@@ -41,6 +46,7 @@ export default function CatalogPage() {
       setItems(data)
       setLoading(false)
     })
+    listCatalogCategories().then(setCategories).catch(() => {})
   }, [])
 
   const filtered = useMemo(
@@ -68,8 +74,8 @@ export default function CatalogPage() {
       title: '分类',
       dataIndex: 'category',
       key: 'category',
-      render: (c: CatalogCategory) => <Tag>{categoryLabel[c]}</Tag>,
-      filters: Object.entries(categoryLabel).map(([value, text]) => ({ text, value })),
+      render: (c: string) => <Tag>{categoryLabelMap[c] || fallbackLabel(c)}</Tag>,
+      filters: categories.map((c) => ({ text: c.displayName, value: c.logicalId })),
       onFilter: (value, record) => record.category === value,
     },
     { title: '分层', dataIndex: 'layer', key: 'layer' },
@@ -127,7 +133,7 @@ export default function CatalogPage() {
               style={{ width: 160 }}
               options={[
                 { value: 'all', label: '全部' },
-                ...Object.entries(categoryLabel).map(([value, label]) => ({ value, label })),
+                ...categories.map((c) => ({ value: c.logicalId, label: c.displayName })),
               ]}
             />
           </Space>

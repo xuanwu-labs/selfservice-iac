@@ -18,10 +18,12 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import {
   fetchModules,
+  listCatalogCategories,
   listModuleSources,
   listTeams,
   publishCatalogItem,
   registerModule,
+  type CatalogCategoryDef,
   type CatalogLayer,
   type Module,
   type ModuleSource,
@@ -78,13 +80,8 @@ const layerOptions: { value: CatalogLayer; label: string }[] = [
   { value: 'application', label: '应用层 (application)' },
 ]
 
-const categoryOptions = [
-  { value: 'database', label: '数据库 (database)' },
-  { value: 'compute', label: '计算 (compute)' },
-  { value: 'network', label: '网络 (network)' },
-  { value: 'storage', label: '存储 (storage)' },
-  { value: 'middleware', label: '中间件 (middleware)' },
-]
+// categoryOptions is now fetched dynamically from the backend (catalog_categories
+// table) — see ModulesPage component state. The hardcoded list is removed.
 
 // Provider dropdown — includes built-in (null/local/random) and real cloud
 // providers. null = 内置零下载, used for logic-only tests.
@@ -115,6 +112,13 @@ export default function ModulesPage() {
   // selectedSource tracks which preset was chosen (for credential lookup).
   // Null = manual URL entry.
   const [selectedSource, setSelectedSource] = useState<ModuleSource | null>(null)
+  // W7 dynamic categories: fetched from catalog_categories table (admin-curated).
+  // Replaces the hardcoded categoryOptions list.
+  const [categories, setCategories] = useState<CatalogCategoryDef[]>([])
+  const categoryOptions = categories.map((c) => ({
+    value: c.logicalId,
+    label: `${c.displayName} (${c.logicalId})`,
+  }))
 
   const teamOptions = teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))
 
@@ -143,6 +147,7 @@ export default function ModulesPage() {
     load()
     listTeams().then(setTeams).catch(() => {})
     listModuleSources().then(setModuleSources).catch(() => {})
+    listCatalogCategories().then(setCategories).catch(() => {})
   }, [])
 
   const openPublish = (mod: Module) => {

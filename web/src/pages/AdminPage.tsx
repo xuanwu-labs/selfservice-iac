@@ -33,6 +33,7 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import {
   type CloudAccount,
+  type CatalogCategoryDef,
   type ModuleSource,
   type StateBackend,
   type Team,
@@ -40,17 +41,20 @@ import {
   type Credential,
   type Workspace,
   createTeam,
+  deleteCatalogCategory,
   deleteCloudAccount,
   deleteCredential,
   deleteStateBackend,
   deleteTeamGrant,
   listCloudAccounts,
+  listCatalogCategories,
   listCredentials,
   listModuleSources,
   listStateBackends,
   listTeamGrants,
   listTeams,
   saveCloudAccount,
+  saveCatalogCategory,
   saveModuleSource,
   saveStateBackend,
   saveTeamGrant,
@@ -639,8 +643,129 @@ function BackendsTab() {
       <StateBackendSection />
       <InfraRepoSection />
       <StateCredentialsSection />
+      <CatalogCategorySection />
       <TeamSection />
     </Space>
+  )
+}
+
+// Catalog category management (dynamic taxonomy).
+function CatalogCategorySection() {
+  const [items, setItems] = useState<CatalogCategoryDef[]>([])
+  const [loading, setLoading] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [form] = Form.useForm<any>()
+
+  const refresh = () => {
+    setLoading(true)
+    listCatalogCategories()
+      .then(setItems)
+      .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
+      .finally(() => setLoading(false))
+  }
+  useEffect(refresh, [])
+
+  const openAdd = () => {
+    form.resetFields()
+    form.setFieldsValue({ sortOrder: items.length + 1 })
+    setDrawerOpen(true)
+  }
+
+  const handleSave = async () => {
+    try {
+      const v = await form.validateFields()
+      await saveCatalogCategory({
+        logicalId: v.logicalId,
+        displayName: v.displayName,
+        sortOrder: v.sortOrder || 0,
+        notes: v.notes || '',
+      })
+      message.success('分类已保存')
+      setDrawerOpen(false)
+      refresh()
+    } catch (err: any) {
+      if (err?.errorFields) return
+      message.error(`保存失败：${err?.message ?? err}`)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteCatalogCategory(id)
+      message.success('分类已删除')
+      refresh()
+    } catch (err: any) {
+      message.error(`删除失败：${err?.message ?? err}`)
+    }
+  }
+
+  const columns: ColumnsType<CatalogCategoryDef> = [
+    { title: 'Slug', dataIndex: 'logicalId', key: 'logicalId' },
+    { title: '显示名', dataIndex: 'displayName', key: 'displayName' },
+    { title: '排序', dataIndex: 'sortOrder', key: 'sortOrder' },
+    { title: '备注', dataIndex: 'notes', key: 'notes', ellipsis: true },
+    {
+      title: '操作',
+      key: 'action',
+      width: 80,
+      render: (_, r) => (
+        <Popconfirm
+          title="删除该分类？被引用的分类无法删除。"
+          onConfirm={() => handleDelete(r.logicalId)}
+          okText="删除"
+          cancelText="取消"
+        >
+          <Button type="link" size="small" danger>删除</Button>
+        </Popconfirm>
+      ),
+    },
+  ]
+
+  return (
+    <Card
+      title="目录分类（动态）"
+      size="small"
+      extra={<Button type="primary" size="small" onClick={openAdd}>添加</Button>}
+    >
+      <Paragraph type="secondary" style={{ marginBottom: 12, fontSize: 12 }}>
+        Admin 维护的分类列表，发布模块到目录时下拉选择。删除被引用的分类会被拒绝。
+      </Paragraph>
+      <Table<CatalogCategoryDef>
+        rowKey="logicalId"
+        size="small"
+        loading={loading}
+        dataSource={items}
+        columns={columns}
+        pagination={false}
+      />
+      <Drawer
+        title="添加分类"
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        width={380}
+        extra={
+          <Space>
+            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button type="primary" onClick={handleSave}>保存</Button>
+          </Space>
+        }
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item label="Slug（英文标识）" name="logicalId" rules={[{ required: true, pattern: /^[a-z][a-z0-9-]*$/, message: '小写字母+数字+横线' }]}>
+            <Input placeholder="security" />
+          </Form.Item>
+          <Form.Item label="显示名" name="displayName" rules={[{ required: true }]}>
+            <Input placeholder="安全" />
+          </Form.Item>
+          <Form.Item label="排序（数字越小越靠前）" name="sortOrder">
+            <Input type="number" placeholder="6" />
+          </Form.Item>
+          <Form.Item label="备注" name="notes">
+            <Input placeholder="KMS / WAF / Security Group" />
+          </Form.Item>
+        </Form>
+      </Drawer>
+    </Card>
   )
 }
 

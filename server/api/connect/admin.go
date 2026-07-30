@@ -1009,6 +1009,93 @@ func (h *AdminHandler) DeleteTeamGrant(
 }
 
 // ============================================================
+// Catalog Categories (dynamic taxonomy) RPCs
+// ============================================================
+
+// SaveCatalogCategory upserts a catalog category. logical_id is the stable slug
+// (PK); empty display_name = error.
+func (h *AdminHandler) SaveCatalogCategory(
+	ctx context.Context,
+	req *connect.Request[adminv1.SaveCatalogCategoryRequest],
+) (*connect.Response[adminv1.SaveCatalogCategoryResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	in := req.Msg
+	if in.LogicalId == "" || in.DisplayName == "" {
+		return nil, invalidArg("logical_id and display_name are required")
+	}
+	const q = `INSERT INTO catalog_categories (logical_id, current_display_name, sort_order, notes)
+	    VALUES ($1, $2, $3, $4)
+	    ON CONFLICT (logical_id) DO UPDATE SET
+	        current_display_name = EXCLUDED.current_display_name,
+	        sort_order = EXCLUDED.sort_order,
+	        notes = EXCLUDED.notes
+	    RETURNING logical_id, current_display_name, sort_order, notes, created_at`
+	var row catalogCategoryRow
+	err := h.pool.QueryRow(ctx, q, in.LogicalId, in.DisplayName, in.SortOrder, in.Notes).Scan(
+		&row.LogicalID, &row.DisplayName, &row.SortOrder, &row.Notes, &row.CreatedAt)
+	if err != nil {
+		return nil, errInternal("save catalog category: %v", err)
+	}
+	h.auditLog(ctx, "adminv1.categories.write", "save category "+in.LogicalId)
+	return connect.NewResponse(&adminv1.SaveCatalogCategoryResponse{
+		Category: catalogCategoryToProto(row),
+	}), nil
+}
+
+// ListCatalogCategories returns all categories ordered by sort_order.
+func (h *AdminHandler) ListCatalogCategories(
+	ctx context.Context,
+	_ *connect.Request[adminv1.ListCatalogCategoriesRequest],
+) (*connect.Response[adminv1.ListCatalogCategoriesResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	rows, err := h.pool.Query(ctx,
+		`SELECT logical_id, current_display_name, sort_order, notes, created_at
+		 FROM catalog_categories ORDER BY sort_order, logical_id`)
+	if err != nil {
+		return nil, errInternal("list catalog categories: %v", err)
+	}
+	defer rows.Close()
+	out := []*adminv1.CatalogCategory{}
+	for rows.Next() {
+		var r catalogCategoryRow
+		if err := rows.Scan(&r.LogicalID, &r.DisplayName, &r.SortOrder, &r.Notes, &r.CreatedAt); err != nil {
+			return nil, errInternal("scan category: %v", err)
+		}
+		out = append(out, catalogCategoryToProto(r))
+	}
+	return connect.NewResponse(&adminv1.ListCatalogCategoriesResponse{Items: out}), nil
+}
+
+// DeleteCatalogCategory removes a category. Refused if any catalog_item references it.
+func (h *AdminHandler) DeleteCatalogCategory(
+	ctx context.Context,
+	req *connect.Request[adminv1.DeleteCatalogCategoryRequest],
+) (*connect.Response[adminv1.DeleteCatalogCategoryResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	// Check for references before deleting.
+	var refCount int
+	h.pool.QueryRow(ctx, `SELECT count(*) FROM catalog_items WHERE category = $1`, req.Msg.LogicalId).Scan(&refCount)
+	if refCount > 0 {
+		return nil, failedPrecondition("category %q is used by %d catalog item(s); reassign them first", req.Msg.LogicalId, refCount)
+	}
+	tag, err := h.pool.Exec(ctx, `DELETE FROM catalog_categories WHERE logical_id = $1`, req.Msg.LogicalId)
+	if err != nil {
+		return nil, errInternal("delete catalog category: %v", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, notFound("category %s not found", req.Msg.LogicalId)
+	}
+	h.auditLog(ctx, "adminv1.categories.write", "delete category "+req.Msg.LogicalId)
+	return connect.NewResponse(&adminv1.DeleteCatalogCategoryResponse{}), nil
+}
+
+// ============================================================
 // Helpers
 // ============================================================
 
@@ -1189,6 +1276,15 @@ type teamGrantRow struct {
 	CreatedAt        time.Time
 }
 
+// catalogCategoryRow mirrors catalog_categories columns.
+type catalogCategoryRow struct {
+	LogicalID    string
+	DisplayName  string
+	SortOrder    int32
+	Notes        string
+	CreatedAt    time.Time
+}
+
 func credentialToProto(c repo.Credential) *adminv1.Credential {
 	last := ""
 	if c.LastUsedAt != nil {
@@ -1307,6 +1403,16 @@ func teamGrantToProto(r teamGrantRow) *adminv1.TeamCloudGrant {
 		Enabled:          r.Enabled,
 		GrantedBy:        r.GrantedBy,
 		CreatedAt:        r.CreatedAt.UTC().Format(time.RFC3339Nano),
+	}
+}
+
+func catalogCategoryToProto(r catalogCategoryRow) *adminv1.CatalogCategory {
+	return &adminv1.CatalogCategory{
+		LogicalId:   r.LogicalID,
+		DisplayName: r.DisplayName,
+		SortOrder:   r.SortOrder,
+		Notes:       r.Notes,
+		CreatedAt:   r.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 

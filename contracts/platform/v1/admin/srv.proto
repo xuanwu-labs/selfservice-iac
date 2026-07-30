@@ -53,4 +53,9 @@ service AdminService {
   rpc SaveTeamGrant(SaveTeamGrantRequest) returns (SaveTeamGrantResponse);
   rpc ListTeamGrants(ListTeamGrantsRequest) returns (ListTeamGrantsResponse);
   rpc DeleteTeamGrant(DeleteTeamGrantRequest) returns (DeleteTeamGrantResponse);
+
+  // ---- Catalog Categories (dynamic taxonomy) ----
+  rpc SaveCatalogCategory(SaveCatalogCategoryRequest) returns (SaveCatalogCategoryResponse);
+  rpc ListCatalogCategories(ListCatalogCategoriesRequest) returns (ListCatalogCategoriesResponse);
+  rpc DeleteCatalogCategory(DeleteCatalogCategoryRequest) returns (DeleteCatalogCategoryResponse);
 }
