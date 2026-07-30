@@ -52,7 +52,7 @@ func TestGoGitProvider_CloneAndSHA(t *testing.T) {
 	ctx := context.Background()
 
 	dest := t.TempDir()
-	err := p.Clone(ctx, srcURL, "HEAD", dest)
+	err := p.Clone(ctx, srcURL, "HEAD", dest, nil)
 	require.NoError(t, err, "Clone should succeed against local bare repo")
 
 	// The cloned repo must be a normal (non-bare) worktree.
@@ -67,7 +67,7 @@ func TestGoGitProvider_CloneAndSHA(t *testing.T) {
 // TestGoGitProvider_CloneEmptyURL verifies structured error on empty input.
 func TestGoGitProvider_CloneEmptyURL(t *testing.T) {
 	p := git.NewGoGitProvider()
-	err := p.Clone(context.Background(), "", "HEAD", t.TempDir())
+	err := p.Clone(context.Background(), "", "HEAD", t.TempDir(), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "url is empty")
 }
@@ -75,7 +75,7 @@ func TestGoGitProvider_CloneEmptyURL(t *testing.T) {
 // TestGoGitProvider_CloneEmptyDest verifies structured error on empty dest.
 func TestGoGitProvider_CloneEmptyDest(t *testing.T) {
 	p := git.NewGoGitProvider()
-	err := p.Clone(context.Background(), "file:///nonexistent", "HEAD", "")
+	err := p.Clone(context.Background(), "file:///nonexistent", "HEAD", "", nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "dest is empty")
 }
@@ -95,7 +95,7 @@ func TestGoGitProvider_Fetch(t *testing.T) {
 	ctx := context.Background()
 
 	dest := t.TempDir()
-	require.NoError(t, p.Clone(ctx, srcURL, "HEAD", dest))
+	require.NoError(t, p.Clone(ctx, srcURL, "HEAD", dest, nil))
 	// Fetch on a freshly-cloned repo should succeed (already up-to-date is OK).
 	err := p.Fetch(ctx, dest)
 	assert.NoError(t, err)

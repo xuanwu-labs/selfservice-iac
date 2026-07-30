@@ -1,0 +1,202 @@
+syntax = "proto3";
+
+package aether.platform.v1.admin;
+
+option go_package = "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1";
+
+// ============================================================
+// Admin messages — AdminService surface for the unified credential
+// center + backends (State / Infra Repo / Module Sources) + Teams.
+//
+// Naming follows buf DEFAULT lint: each RPC has a dedicated Request/Response
+// message. The domain objects (Credential / StateBackend / ModuleSource /
+// Workspace / Team) appear as nested fields of the response messages.
+//
+// Credential plaintext (`secret`) appears ONLY on CreateCredentialRequest
+// (TLS-transport). The Credential message carries `has_secret` instead —
+// plaintext is never surfaced back. See spec/21-管理凭据中心.md.
+// ============================================================
+
+// --- Credentials ---
+
+// Credential is the safe (plaintext-free) view of a credentials row.
+message Credential {
+  string id = 1;                 // snowflake, string for JS precision
+  string kind = 2;               // 'git' | 'state' | 'cloud' | 'registry'
+  string name = 3;
+  string credential_type = 4;    // git: https_token|ssh_key; state: aksk
+  string target_host = 5;
+  string username = 6;           // git: oauth2/username; state: Access Key (public id)
+  bool   has_secret = 7;         // true iff a secret_blob is stored
+  string status = 8;             // 'active' | 'revoked' | 'expired'
+  string last_used_at = 9;       // RFC3339, empty if never used
+  string created_at = 10;
+}
+
+message CreateCredentialRequest {
+  string kind = 1;               // 'git' | 'state'
+  string name = 2;
+  string credential_type = 3;
+  string target_host = 4;
+  string username = 5;
+  string secret = 6;             // plaintext, only on this request; never returned
+}
+
+message CreateCredentialResponse {
+  Credential credential = 1;
+}
+
+message ListCredentialsRequest {
+  string kind = 1;               // optional filter; empty = all
+}
+
+message ListCredentialsResponse {
+  repeated Credential items = 1;
+}
+
+message DeleteCredentialRequest {
+  string id = 1;
+}
+
+message DeleteCredentialResponse {}
+
+message TestCredentialRequest {
+  string id = 1;
+}
+
+// TestCredentialResponse surfaces a real probe (git ls-remote / S3 HeadBucket).
+// `message` MUST NOT contain any secret fragment.
+message TestCredentialResponse {
+  bool   ok = 1;
+  string message = 2;
+  int32  latency_ms = 3;
+}
+
+// --- State Backends ---
+
+message StateBackend {
+  string id = 1;
+  string name = 2;
+  string kind = 3;               // s3 | oss | local
+  string bucket = 4;
+  string region = 5;
+  string endpoint = 6;
+  string access_style = 7;       // oidc | aksk | anonymous
+  string credential_id = 8;      // empty = none (oidc/anonymous or public)
+  string credential_name = 9;    // denormalized for UI; empty if none
+  bool   is_default = 10;
+  bool   encrypt = 11;
+  string lock_table = 12;
+  string created_at = 13;
+}
+
+message SaveStateBackendRequest {
+  string id = 1;                 // empty = create; non-empty = update
+  string name = 2;
+  string kind = 3;
+  string bucket = 4;
+  string region = 5;
+  string endpoint = 6;
+  string access_style = 7;
+  string credential_id = 8;      // aksk required; oidc/anonymous must be empty
+  bool   is_default = 9;
+  bool   encrypt = 10;
+  string lock_table = 11;
+}
+
+message SaveStateBackendResponse {
+  StateBackend state_backend = 1;
+}
+
+message ListStateBackendsRequest {}
+
+message ListStateBackendsResponse {
+  repeated StateBackend items = 1;
+}
+
+message DeleteStateBackendRequest {
+  string id = 1;
+}
+
+message DeleteStateBackendResponse {}
+
+// --- Module Sources ---
+
+message ModuleSource {
+  string id = 1;
+  string name = 2;
+  string git_url = 3;
+  string default_branch = 4;
+  string credential_id = 5;      // empty = public repo
+  string credential_name = 6;    // denormalized for UI
+  bool   is_default = 7;
+  string created_at = 8;
+}
+
+message SaveModuleSourceRequest {
+  string id = 1;                 // empty = create
+  string name = 2;
+  string git_url = 3;
+  string default_branch = 4;
+  string credential_id = 5;
+  bool   is_default = 6;
+}
+
+message SaveModuleSourceResponse {
+  ModuleSource module_source = 1;
+}
+
+message ListModuleSourcesRequest {}
+
+message ListModuleSourcesResponse {
+  repeated ModuleSource items = 1;
+}
+
+// --- Workspaces (infra-repo) ---
+
+message Workspace {
+  string id = 1;
+  string name = 2;
+  string remote_url = 3;
+  string default_branch = 4;
+  string credential_id = 5;
+  string credential_name = 6;
+  string created_at = 7;
+}
+
+message SaveWorkspaceRequest {
+  string name = 1;               // logical name; default "infra" if empty
+  string remote_url = 2;
+  string default_branch = 3;     // default "main"
+  string credential_id = 4;      // empty = public
+}
+
+message SaveWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+// --- Teams ---
+
+message Team {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  string kind = 4;               // platform | dba | middleware | business
+  string status = 5;
+}
+
+message CreateTeamRequest {
+  string name = 1;
+  string slug = 2;
+  string kind = 3;               // default 'business' if empty
+}
+
+message CreateTeamResponse {
+  Team team = 1;
+}
+
+message ListTeamsRequest {}
+
+message ListTeamsResponse {
+  repeated Team items = 1;
+}

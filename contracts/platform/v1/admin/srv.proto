@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package aether.platform.v1.admin;
+
+import "platform/v1/admin/dto.proto";
+
+option go_package = "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1";
+
+// ============================================================
+// AdminService — platform administration surface.
+//
+// Two logical groups, both operator-facing:
+//   1. Credentials: unified credential store (git/state/cloud/registry).
+//   2. Backends: State backends, infra-repo (workspaces), module sources,
+//      plus Teams (lives here for MVP since it has no other home).
+//
+// All RPCs are platform-scoped and require the bootstrap-admin role binding
+// seeded by migration 015. The Connect interceptor chain (Auth + RBAC +
+// Audit + RateLimit) is applied uniformly — replacing the old gin REST
+// endpoints that bypassed all four.
+// ============================================================
+service AdminService {
+  // ---- Credentials ----
+  rpc CreateCredential(CreateCredentialRequest) returns (CreateCredentialResponse);
+  rpc ListCredentials(ListCredentialsRequest) returns (ListCredentialsResponse);
+  rpc DeleteCredential(DeleteCredentialRequest) returns (DeleteCredentialResponse);
+  rpc TestCredential(TestCredentialRequest) returns (TestCredentialResponse);
+
+  // ---- State Backends ----
+  rpc SaveStateBackend(SaveStateBackendRequest) returns (SaveStateBackendResponse);
+  rpc ListStateBackends(ListStateBackendsRequest) returns (ListStateBackendsResponse);
+  rpc DeleteStateBackend(DeleteStateBackendRequest) returns (DeleteStateBackendResponse);
+
+  // ---- Module Sources ----
+  rpc SaveModuleSource(SaveModuleSourceRequest) returns (SaveModuleSourceResponse);
+  rpc ListModuleSources(ListModuleSourcesRequest) returns (ListModuleSourcesResponse);
+
+  // ---- Workspaces (infra-repo) ----
+  rpc SaveWorkspace(SaveWorkspaceRequest) returns (SaveWorkspaceResponse);
+
+  // ---- Teams ----
+  rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
+  rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
+}

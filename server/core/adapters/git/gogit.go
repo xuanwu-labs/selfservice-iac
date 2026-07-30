@@ -3,17 +3,18 @@
 // gogit.go implements GitProvider using go-git/v5 (pure Go, no external git
 // binary required — fits the W1-02 process Executor mode which is zero-dep).
 //
-// Credentials (MVP): SSH via GIT_SSH_COMMAND env var, HTTPS via GIT_TOKEN env
-// var (injected as Bearer header). Full D23 credential injection (Vault/KMS)
-// is deferred to W2; this MVP implementation reads env vars directly so local
-// dev and CI work without extra plumbing.
+// Credentials (W5, doc 06 §4a Path A): HTTPS via explicit *CloneAuth (per-call
+// BasicAuth), SSH via GIT_SSH_COMMAND env (go-git honors it; per-call SSH key
+// support is Phase 2). The old "read GIT_TOKEN env" path is GONE — it was
+// race-prone under concurrent registration (two clones would overwrite each
+// other's env). All credential plaintext now flows through CloneAuth, which
+// the caller (CredentialResolver) zeros after use.
 
 package git
 
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/go-git/go-git/v5"
@@ -24,13 +25,13 @@ import (
 
 // GoGitProvider implements GitProvider using go-git/v5.
 //
-// Zero-config default: uses environment for credentials (GIT_SSH_COMMAND /
-// GIT_TOKEN). Clone depth is full (not shallow) so CommitSHA resolution and
-// subsequent checkout at any pinned_commit works without re-fetching.
+// Zero-config default: credentials are supplied per-Clone via *CloneAuth.
+// Clone depth is full (not shallow) so CommitSHA resolution and subsequent
+// checkout at any pinned_commit works without re-fetching.
 type GoGitProvider struct{}
 
-// NewGoGitProvider returns a GoGitProvider. Credentials are read from env at
-// Clone time, so no constructor params needed for MVP.
+// NewGoGitProvider returns a GoGitProvider. Credentials are supplied per-call
+// via CloneAuth, so no constructor params.
 func NewGoGitProvider() *GoGitProvider { return &GoGitProvider{} }
 
 // Compile-time check.
@@ -43,13 +44,14 @@ var _ GitProvider = (*GoGitProvider)(nil)
 //   - "main", "master", "feature/x" → branch name
 //   - "v1.0.0", "abc123" → tag or commit-ish (resolved via checkout after clone)
 //
-// Credential resolution:
-//   - SSH URLs (git@host:org/repo.git) → GIT_SSH_COMMAND env var (go-git honors it)
-//   - HTTPS URLs with GIT_TOKEN set → CloneOptions.Auth = http.BasicAuth (go-git
-//     does NOT read GIT_USERNAME/GIT_PASSWORD env vars; the Auth field is the
-//     only way to inject HTTPS credentials)
-//   - HTTPS URLs without GIT_TOKEN → anonymous (public repos)
-func (g *GoGitProvider) Clone(ctx context.Context, url, ref, dest string) error {
+// Credential resolution (W5):
+//   - auth == nil → anonymous (public repos). HTTPS with no BasicAuth; SSH
+//     falls back to GIT_SSH_COMMAND env if set.
+//   - auth != nil, HTTPS URL → CloneOptions.Auth = http.BasicAuth{Username,
+//     Password} from CloneAuth (Password holds the token).
+//   - auth != nil, SSH URL → SSHKey used if non-nil (Phase 2; for now SSH
+//     still relies on GIT_SSH_COMMAND env).
+func (g *GoGitProvider) Clone(ctx context.Context, url, ref, dest string, auth *CloneAuth) error {
 	if url == "" {
 		return fmt.Errorf("git Clone: url is empty")
 	}
@@ -58,7 +60,7 @@ func (g *GoGitProvider) Clone(ctx context.Context, url, ref, dest string) error 
 	}
 
 	opts := &git.CloneOptions{URL: url}
-	g.applyCredentials(opts, url)
+	g.applyCredentials(opts, url, auth)
 
 	// Full clone (no ReferenceName/SingleBranch) so any branch/tag/commit-ish
 	// can be checked out afterwards. The isBranch/isTag heuristic was unreliable
@@ -91,14 +93,23 @@ func (g *GoGitProvider) Clone(ctx context.Context, url, ref, dest string) error 
 	return nil
 }
 
-// applyCredentials sets CloneOptions.Auth for HTTPS URLs when GIT_TOKEN is
-// present. go-git's HTTP transport reads ONLY CloneOptions.Auth (a
-// transport.AuthMethod), not GIT_USERNAME/GIT_PASSWORD env vars. SSH uses
-// GIT_SSH_COMMAND which go-git honors via its SSH transport automatically.
-func (g *GoGitProvider) applyCredentials(opts *git.CloneOptions, url string) {
-	if token := os.Getenv("GIT_TOKEN"); token != "" && strings.HasPrefix(url, "https://") {
-		opts.Auth = &githttp.BasicAuth{Username: "oauth2", Password: token}
+// applyCredentials sets CloneOptions.Auth for HTTPS URLs when CloneAuth is
+// supplied. go-git's HTTP transport reads ONLY CloneOptions.Auth (a
+// transport.AuthMethod). SSH uses GIT_SSH_COMMAND which go-git honors via its
+// SSH transport automatically.
+func (g *GoGitProvider) applyCredentials(opts *git.CloneOptions, url string, auth *CloneAuth) {
+	if auth == nil {
+		return
 	}
+	if strings.HasPrefix(url, "https://") || strings.HasPrefix(url, "http://") {
+		user := auth.Username
+		if user == "" {
+			user = "oauth2" // convention for GitHub/Gitea token auth
+		}
+		opts.Auth = &githttp.BasicAuth{Username: user, Password: auth.Password}
+	}
+	// SSH URL + non-empty SSHKey: Phase 2 will wire transport.SSHPublicKey.
+	// For now SSH still relies on GIT_SSH_COMMAND env (no per-call key).
 }
 
 // Fetch updates the local clone at dir with the latest remote refs.

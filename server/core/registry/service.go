@@ -26,10 +26,15 @@ import (
 	"github.com/google/wire"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/adapters/git"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
+
+// CredentialResolver is sourced from data/repo (LocalResolver). Aliased here
+// so service.go reads cleanly without a repo.CredentialResolver stutter.
+type CredentialResolver = repo.CredentialResolver
 
 // ProviderSet wires RegistryService for DI.
 var ProviderSet = wire.NewSet(
@@ -49,6 +54,11 @@ type RegisterModuleInput struct {
 	Description string // human-readable description
 	OwnerTeamID int64  // owning team (FK teams.id)
 	Layer       string // layer slug (informational; authoritative = catalog_items.layer_logical_id)
+	// GitCredentialID is the credentials.id (kind=git) to use for cloning
+	// private repos. 0 = public repo (anonymous clone). When non-zero, the
+	// credential is resolved via CredentialResolver → CloneAuth passed to
+	// GitProvider.Clone. This replaces the old os.Setenv("GIT_TOKEN") path.
+	GitCredentialID int64
 }
 
 // RegisterModuleResult is the outcome of a successful registration.
@@ -64,12 +74,14 @@ type RegistryService struct {
 	moduleRepo *repo.ModuleRepo
 	git        git.GitProvider
 	extractor  *ContractExtractor
+	resolver   CredentialResolver // nil = no credential support (tests)
 }
 
 // NewRegistryService constructs a RegistryService. The GitProvider and
-// ContractExtractor are injected (wire); for tests, pass fakes.
-func NewRegistryService(moduleRepo *repo.ModuleRepo, g git.GitProvider, e *ContractExtractor) *RegistryService {
-	return &RegistryService{moduleRepo: moduleRepo, git: g, extractor: e}
+// ContractExtractor are injected (wire); for tests, pass fakes. resolver may
+// be nil — RegisterModule then treats any GitCredentialID as 0 (public repo).
+func NewRegistryService(moduleRepo *repo.ModuleRepo, g git.GitProvider, e *ContractExtractor, resolver CredentialResolver) *RegistryService {
+	return &RegistryService{moduleRepo: moduleRepo, git: g, extractor: e, resolver: resolver}
 }
 
 // RegisterModule runs the full registration flow:
@@ -97,7 +109,20 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 	}
 	defer os.RemoveAll(cloneDest)
 
-	if err := s.git.Clone(ctx, in.GitSource, in.Version, cloneDest); err != nil {
+	// Resolve the git credential (if any) into a CloneAuth. The plaintext
+	// lives only for the duration of Clone; we zero it immediately after.
+	var cloneAuth *git.CloneAuth
+	if in.GitCredentialID != 0 && s.resolver != nil {
+		cloneAuth, err = s.resolver.ResolveGit(ctx, in.GitCredentialID)
+		if err != nil {
+			return nil, fmt.Errorf("registry: resolve git credential: %w", err)
+		}
+		if cloneAuth != nil {
+			defer secrets.ZeroBytes([]byte(cloneAuth.Password))
+		}
+	}
+
+	if err := s.git.Clone(ctx, in.GitSource, in.Version, cloneDest, cloneAuth); err != nil {
 		return nil, fmt.Errorf("registry: clone %s@%s: %w", in.GitSource, in.Version, err)
 	}
 

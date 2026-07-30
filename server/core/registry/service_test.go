@@ -22,7 +22,7 @@ type fakeGitProvider struct {
 	cloneErr  error
 }
 
-func (f *fakeGitProvider) Clone(_ context.Context, _, _, dest string) error {
+func (f *fakeGitProvider) Clone(_ context.Context, _, _, dest string, _ *git.CloneAuth) error {
 	if f.cloneErr != nil {
 		return f.cloneErr
 	}
@@ -66,7 +66,7 @@ func TestRegistryService_RegisterModule_HappyPath(t *testing.T) {
 	// RegisterModule itself; here we replicate its pre-persist steps).
 	ctx := context.Background()
 	dest := t.TempDir()
-	require.NoError(t, gp.Clone(ctx, "fake-url", "v1.0.0", dest))
+	require.NoError(t, gp.Clone(ctx, "fake-url", "v1.0.0", dest, nil))
 	sha, err := gp.CommitSHA(ctx, dest)
 	require.NoError(t, err)
 	assert.Equal(t, "abc123", sha)
@@ -86,7 +86,7 @@ func TestRegistryService_RegisterModule_MissingGitSource(t *testing.T) {
 	e := registry.NewContractExtractor()
 	// Construct service with nil repo — RegisterModule should error on input
 	// validation BEFORE touching the repo.
-	svc := registry.NewRegistryService(nil, gp, e)
+	svc := registry.NewRegistryService(nil, gp, e, nil)
 
 	_, err := svc.RegisterModule(context.Background(), registry.RegisterModuleInput{
 		GitSource: "", // empty → validation error
@@ -99,7 +99,7 @@ func TestRegistryService_RegisterModule_MissingGitSource(t *testing.T) {
 func TestRegistryService_RegisterModule_MissingVersion(t *testing.T) {
 	gp := &fakeGitProvider{sha: "x"}
 	e := registry.NewContractExtractor()
-	svc := registry.NewRegistryService(nil, gp, e)
+	svc := registry.NewRegistryService(nil, gp, e, nil)
 
 	_, err := svc.RegisterModule(context.Background(), registry.RegisterModuleInput{
 		GitSource: "git@x:y.git",

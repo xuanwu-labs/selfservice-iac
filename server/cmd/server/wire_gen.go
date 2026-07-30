@@ -19,6 +19,7 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/identity"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/data"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/config"
@@ -52,23 +53,18 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	catalogService := catalog.NewCatalogService(catalogRepo, moduleVersionRepo, moduleRepo, catalogValidator)
 	catalogHandler := connect.NewCatalogHandler(catalogRepo)
 	catalogAdminHandler := connect.NewCatalogAdminHandler(catalogService)
-	// Registry stack: git provider + extractor + service + handler
-	gitProvider := git.NewGoGitProvider()
-	contractExtractor := registry.NewContractExtractor()
-	registryService := registry.NewRegistryService(moduleRepo, gitProvider, contractExtractor)
-	registryHandler := connect.NewRegistryHandler(registryService, pool)
 	// W3: identity + events + audit + lifecycle handler. The orchestrator
 	// Pipeline / ApprovalService are constructed with nil Phase-1 stubs here
 	// (their concrete adapters land in W2-07/W2-08); the lifecycle handler
 	// only needs the types to satisfy its constructor signature.
 	identityService := identity.NewIdentityService(pool)
-	// The event bus takes a plain *zap.Logger; we re-create one here matching
-	// the otelzap config so handler errors are logged at the right level.
-	busBase, _ := zap.NewProduction()
+	// The event bus + the W5 SecretStore share the same base *zap.Logger.
+	// Construct it once and reuse for both.
+	baseLogger, _ := zap.NewProduction()
 	if cfg.LogLevel == "debug" {
-		busBase, _ = zap.NewDevelopment()
+		baseLogger, _ = zap.NewDevelopment()
 	}
-	eventBus := events.NewEventBus(busBase)
+	eventBus := events.NewEventBus(baseLogger)
 	auditLogger := audit.NewAuditLogger(pool)
 	// Wire the audit logger as an event handler so published events become
 	// audit rows. Other handlers can be registered here as they land.
@@ -79,14 +75,39 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	// correct and only the consumption is pending.
 	_ = identityService
 	_ = eventBus
-	_ = auditLogger
+
+	// W5: unified credential center. SecretStore reads AETHER_SECRET_KEY; when
+	// missing, dev mode auto-generates a random key (with a WARN log).
+	// Production MUST pin the key. One store is shared by the resolver (used
+	// by RegistryService.Clone) and the admin handler (CredentialsRepo).
+	secretStore, err := secrets.NewSecretStore(baseLogger, true)
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	credsRepo := repo.NewCredentialsRepo(pool, secretStore)
+	moduleSourceRepo := repo.NewModuleSourceRepo(pool)
+	credentialResolver := repo.NewLocalResolver(credsRepo)
+
+	// Registry stack: git provider + extractor + service + handler. The
+	// credential resolver is injected so private module sources clone with
+	// the credential selected at registration time (doc 06 §4a Path A).
+	gitProvider := git.NewGoGitProvider()
+	contractExtractor := registry.NewContractExtractor()
+	registryService := registry.NewRegistryService(moduleRepo, gitProvider, contractExtractor, credentialResolver)
+	registryHandler := connect.NewRegistryHandler(registryService, pool)
+
 	// Lifecycle handler: Phase 1 uses nil pipeline/approval — the W2
 	// orchestrator adapters are not yet wired (see workspace.NewManager wire
 	// ambiguity). RPCs that touch the pipeline return INTERNAL until the
 	// adapters land; pure-CRUD RPCs (Get/List/Cancel/GetApprovalRun/...)
 	// work today.
 	lifecycleHandler := connect.NewLifecycleHandler(pool, nil, nil)
-	serverConfig, err := server.ProvideServerConfig(catalogHandler, catalogAdminHandler, registryHandler, lifecycleHandler, logger)
+
+	// Admin handler writes a row per Create/Delete/Save for compliance via the
+	// shared audit logger (registered on the bus above).
+	adminHandler := connect.NewAdminHandler(pool, credsRepo, moduleSourceRepo, auditLogger)
+	serverConfig, err := server.ProvideServerConfig(catalogHandler, catalogAdminHandler, registryHandler, lifecycleHandler, adminHandler, logger)
 	if err != nil {
 		cleanup()
 		return nil, nil, err

@@ -52,10 +52,11 @@ func NewServer(cfg *config.Config, ginEngine *gin.Engine, mwCfg *middleware.Serv
 	mux.Handle("/ready", ginEngine)
 	mux.Handle("/metrics", ginEngine)
 
-	// Gin also handles admin REST endpoints (Phase 1): POST /admin/state-backends,
-	// POST /admin/workspaces. Mount the whole engine under /admin/ so all admin
-	// routes reach gin.
-	mux.Handle("/admin/", ginEngine)
+	// NOTE: /admin/* is NO LONGER served by gin. Admin operations now flow
+	// through the AdminService Connect-RPC handler (registered above as part
+	// of mwCfg.ConnectHandlers), which applies the full interceptor chain
+	// (Auth + RBAC + Audit + RateLimit). The old gin REST endpoints in
+	// api/http/admin.go have been removed (see spec/22-管理后端配置.md).
 
 	// Embedded frontend SPA (go:embed from server/internal/web/dist/).
 	// Serves React app with SPA fallback for client-side routing.

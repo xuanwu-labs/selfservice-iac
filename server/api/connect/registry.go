@@ -9,7 +9,6 @@ package connect
 import (
 	"context"
 	"errors"
-	"os"
 	"strconv"
 	"time"
 
@@ -86,33 +85,31 @@ func (h *RegistryHandler) RegisterModule(
 			"owner_team_id must be a numeric snowflake ID, got %q", in.OwnerTeamId)
 	}
 
-	// Phase 1 git credential injection: the frontend sends an optional
-	// x-git-token Connect header (set by the api.ts transport interceptor when
-	// the operator supplies a token in the register form). GoGitProvider reads
-	// GIT_TOKEN from env at Clone time, so set it for the duration of this call
-	// and restore the previous value (or unset) afterwards. Phase 2 will route
-	// this through the credentials table + Vault/KMS.
-	if token := req.Header().Get("x-git-token"); token != "" {
-		prev, hadPrev := os.LookupEnv("GIT_TOKEN")
-		os.Setenv("GIT_TOKEN", token)
-		defer func() {
-			if hadPrev {
-				os.Setenv("GIT_TOKEN", prev)
-			} else {
-				os.Unsetenv("GIT_TOKEN")
-			}
-		}()
+	// W5 git credential injection (doc 06 §4a Path A). The frontend sends an
+	// optional x-git-credential-id Connect header (set by the api.ts transport
+	// interceptor when the operator selects a credential in the register
+	// form). The id resolves to a CloneAuth via CredentialResolver and is
+	// passed to GitProvider.Clone. This replaces the old race-prone
+	// os.Setenv("GIT_TOKEN") global-env mutation.
+	var gitCredentialID int64
+	if raw := req.Header().Get("x-git-credential-id"); raw != "" {
+		gitCredentialID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+				"x-git-credential-id must be a numeric snowflake ID, got %q", raw)
+		}
 	}
 
 	result, err := h.svc.RegisterModule(ctx, registry.RegisterModuleInput{
-		GitSource:   in.GitSource,
-		ModulePath:  in.ModulePath,
-		Version:     in.Version,
-		Provider:    in.Provider,
-		Name:        in.Name,
-		Description: in.Description,
-		OwnerTeamID: ownerTeamID,
-		Layer:       "", // Layer inferred from module_path or set via separate call; MVP leaves empty (catalog_items.layer_logical_id is authoritative).
+		GitSource:       in.GitSource,
+		ModulePath:      in.ModulePath,
+		Version:         in.Version,
+		Provider:        in.Provider,
+		Name:            in.Name,
+		Description:     in.Description,
+		OwnerTeamID:     ownerTeamID,
+		GitCredentialID: gitCredentialID,
+		Layer:           "", // Layer inferred from module_path or set via separate call; MVP leaves empty (catalog_items.layer_logical_id is authoritative).
 	})
 	if err != nil {
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,

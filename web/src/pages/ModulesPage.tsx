@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  AutoComplete,
   Button,
   Card,
   Collapse,
@@ -17,12 +18,17 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import {
   fetchModules,
+  listCredentials,
+  listModuleSources,
+  listTeams,
   publishCatalogItem,
   registerModule,
-  resolveGitTokenForURL,
   type CatalogLayer,
+  type Credential,
   type Module,
+  type ModuleSource,
   type ModuleStatus,
+  type Team,
 } from '../api'
 
 const { Text } = Typography
@@ -53,9 +59,10 @@ interface RegisterForm {
   provider: string
   displayName: string
   team: string
-  // gitToken: optional Git access token (Phase 1). When empty, the register
-  // flow auto-resolves a token from the AdminPage Git 凭证 rules by URL prefix.
-  gitToken?: string
+  // gitCredentialId: optional credentials.id (kind=git) for private repos.
+  // When the operator picks a module source from the dropdown, this is auto-
+  // filled from the source's attached credential. Empty = public repo.
+  gitCredentialId?: string
 }
 
 interface PublishForm {
@@ -79,15 +86,7 @@ const categoryOptions = [
   { value: 'middleware', label: '中间件 (middleware)' },
 ]
 
-// P0-1: Phase 1 hardcoded team list (no TeamsService proto yet). Each value is
-// the snowflake ID the backend stores as owner_team_id.
-const teamOptions = [
-  { label: 'Platform Ops (id=1)', value: '1' },
-  { label: 'DBA Team (id=2)', value: '2' },
-  { label: 'Middleware Team (id=3)', value: '3' },
-]
-
-// P0-2: Provider dropdown — includes built-in (null/local/random) and real cloud
+// Provider dropdown — includes built-in (null/local/random) and real cloud
 // providers. null = 内置零下载, used for logic-only tests.
 const providerOptions = [
   { label: 'null (内置, 零下载)', value: 'null' },
@@ -107,6 +106,23 @@ export default function ModulesPage() {
   const [publishOpen, setPublishOpen] = useState(false)
   const [publishTarget, setPublishTarget] = useState<Module | null>(null)
   const [publishing, setPublishing] = useState(false)
+  // W5: teams / module sources / git credentials come from the Admin config
+  // (Connect AdminService). Replaces the old hardcoded teamOptions and the
+  // localStorage git-token fallback.
+  const [teams, setTeams] = useState<Team[]>([])
+  const [moduleSources, setModuleSources] = useState<ModuleSource[]>([])
+  const [gitCreds, setGitCreds] = useState<Credential[]>([])
+
+  const teamOptions = teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))
+
+  // gitSourceOptions powers the AutoComplete dropdown. The label shows the
+  // source name + git URL; selecting one auto-fills gitSource AND the
+  // credential (Delegation: pick once, never re-enter).
+  const gitSourceOptions = moduleSources.map((s) => ({
+    label: `${s.name} — ${s.gitUrl}`,
+    value: s.gitUrl,
+    source: s,
+  }))
 
   const load = () => {
     setLoading(true)
@@ -122,6 +138,10 @@ export default function ModulesPage() {
 
   useEffect(() => {
     load()
+    // W5: pull Admin-managed teams / sources / credentials for the dropdowns.
+    listTeams().then(setTeams).catch(() => {})
+    listModuleSources().then(setModuleSources).catch(() => {})
+    listCredentials('git').then(setGitCreds).catch(() => {})
   }, [])
 
   const openPublish = (mod: Module) => {
@@ -135,12 +155,19 @@ export default function ModulesPage() {
     setPublishOpen(true)
   }
 
+  // onSelectGitSource: when the operator picks a preset source, auto-fill the
+  // credential. If they typed a custom URL, leave the credential blank (they
+  // must select one manually for a private repo).
+  const onSelectGitSource = (value: string, option: any) => {
+    const src: ModuleSource | undefined = option?.source
+    if (src) {
+      form.setFieldValue('gitCredentialId', src.credentialId || undefined)
+    }
+  }
+
   const handleRegister = async () => {
     try {
       const values = await form.validateFields()
-      // Fix 3: resolve git token. Explicit field value wins; otherwise fall
-      // back to the AdminPage Git 凭证 localStorage rules matched by URL prefix.
-      const resolvedToken = values.gitToken || resolveGitTokenForURL(values.gitSource)
       const result = await registerModule({
         gitSource: values.gitSource,
         modulePath: values.modulePath,
@@ -148,7 +175,7 @@ export default function ModulesPage() {
         provider: values.provider,
         name: values.displayName,
         ownerTeamId: values.team,
-        gitToken: resolvedToken,
+        gitCredentialId: values.gitCredentialId,
       })
       message.success(`已注册模块 ${values.displayName}@${values.version}`)
       form.resetFields()
@@ -283,7 +310,15 @@ export default function ModulesPage() {
       <Card title="注册新模块">
         <Form form={form} layout="inline" style={{ rowGap: 12 }}>
           <Form.Item label="Git 源" name="gitSource" rules={[{ required: true, message: '请填写 Git 源' }]}>
-            <Input placeholder="git@github.com:org/tf-modules.git" style={{ width: 260 }} />
+            <AutoComplete
+              style={{ width: 320 }}
+              options={gitSourceOptions}
+              onSelect={onSelectGitSource}
+              placeholder="选择已配置的模块源，或手动输入 git URL"
+              filterOption={(input, option) =>
+                (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
+              }
+            />
           </Form.Item>
           <Form.Item label="模块路径" name="modulePath" rules={[{ required: true, message: '请填写模块路径' }]}>
             <Input placeholder="modules/rds/mysql" style={{ width: 200 }} />
@@ -305,20 +340,26 @@ export default function ModulesPage() {
             label="团队"
             name="team"
             rules={[{ required: true, message: '请选择团队' }]}
-            tooltip="owner_team_id 必须是已存在团队的数字 snowflake ID"
+            tooltip="从管理设置 → 后端 → 团队 创建的团队中选择"
           >
             <Select
               style={{ width: 200 }}
               options={teamOptions}
               placeholder="请选择团队"
+              notFoundContent="暂无团队（请先在管理设置创建）"
             />
           </Form.Item>
           <Form.Item
-            label="Git 访问令牌 (可选)"
-            name="gitToken"
-            tooltip="私有仓库的访问令牌；留空时按 Git 凭证规则（管理设置 → Git 凭证）匹配 URL 前缀自动注入"
+            label="Git 凭据"
+            name="gitCredentialId"
+            tooltip="从管理设置 → 凭据 配置的 Git 凭据中选择；选中模块源后自动带出。公开仓库可留空。"
           >
-            <Input.Password placeholder="私有仓库 token，可空" style={{ width: 220 }} />
+            <Select
+              style={{ width: 220 }}
+              allowClear
+              options={gitCreds.map((c) => ({ label: c.name, value: c.id }))}
+              placeholder="公开仓库可留空"
+            />
           </Form.Item>
           <Form.Item>
             <Button type="primary" onClick={handleRegister}>

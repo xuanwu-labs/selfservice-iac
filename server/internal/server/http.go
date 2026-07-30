@@ -18,13 +18,15 @@ import (
 )
 
 // NewHTTPServer builds the gin engine from injected deps + middleware config.
-// The pool is wired into the gin Deps so the admin REST handlers can write to
-// state_backends / workspaces directly.
+//
+// Note: the pool parameter is retained for forward compatibility (health
+// checks, future webhook handlers) even though the admin REST endpoints that
+// previously consumed it have moved to the AdminService Connect-RPC handler.
 func NewHTTPServer(
 	logger *otelzap.Logger,
 	pingFunc func(ctx context.Context) error,
 	metrics http.Handler,
-	pool *pgxpool.Pool,
+	_ *pgxpool.Pool,
 	mwCfg *middleware.ServerConfig,
 ) *gin.Engine {
 	return apihttp.NewRouter(&apihttp.Deps{
@@ -32,6 +34,5 @@ func NewHTTPServer(
 		PingFunc:       pingFunc,
 		MetricsHandler: metrics,
 		Middlewares:    mwCfg.GinMiddlewares,
-		Pool:           pool,
 	})
 }

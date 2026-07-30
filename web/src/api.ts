@@ -13,58 +13,38 @@ import { createClient, type Interceptor } from '@connectrpc/connect'
 import { CatalogService, CatalogAdminService } from './gen/platform/v1/catalog/srv_pb.js'
 import { RegistryAdminService } from './gen/platform/v1/registry/srv_pb.js'
 import { LifecycleService } from './gen/platform/v1/lifecycle/srv_pb.js'
+import { AdminService } from './gen/platform/v1/admin/srv_pb.js'
 import { ApprovalDecision, RequestStatus as ProtoRequestStatus } from './gen/platform/v1/common/enum_pb.js'
 
 // Transport: Connect-ES over HTTP to the Go backend.
 // In dev, Vite proxies to localhost:8080. In production (go:embed), same origin.
 const baseUrl = import.meta.env.DEV ? 'http://localhost:8080' : ''
 
-// Pending git token for the next RegisterModule RPC (Phase 1 git credential
-// injection). Set by the ModulesPage register form just before the call and
-// cleared by the interceptor after attach. Stored as a module-level handle so
-// the interceptor can read it without re-threading it through every client.
-let pendingGitToken = ''
+// Pending git credential id for the next RegisterModule RPC (W5 credential
+// injection, doc 06 §4a). Set by the ModulesPage register form just before the
+// call and cleared by the interceptor after attach. Stored as a module-level
+// handle so the interceptor can read it without re-threading it through every
+// client. Empty = public repo (anonymous clone).
+//
+// NOTE: this is the credential ID (snowflake), not the plaintext token. The
+// plaintext lives only in the credentials table (AES-GCM encrypted); the
+// backend resolves the id → CloneAuth at clone time.
+let pendingGitCredentialId = ''
 
-export function setPendingGitToken(token: string) {
-  pendingGitToken = token
-}
-
-// resolveGitTokenForURL returns a stored git token matching the given git
-// source URL against the Phase 1 localStorage credential rules (Fix 6).
-// Globs: the stored urlPrefix supports a trailing '*' wildcard; otherwise it
-// must be a string prefix. Returns '' when no rule matches.
-export function resolveGitTokenForURL(url: string): string {
-  if (!url) return ''
-  let rows: { urlPrefix?: string; token?: string }[] = []
-  try {
-    const raw = localStorage.getItem('aether_git_credentials')
-    if (raw) rows = JSON.parse(raw)
-  } catch {
-    return ''
-  }
-  for (const r of rows) {
-    const prefix = r.urlPrefix || ''
-    if (!prefix) continue
-    if (prefix.endsWith('*')) {
-      if (url.startsWith(prefix.slice(0, -1))) return r.token || ''
-    } else if (url.startsWith(prefix)) {
-      return r.token || ''
-    }
-  }
-  return ''
+export function setPendingGitCredentialId(id: string) {
+  pendingGitCredentialId = id
 }
 
 // Attach the bearer token from localStorage to every outgoing request, plus
-// the pending git token (if any) on the RegisterModule procedure only.
+// the pending git credential id (if any) on the RegisterModule procedure only.
 const authInterceptor: Interceptor = (next) => async (req) => {
   const token = localStorage.getItem('aether_token')
   if (token) {
     req.header.set('Authorization', `Bearer ${token}`)
   }
-  // Inject x-git-token ONLY for the RegisterModule RPC so the credential does
-  // not leak onto unrelated calls. The backend reads this header and sets
-  // GIT_TOKEN env var for the duration of the clone. req.method is only present
-  // on unary/stream requests (RequestCommon carries service + method).
+  // Inject x-git-credential-id ONLY for the RegisterModule RPC so the id does
+  // not leak onto unrelated calls. The backend reads this header, resolves the
+  // credential via CredentialResolver, and passes a CloneAuth to GitProvider.
   const anyReq = req as any
   const methodName = anyReq?.method?.name ?? ''
   const serviceTypeName = anyReq?.service?.typeName ?? ''
@@ -72,12 +52,12 @@ const authInterceptor: Interceptor = (next) => async (req) => {
     methodName === 'RegisterModule' &&
     serviceTypeName === 'aether.platform.v1.registry.RegistryAdminService'
   ) {
-    if (pendingGitToken) {
-      req.header.set('x-git-token', pendingGitToken)
+    if (pendingGitCredentialId) {
+      req.header.set('x-git-credential-id', pendingGitCredentialId)
     }
     // One-shot: clear after attach so a subsequent unrelated register without
-    // a token does not reuse stale credentials.
-    pendingGitToken = ''
+    // a credential does not reuse stale ids.
+    pendingGitCredentialId = ''
   }
   return next(req)
 }
@@ -92,6 +72,7 @@ export const catalogClient = createClient(CatalogService, transport)
 export const catalogAdminClient = createClient(CatalogAdminService, transport)
 export const registryClient = createClient(RegistryAdminService, transport)
 export const lifecycleClient = createClient(LifecycleService, transport)
+export const adminClient = createClient(AdminService, transport)
 
 // === High-level API functions (used by pages) ===
 
@@ -182,10 +163,11 @@ export interface RegisterModuleInput {
   name: string
   description?: string
   ownerTeamId: string
-  // gitToken: optional Git access token (Phase 1). When set, it is attached to
-  // the outgoing RegisterModule call as an x-git-token Connect header and the
-  // backend sets it as GIT_TOKEN env var for the duration of the clone.
-  gitToken?: string
+  // gitCredentialId: optional credentials.id (kind=git) for cloning private
+  // repos. When set, it is attached to the outgoing RegisterModule call as an
+  // x-git-credential-id Connect header; the backend resolves the credential
+  // via CredentialResolver → CloneAuth. Empty = public repo (anonymous clone).
+  gitCredentialId?: string
 }
 
 export interface RegisterModuleResult {
@@ -197,11 +179,11 @@ export interface RegisterModuleResult {
 
 // registerModule calls RegistryAdminService.RegisterModule and returns the new
 // module + module_version IDs so the caller can immediately publish. When
-// input.gitToken is set, it is staged for the transport interceptor to attach
-// as an x-git-token header on this RPC only.
+// input.gitCredentialId is set, it is staged for the transport interceptor to
+// attach as an x-git-credential-id header on this RPC only.
 export async function registerModule(input: RegisterModuleInput): Promise<RegisterModuleResult> {
-  if (input.gitToken) {
-    setPendingGitToken(input.gitToken)
+  if (input.gitCredentialId) {
+    setPendingGitCredentialId(input.gitCredentialId)
   }
   const resp = await registryClient.registerModule({
     gitSource: input.gitSource,
@@ -276,56 +258,273 @@ export async function startApply(requestId: string) {
   await lifecycleClient.startApply({ requestId })
 }
 
-// === Admin REST endpoints (Phase 1) ===
-// These hit the Gin admin handlers in server/api/http/admin.go (no proto RPC
-// surface for admin config yet). baseUrl matches the Connect transport origin.
+// === Admin API (W5: Connect-RPC AdminService) ===
+// These replaced the old Phase-1 gin REST endpoints in /admin/* — the Connect
+// path runs through the full interceptor chain (Auth + RBAC + Audit +
+// RateLimit). See spec/21-管理凭据中心.md + spec/22-管理后端配置.md.
 
-// saveStateBackend POSTs the default state backend credentials + bucket config
-// to /admin/state-backends. The backend upserts the state_backends default row;
-// raw AK/SK are NOT persisted (Phase 2 wires Vault/KMS).
-export async function saveStateBackend(input: {
+// --- Credentials ---
+
+export interface Credential {
+  id: string
+  kind: string // 'git' | 'state'
+  name: string
+  credentialType: string
+  targetHost: string
+  username: string
+  hasSecret: boolean
+  status: string
+  lastUsedAt: string
+  createdAt: string
+}
+
+export async function createCredential(input: {
+  kind: string
+  name: string
+  credentialType: string
+  targetHost: string
+  username: string
+  secret: string
+}): Promise<Credential> {
+  const resp = await adminClient.createCredential(input)
+  return mapCredential(resp.credential)
+}
+
+export async function listCredentials(kind?: string): Promise<Credential[]> {
+  const resp = await adminClient.listCredentials({ kind: kind ?? '' })
+  return (resp.items || []).map(mapCredential)
+}
+
+export async function deleteCredential(id: string): Promise<void> {
+  await adminClient.deleteCredential({ id })
+}
+
+export async function testCredential(
+  id: string,
+): Promise<{ ok: boolean; message: string; latencyMs: number }> {
+  const resp = await adminClient.testCredential({ id })
+  return {
+    ok: resp.ok,
+    message: resp.message,
+    latencyMs: resp.latencyMs,
+  }
+}
+
+// --- State Backends ---
+
+export interface StateBackend {
+  id: string
   name: string
   kind: string
   bucket: string
   region: string
   endpoint: string
-  accessKey: string
-  secretKey: string
-}): Promise<void> {
-  const resp = await fetch(`${baseUrl}/admin/state-backends`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  if (!resp.ok) {
-    const detail = await safeError(resp)
-    throw new Error(`saveStateBackend failed: ${resp.status} ${detail}`)
-  }
+  accessStyle: string
+  credentialId: string
+  credentialName: string
+  isDefault: boolean
+  encrypt: boolean
+  lockTable: string
+  createdAt: string
 }
 
-// saveWorkspace POSTs the global infra-repo remote_url + default_branch to
-// /admin/workspaces. The backend upserts workspaces id=1.
-export async function saveWorkspace(input: {
+export async function saveStateBackend(input: {
+  id?: string
+  name: string
+  kind: string
+  bucket: string
+  region?: string
+  endpoint?: string
+  accessStyle?: string
+  credentialId?: string
+  isDefault?: boolean
+  encrypt?: boolean
+  lockTable?: string
+}): Promise<StateBackend> {
+  const resp = await adminClient.saveStateBackend({
+    id: input.id ?? '',
+    name: input.name,
+    kind: input.kind,
+    bucket: input.bucket,
+    region: input.region ?? '',
+    endpoint: input.endpoint ?? '',
+    accessStyle: input.accessStyle ?? 'oidc',
+    credentialId: input.credentialId ?? '',
+    isDefault: input.isDefault ?? false,
+    encrypt: input.encrypt ?? true,
+    lockTable: input.lockTable ?? '',
+  })
+  return mapStateBackend(resp.stateBackend)
+}
+
+export async function listStateBackends(): Promise<StateBackend[]> {
+  const resp = await adminClient.listStateBackends({})
+  return (resp.items || []).map(mapStateBackend)
+}
+
+export async function deleteStateBackend(id: string): Promise<void> {
+  await adminClient.deleteStateBackend({ id })
+}
+
+// --- Module Sources ---
+
+export interface ModuleSource {
+  id: string
+  name: string
+  gitUrl: string
+  defaultBranch: string
+  credentialId: string
+  credentialName: string
+  isDefault: boolean
+  createdAt: string
+}
+
+export async function saveModuleSource(input: {
+  id?: string
+  name: string
+  gitUrl: string
+  defaultBranch?: string
+  credentialId?: string
+  isDefault?: boolean
+}): Promise<ModuleSource> {
+  const resp = await adminClient.saveModuleSource({
+    id: input.id ?? '',
+    name: input.name,
+    gitUrl: input.gitUrl,
+    defaultBranch: input.defaultBranch ?? 'main',
+    credentialId: input.credentialId ?? '',
+    isDefault: input.isDefault ?? false,
+  })
+  return mapModuleSource(resp.moduleSource)
+}
+
+export async function listModuleSources(): Promise<ModuleSource[]> {
+  const resp = await adminClient.listModuleSources({})
+  return (resp.items || []).map(mapModuleSource)
+}
+
+// --- Workspaces (infra-repo) ---
+
+export interface Workspace {
+  id: string
+  name: string
   remoteUrl: string
   defaultBranch: string
-}): Promise<void> {
-  const resp = await fetch(`${baseUrl}/admin/workspaces`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+  credentialId: string
+  credentialName: string
+  createdAt: string
+}
+
+export async function saveWorkspace(input: {
+  name?: string
+  remoteUrl: string
+  defaultBranch?: string
+  credentialId?: string
+}): Promise<Workspace> {
+  const resp = await adminClient.saveWorkspace({
+    name: input.name ?? 'infra',
+    remoteUrl: input.remoteUrl,
+    defaultBranch: input.defaultBranch ?? 'main',
+    credentialId: input.credentialId ?? '',
   })
-  if (!resp.ok) {
-    const detail = await safeError(resp)
-    throw new Error(`saveWorkspace failed: ${resp.status} ${detail}`)
+  return mapWorkspace(resp.workspace)
+}
+
+// --- Teams ---
+
+export interface Team {
+  id: string
+  name: string
+  slug: string
+  kind: string
+  status: string
+}
+
+export async function createTeam(input: {
+  name: string
+  slug: string
+  kind?: string
+}): Promise<Team> {
+  const resp = await adminClient.createTeam({
+    name: input.name,
+    slug: input.slug,
+    kind: input.kind ?? 'business',
+  })
+  return mapTeam(resp.team)
+}
+
+export async function listTeams(): Promise<Team[]> {
+  const resp = await adminClient.listTeams({})
+  return (resp.items || []).map(mapTeam)
+}
+
+// --- Admin mappers ---
+
+function mapCredential(c: any): Credential {
+  return {
+    id: c?.id || '',
+    kind: c?.kind || '',
+    name: c?.name || '',
+    credentialType: c?.credentialType || '',
+    targetHost: c?.targetHost || '',
+    username: c?.username || '',
+    hasSecret: !!c?.hasSecret,
+    status: c?.status || '',
+    lastUsedAt: c?.lastUsedAt || '',
+    createdAt: c?.createdAt || '',
   }
 }
 
-async function safeError(resp: Response): Promise<string> {
-  try {
-    const body = await resp.json()
-    return (body && (body.error || body.message)) || resp.statusText
-  } catch {
-    return resp.statusText
+function mapStateBackend(s: any): StateBackend {
+  return {
+    id: s?.id || '',
+    name: s?.name || '',
+    kind: s?.kind || '',
+    bucket: s?.bucket || '',
+    region: s?.region || '',
+    endpoint: s?.endpoint || '',
+    accessStyle: s?.accessStyle || 'oidc',
+    credentialId: s?.credentialId || '',
+    credentialName: s?.credentialName || '',
+    isDefault: !!s?.isDefault,
+    encrypt: s?.encrypt ?? true,
+    lockTable: s?.lockTable || '',
+    createdAt: s?.createdAt || '',
+  }
+}
+
+function mapModuleSource(m: any): ModuleSource {
+  return {
+    id: m?.id || '',
+    name: m?.name || '',
+    gitUrl: m?.gitUrl || '',
+    defaultBranch: m?.defaultBranch || 'main',
+    credentialId: m?.credentialId || '',
+    credentialName: m?.credentialName || '',
+    isDefault: !!m?.isDefault,
+    createdAt: m?.createdAt || '',
+  }
+}
+
+function mapWorkspace(w: any): Workspace {
+  return {
+    id: w?.id || '',
+    name: w?.name || '',
+    remoteUrl: w?.remoteUrl || '',
+    defaultBranch: w?.defaultBranch || 'main',
+    credentialId: w?.credentialId || '',
+    credentialName: w?.credentialName || '',
+    createdAt: w?.createdAt || '',
+  }
+}
+
+function mapTeam(t: any): Team {
+  return {
+    id: t?.id || '',
+    name: t?.name || '',
+    slug: t?.slug || '',
+    kind: t?.kind || '',
+    status: t?.status || '',
   }
 }
 
