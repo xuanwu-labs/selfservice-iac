@@ -226,8 +226,21 @@ function GitReposTab() {
             <Input placeholder="原子层主仓库" />
           </Form.Item>
           <Form.Item label="Git URL" name="gitUrl" rules={[{ required: true }]}>
-            <Input placeholder="https://git.example.com/org/modules.git" />
+            <Input
+              placeholder={accessMode === 'ssh'
+                ? 'git@github.com:org/modules.git'
+                : 'https://git.example.com/org/modules.git'}
+            />
           </Form.Item>
+          {accessMode === 'ssh' && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message="SSH 模式：URL 必须是 git@ 格式"
+              description="HTTPS URL (https://...) 和 SSH URL (git@...) 是不同的协议。SSH 模式请填写 git@host:org/repo.git 格式。"
+            />
+          )}
           <Form.Item label="默认分支" name="defaultBranch">
             <Input placeholder="main" />
           </Form.Item>
@@ -241,14 +254,15 @@ function GitReposTab() {
           {accessMode === 'https' && (
             <>
               <Form.Item label="用户名（可选）" name="tokenUsername">
-                <Input placeholder="oauth2（GitHub/Gitea 默认）" />
+                <Input placeholder="oauth2（GitHub/Gitea 默认）或你的 Git 用户名" />
               </Form.Item>
               <Form.Item
-                label={editing ? '新 Token（留空保留原值）' : 'Token / 密码'}
+                label={editing ? '新 Access Token（留空保留原值）' : 'Access Token'}
                 name="token"
-                rules={editing ? [] : [{ required: true, message: '请填写 token' }]}
+                rules={editing ? [] : [{ required: true, message: '请填写 access token' }]}
+                extra="GitHub: Personal Access Token | Gitea: Application Token | 自建 Git: 也可填密码"
               >
-                <Input.Password placeholder="明文仅本次提交传输，之后不可读" />
+                <Input.Password placeholder="ghp_xxxx（GitHub PAT）或 token 字符串" />
               </Form.Item>
             </>
           )}
@@ -1072,16 +1086,17 @@ function InfraRepoSection() {
         <Form.Item label="访问方式" name="accessMode">
           <Radio.Group>
             <Radio value="public">公开仓库</Radio>
-            <Radio value="private">私有仓库（需 token）</Radio>
+            <Radio value="https">HTTPS 私有（用户名 + Access Token）</Radio>
           </Radio.Group>
         </Form.Item>
-        {accessMode === 'private' && (
+        {accessMode === 'https' && (
           <>
             <Form.Item label="用户名（可选）" name="tokenUsername">
-              <Input placeholder="oauth2（默认）" />
+              <Input placeholder="oauth2（GitHub/Gitea 默认）或你的 Git 用户名" />
             </Form.Item>
-            <Form.Item label="Token / 密钥" name="token" rules={[{ required: true }]}>
-              <Input.Password placeholder="明文仅本次提交传输" />
+            <Form.Item label="Access Token" name="token" rules={[{ required: true }]}
+              extra="GitHub: Personal Access Token | Gitea: Application Token | 自建 Git: 也可填密码">
+              <Input.Password placeholder="ghp_xxxx（GitHub PAT）或 token 字符串" />
             </Form.Item>
           </>
         )}

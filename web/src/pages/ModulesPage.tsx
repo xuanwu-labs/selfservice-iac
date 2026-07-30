@@ -83,16 +83,9 @@ const layerOptions: { value: CatalogLayer; label: string }[] = [
 // categoryOptions is now fetched dynamically from the backend (catalog_categories
 // table) — see ModulesPage component state. The hardcoded list is removed.
 
-// Provider dropdown — includes built-in (null/local/random) and real cloud
-// providers. null = 内置零下载, used for logic-only tests.
-const providerOptions = [
-  { label: 'null (内置, 零下载)', value: 'null' },
-  { label: 'random (内置)', value: 'random' },
-  { label: 'local (内置)', value: 'local' },
-  { label: 'alicloud', value: 'alicloud' },
-  { label: 'aws', value: 'aws' },
-  { label: 'azure', value: 'azure' },
-]
+// Provider options removed — provider is now AUTO-EXTRACTED from the module's
+// required_providers at registration time (terraform-config-inspect). The
+// frontend no longer asks the user to pick a provider manually.
 
 export default function ModulesPage() {
   const [modules, setModules] = useState<Module[]>([])
@@ -198,8 +191,8 @@ export default function ModulesPage() {
       const result = await registerModule({
         gitSource: values.gitSource,
         modulePath: values.modulePath,
-        version: values.version,
-        provider: values.provider,
+        version: values.version || 'main', // default to main branch if not specified
+        provider: '', // AUTO-EXTRACTED from required_providers — no longer user-chosen
         name: values.displayName,
         ownerTeamId: values.team,
         gitCredentialId: credId,
@@ -271,7 +264,7 @@ export default function ModulesPage() {
     { title: 'Git 源', dataIndex: 'gitSource', key: 'gitSource', ellipsis: true },
     { title: '模块路径', dataIndex: 'modulePath', key: 'modulePath', ellipsis: true },
     { title: '版本', dataIndex: 'version', key: 'version' },
-    { title: 'Provider', dataIndex: 'provider', key: 'provider' },
+    { title: 'Provider', dataIndex: 'provider', key: 'provider', render: (p) => p ? <Tag color="blue">{p}</Tag> : <Tag>自动提取</Tag> },
     { title: '变量数', dataIndex: 'varCount', key: 'varCount' },
     { title: '输出数', dataIndex: 'outputCount', key: 'outputCount' },
     {
@@ -349,17 +342,10 @@ export default function ModulesPage() {
             />
           </Form.Item>
           <Form.Item label="模块路径" name="modulePath" rules={[{ required: true, message: '请填写模块路径' }]}>
-            <Input placeholder="modules/rds/mysql" style={{ width: 200 }} />
+            <Input placeholder="atomic/ecs" style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item label="版本" name="version" rules={[{ required: true, message: '请填写版本' }]}>
-            <Input placeholder="v1.0.0" style={{ width: 120 }} />
-          </Form.Item>
-          <Form.Item label="Provider" name="provider" rules={[{ required: true, message: '请选择 provider' }]}>
-            <Select
-              style={{ width: 200 }}
-              options={providerOptions}
-              placeholder="请选择 provider"
-            />
+          <Form.Item label="版本/分支" name="version" tooltip="Git ref（tag/branch/commit）。留空则用默认分支 main">
+            <Input placeholder="留空=main 分支" style={{ width: 160 }} />
           </Form.Item>
           <Form.Item label="显示名" name="displayName" rules={[{ required: true, message: '请填写显示名' }]}>
             <Input placeholder="rds-mysql" style={{ width: 160 }} />

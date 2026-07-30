@@ -239,13 +239,19 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 		provider       string
 		credID         *int64
 	)
+	// W9: query the cloud account authorized for this request's team via
+	// team_cloud_grants. This enforces D23 authorization: only accounts the
+	// team was granted can be used for plan/apply. If no grant exists, return
+	// a clear error so the user knows to contact platform ops.
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, default_region, provider, bootstrap_credential_id
-		 FROM cloud_accounts
-		 WHERE status = 'active' AND bootstrap_credential_id IS NOT NULL
-		 ORDER BY id LIMIT 1`).Scan(&cloudAccountID, &region, &provider, &credID)
+		`SELECT ca.id, ca.default_region, ca.provider, ca.bootstrap_credential_id
+		 FROM cloud_accounts ca
+		 JOIN team_cloud_grants g ON g.cloud_account_id = ca.id
+		 WHERE g.team_id = $1 AND g.enabled = TRUE
+		   AND ca.status = 'active' AND ca.bootstrap_credential_id IS NOT NULL
+		 ORDER BY ca.id LIMIT 1`, req.TeamID).Scan(&cloudAccountID, &region, &provider, &credID)
 	if err != nil {
-		return nil, fmt.Errorf("resolver: no bootstrapped cloud account: %w", err)
+		return nil, fmt.Errorf("resolver: 团队 %d 无授权的云账号（请在管理设置→云账号→团队授权 中配置），错误: %w", req.TeamID, err)
 	}
 	if credID == nil {
 		return nil, fmt.Errorf("resolver: cloud account %d has no bootstrap credential", cloudAccountID)
