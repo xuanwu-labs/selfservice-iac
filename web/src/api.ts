@@ -86,20 +86,25 @@ export async function fetchRequests() {
   return (resp.requests || []).map(mapRequest)
 }
 
-export async function fetchPendingApprovals() {
+export interface PendingApproval {
+  runId: string
+  requestId: string
+  status: string
+  teamId: string
+  startedAt: string
+}
+
+export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
   const resp = await lifecycleClient.listPendingApprovals({})
-  // The backend returns approval runs (one per pending request). Map each run
-  // into the display IaCRequest shape so the approvals table can render it.
-  return (resp.runs || []).map((run: any) =>
-    mapRequest({
-      id: run.requestId,
-      status: run.status,
-      catalogItemId: '',
-      envId: '',
-      teamId: run.teamId || '',
-      createdAt: run.startedAt || run.decidedAt || '',
-    }),
-  )
+  // W8-A fix: preserve run.runId (was discarded — caused DecideApproval to
+  // receive the requestId as runId, which never matches approval_runs.id).
+  return (resp.runs || []).map((run: any) => ({
+    runId: run.runId || run.id || '',
+    requestId: run.requestId || '',
+    status: run.status || '',
+    teamId: run.teamId || '',
+    startedAt: run.startedAt || run.decidedAt || '',
+  }))
 }
 
 export async function fetchModules() {
@@ -229,10 +234,11 @@ export async function publishCatalogItem(input: PublishCatalogInput): Promise<Ca
   return mapCatalogItem(resp.item)
 }
 
-export async function decideApproval(requestId: string, decision: 'approved' | 'rejected') {
-  // The lifecycle RPC takes a run id + a numeric ApprovalDecision enum.
+export async function decideApproval(runId: string, decision: 'approved' | 'rejected') {
+  // W8-A fix: use runId (approval_runs.id), NOT requestId. The backend
+  // Looks up approval_runs by id.
   await lifecycleClient.decideApproval({
-    runId: requestId,
+    runId: runId,
     decision: decision === 'approved' ? ApprovalDecision.APPROVED : ApprovalDecision.REJECTED,
   })
 }

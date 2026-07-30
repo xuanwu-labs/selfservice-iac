@@ -105,6 +105,13 @@ type PlanCtxResolver interface {
 	ResolvePlanCtx(ctx context.Context, req Request) (*terramate.PlanCtx, error)
 }
 
+// ApprovalRunCreator creates an approval_run row when a request reaches
+// pending_approval (W8-A GAP A fix). Without this, ListPendingApprovals always
+// returns empty and the approval center is non-functional.
+type ApprovalRunCreator interface {
+	CreateApprovalRun(ctx context.Context, requestID int64) error
+}
+
 // Pipeline drives a single request through its lifecycle stages (design D2,
 // D4). It is constructed once (via wire) and called per request. Each call to
 // Execute resumes from the request's current status and runs forward until it
@@ -119,12 +126,11 @@ type Pipeline struct {
 	resolver     CodegenInputResolver
 	planStore    PlanArtifactStore
 	planCtxRes   PlanCtxResolver
+	approvalRun  ApprovalRunCreator
 }
 
 // NewPipeline constructs a Pipeline from its injected collaborators.
-// resolver / planStore / planCtxRes may be nil for tests that exercise only
-// the state-machine transitions (they'll skip the real codegen/plan/apply
-// stages). Production wiring (W7-B) passes all eight.
+// resolver / planStore / planCtxRes / approvalRun may be nil for tests.
 func NewPipeline(
 	cg CodeGenerator,
 	tr TerramateRunner,
@@ -134,16 +140,18 @@ func NewPipeline(
 	resolver CodegenInputResolver,
 	planStore PlanArtifactStore,
 	planCtxRes PlanCtxResolver,
+	approvalRun ApprovalRunCreator,
 ) *Pipeline {
 	return &Pipeline{
-		codegen:    cg,
-		terramate:  tr,
-		workspace:  ws,
-		store:      store,
-		events:     events,
-		resolver:   resolver,
-		planStore:  planStore,
-		planCtxRes: planCtxRes,
+		codegen:     cg,
+		terramate:   tr,
+		workspace:   ws,
+		store:       store,
+		events:      events,
+		resolver:    resolver,
+		planStore:   planStore,
+		planCtxRes:  planCtxRes,
+		approvalRun: approvalRun,
 	}
 }
 
@@ -188,7 +196,16 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 
 		case StatusPlanReady:
 			// Hand off to the approval subsystem; Execute returns and waits.
-			return p.advance(ctx, req, RequestApprovalEvent, "pipeline")
+			if err := p.advance(ctx, req, RequestApprovalEvent, "pipeline"); err != nil {
+				return err
+			}
+			// W8-A: create an approval_run so ListPendingApprovals can find it.
+			if p.approvalRun != nil {
+				if err := p.approvalRun.CreateApprovalRun(ctx, req.ID); err != nil {
+					_ = err
+				}
+			}
+			return nil
 
 		case StatusPendingApproval:
 			// Awaiting a human decision — nothing for the Pipeline to do.

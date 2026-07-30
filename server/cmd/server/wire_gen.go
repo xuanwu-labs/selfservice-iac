@@ -115,17 +115,20 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	orchestratorResolver := orchestrator.NewResolver(pool)
 	eventLogger := orchestrator.NewEventLogger(lifecycleRepo)
 	pipeline := orchestrator.NewPipeline(
-		codeGen,           // CodeGenerator
-		planApplyRunner,   // TerramateRunner
-		wsManager,         // WorkspaceManager
-		lifecycleRepo,     // RequestStore
-		eventLogger,       // EventLogger
+		codeGen,              // CodeGenerator
+		planApplyRunner,      // TerramateRunner
+		wsManager,            // WorkspaceManager
+		lifecycleRepo,        // RequestStore
+		eventLogger,          // EventLogger
 		orchestratorResolver, // CodegenInputResolver
-		lifecycleRepo,     // PlanArtifactStore
+		lifecycleRepo,        // PlanArtifactStore
 		orchestratorResolver, // PlanCtxResolver
+		lifecycleRepo,        // ApprovalRunCreator (W8-A)
 	)
-	// Lifecycle handler now drives real terraform plan/apply.
-	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, nil)
+	// W8-A: wire real ApprovalService (was nil → DecideApproval would panic).
+	approvalService := orchestrator.NewApprovalService(lifecycleRepo, eventLogger, lifecycleRepo)
+	// Lifecycle handler now drives real terraform plan/apply + approval.
+	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, approvalService)
 
 	// Admin handler writes a row per Create/Delete/Save for compliance via the
 	// shared audit logger (registered on the bus above).

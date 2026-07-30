@@ -165,5 +165,47 @@ func (r *LifecycleRepo) GetPlanArtifact(ctx context.Context, requestID int64) (p
 	return planFile, planHash, nil
 }
 
+// --- ApprovalRunCreator + ApprovalDecisionRecorder (W8-A) ---
+
+// CreateApprovalRun inserts an approval_runs row when a request reaches
+// pending_approval. Uses the default approval flow (id=1, seeded by migration
+// 021). The gate is 'pre_apply' (D21 dual-gate: this is the execution-confirmation
+// gate, not the admission gate). Without this row, ListPendingApprovals returns
+// empty and the approval center is non-functional.
+func (r *LifecycleRepo) CreateApprovalRun(ctx context.Context, requestID int64) error {
+	id := utils.GenerateID()
+	_, err := r.pool.Exec(ctx,
+		`INSERT INTO approval_runs (id, request_id, flow_id, gate, current_node, status, started_at, version)
+		 VALUES ($1, $2, 1, 'pre_apply', 'approve', 'pending', now(), 0)
+		 ON CONFLICT DO NOTHING`, // idempotent: if a run already exists for this request, skip
+		id, requestID)
+	if err != nil {
+		return fmt.Errorf("lifecycle: create approval run: %w", err)
+	}
+	return nil
+}
+
+// RecordApprovalDecision records who approved/rejected (ApprovalDecisionRecorder).
+// Called by ApprovalService.Decide when a human makes a decision.
+func (r *LifecycleRepo) RecordApprovalDecision(ctx context.Context, requestID int64, approver, decision, comment string) error {
+	id := utils.GenerateID()
+	_, err := r.pool.Exec(ctx,
+		`INSERT INTO approval_decisions (id, run_id, approver_id, decision, comment, decided_at)
+		 SELECT $1, ar.id, $3, $4, $5, now()
+		 FROM approval_runs ar
+		 WHERE ar.request_id = $2 AND ar.status = 'pending'
+		 ORDER BY ar.started_at DESC LIMIT 1`,
+		id, requestID, approver, decision, comment)
+	if err != nil {
+		return fmt.Errorf("lifecycle: record approval decision: %w", err)
+	}
+	// Close the approval run.
+	_, err = r.pool.Exec(ctx,
+		`UPDATE approval_runs SET status = $2, decided_by = $3, decided_at = now(), finished_at = now()
+		 WHERE request_id = $1 AND status = 'pending'`,
+		requestID, decision, approver)
+	return err
+}
+
 // --- (CodegenInputResolver + PlanCtxResolver moved to core/orchestrator/resolver.go) ---
 // They import codegen + registry which would cycle if placed in data/repo.

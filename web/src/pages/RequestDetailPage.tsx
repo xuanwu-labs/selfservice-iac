@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, Card, Col, Descriptions, Empty, Row, Space, Steps, Tag, Timeline, Typography, message } from 'antd'
+import { Alert, Button, Card, Col, Descriptions, Empty, Popconfirm, Row, Space, Steps, Tag, Timeline, Typography, message } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
+  decideApproval,
+  fetchPendingApprovals,
   fetchRequestDetail,
   startApply,
   startPlan,
@@ -77,7 +79,7 @@ export default function RequestDetailPage() {
       if (detail.statusKey === 'plan_ready') {
         await startPlan(id)
         message.success('已启动 Plan')
-      } else if (detail.statusKey === 'applying' || detail.statusKey === 'pending_approval') {
+      } else if (detail.statusKey === 'applying') {
         await startApply(id)
         message.success('已启动 Apply')
       }
@@ -89,9 +91,34 @@ export default function RequestDetailPage() {
     }
   }
 
+  // W8-A: approve/reject from the detail page (was only on ApprovalPage).
+  const handleApprove = async (decision: 'approved' | 'rejected') => {
+    if (!id) return
+    setAdvancing(true)
+    try {
+      // For the detail page we need the runId — query pending approvals to find it.
+      const pending = await fetchPendingApprovals()
+      const run = pending.find((p) => p.requestId === id)
+      if (!run) {
+        message.error('未找到对应的审批记录')
+        return
+      }
+      await decideApproval(run.runId, decision)
+      message.success(decision === 'approved' ? '已批准' : '已拒绝')
+      load()
+    } catch (err: any) {
+      message.error(`操作失败：${err?.message ?? err}`)
+    } finally {
+      setAdvancing(false)
+    }
+  }
+
   // Whether the current status exposes an actionable advance button.
+  // W8-A: pending_approval gets APPROVE/REJECT buttons (not "start apply").
+  // plan_ready gets "start plan"; applying gets "start apply".
   const canAdvance =
-    !!detail && ['plan_ready', 'applying', 'pending_approval'].includes(detail.statusKey)
+    !!detail && ['plan_ready', 'applying'].includes(detail.statusKey)
+  const canApprove = !!detail && detail.statusKey === 'pending_approval'
 
   if (error && !detail) {
     return (
@@ -141,9 +168,17 @@ export default function RequestDetailPage() {
             <Button type="primary" loading={advancing} onClick={handleAdvance}>
               {detail.statusKey === 'plan_ready' ? '启动 Plan' : '启动 Apply'}
             </Button>
-            <Text type="secondary">
-              根据 <Text code>{detail.statusName}</Text> 状态推进工单：plan_ready 启动 Plan，pending_approval/applying 启动 Apply。
-            </Text>
+          </Space>
+        )}
+        {canApprove && (
+          <Space style={{ marginTop: 16 }}>
+            <Popconfirm title="确认批准该工单？" onConfirm={() => handleApprove('approved')} okText="批准" cancelText="取消">
+              <Button type="primary" loading={advancing}>审批通过</Button>
+            </Popconfirm>
+            <Popconfirm title="确认拒绝该工单？" onConfirm={() => handleApprove('rejected')} okText="拒绝" cancelText="取消" okButtonProps={{ danger: true }}>
+              <Button danger loading={advancing}>驳回</Button>
+            </Popconfirm>
+            <Text type="secondary">等待审批：批准后自动进入 Apply</Text>
           </Space>
         )}
       </Card>
