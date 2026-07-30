@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Layout, Menu, Tag, Space } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { Layout, Menu, Tag, Space, Select, Typography } from 'antd'
 import {
   AppstoreOutlined,
   BlockOutlined,
@@ -8,6 +8,7 @@ import {
   AuditOutlined,
   HomeOutlined,
   SettingOutlined,
+  UserOutlined,
 } from '@ant-design/icons'
 import { Routes, Route, useNavigate, useLocation, Link } from 'react-router-dom'
 import CatalogPage from './pages/CatalogPage'
@@ -17,6 +18,7 @@ import RequestsPage from './pages/RequestsPage'
 import ApprovalPage from './pages/ApprovalPage'
 import RequestDetailPage from './pages/RequestDetailPage'
 import AdminPage from './pages/AdminPage'
+import { listTeams, type Team } from './api'
 
 const { Sider, Header, Content } = Layout
 
@@ -49,6 +51,25 @@ const titleMap: Record<string, string> = {
 export default function App() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [teams, setTeams] = useState<Team[]>([])
+  // MVP identity: user + team stored in localStorage. Read on mount.
+  const [currentUser, setCurrentUser] = useState(() => localStorage.getItem('aether_user') || '')
+  const [currentTeamId, setCurrentTeamId] = useState(() => localStorage.getItem('aether_team_id') || '')
+
+  useEffect(() => {
+    listTeams().then(setTeams).catch(() => {})
+  }, [])
+
+  const currentTeam = teams.find((t) => t.id === currentTeamId)
+
+  const handleUserChange = (user: string) => {
+    setCurrentUser(user)
+    localStorage.setItem('aether_user', user)
+  }
+  const handleTeamChange = (teamId: string) => {
+    setCurrentTeamId(teamId)
+    localStorage.setItem('aether_team_id', teamId)
+  }
 
   const selectedKey = useMemo(() => {
     const base = '/' + location.pathname.split('/')[1]
@@ -84,8 +105,31 @@ export default function App() {
         <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #f0f0f0' }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>{pageTitle}</h2>
           <Space>
-            <Tag color="red">prod</Tag>
-            <Tag color="purple">admin</Tag>
+            {/* MVP identity selector — replaces full OIDC login for dev */}
+            <UserOutlined />
+            <Select
+              showSearch
+              style={{ width: 160 }}
+              placeholder="选择身份"
+              value={currentUser || undefined}
+              onChange={handleUserChange}
+              options={[
+                { label: 'admin (平台运维)', value: 'admin' },
+                { label: 'alice (订单团队)', value: 'alice' },
+                { label: 'bob (DBA 团队)', value: 'bob' },
+                { label: 'carol (中间件团队)', value: 'carol' },
+              ]}
+            />
+            <Select
+              showSearch
+              style={{ width: 160 }}
+              placeholder="所属团队"
+              value={currentTeamId || undefined}
+              onChange={handleTeamChange}
+              options={teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))}
+            />
+            {currentUser ? <Tag color="blue">{currentUser}</Tag> : <Tag>未登录</Tag>}
+            {currentTeam ? <Tag color="purple">{currentTeam.name}</Tag> : null}
           </Space>
         </Header>
         <Content style={{ margin: 24, padding: 24, background: '#fff', borderRadius: 8, minHeight: 360 }}>

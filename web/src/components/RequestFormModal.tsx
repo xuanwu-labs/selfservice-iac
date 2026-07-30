@@ -139,7 +139,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
       confirmLoading={submitting}
     >
       <Spin spinning={loading}>
-        <Form form={metaForm} layout="vertical" initialValues={{ env: undefined, teamId: '' }}>
+        <Form form={metaForm} layout="vertical" initialValues={{ env: undefined, teamId: localStorage.getItem('aether_team_id') || '' }}>
           <Form.Item label="资源" name="resource">
             <Input disabled value={catalogItem?.name} placeholder={catalogItem?.name} />
           </Form.Item>

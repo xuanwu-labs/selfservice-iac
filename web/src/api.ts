@@ -36,11 +36,17 @@ export function setPendingGitCredentialId(id: string) {
 }
 
 // Attach the bearer token from localStorage to every outgoing request, plus
-// the pending git credential id (if any) on the RegisterModule procedure only.
+// the MVP identity (X-Aether-User) + the pending git credential id.
 const authInterceptor: Interceptor = (next) => async (req) => {
   const token = localStorage.getItem('aether_token')
   if (token) {
     req.header.set('Authorization', `Bearer ${token}`)
+  }
+  // MVP identity: inject X-Aether-User so the backend knows who is calling.
+  // This replaces full OIDC for dev (Phase 2 lands real OIDC per doc 05).
+  const user = localStorage.getItem('aether_user')
+  if (user) {
+    req.header.set('X-Aether-User', user)
   }
   // Inject x-git-credential-id ONLY for the RegisterModule RPC so the id does
   // not leak onto unrelated calls. The backend reads this header, resolves the

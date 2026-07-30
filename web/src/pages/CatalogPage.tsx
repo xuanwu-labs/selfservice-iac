@@ -54,14 +54,15 @@ export default function CatalogPage() {
     [items, category],
   )
 
-  const stats = useMemo(() => {
-    return {
-      total: items.length,
-      db: items.filter((i) => i.category === 'database').length,
-      compute: items.filter((i) => i.category === 'compute').length,
-      network: items.filter((i) => i.category === 'network').length,
+  // W8: dynamic category stats — count items per category from the live list
+  // (was hardcoded to database/compute/network only).
+  const categoryStats = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const c of categories) {
+      m[c.logicalId] = items.filter((i) => i.category === c.logicalId).length
     }
-  }, [items])
+    return m
+  }, [items, categories])
 
   const openRequest = (item: CatalogItem) => {
     setActiveItem(item)
@@ -100,26 +101,18 @@ export default function CatalogPage() {
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Row gutter={16}>
-        <Col span={6}>
+        <Col>
           <Card>
-            <Statistic title="目录总数" value={stats.total} />
+            <Statistic title="目录总数" value={items.length} />
           </Card>
         </Col>
-        <Col span={6}>
-          <Card>
-            <Statistic title="数据库类" value={stats.db} valueStyle={{ color: '#1677ff' }} />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card>
-            <Statistic title="计算类" value={stats.compute} valueStyle={{ color: '#52c41a' }} />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card>
-            <Statistic title="网络类" value={stats.network} valueStyle={{ color: '#722ed1' }} />
-          </Card>
-        </Col>
+        {categories.map((c) => (
+          <Col key={c.logicalId}>
+            <Card>
+              <Statistic title={c.displayName} value={categoryStats[c.logicalId] || 0} />
+            </Card>
+          </Col>
+        ))}
       </Row>
 
       <Card
