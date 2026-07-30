@@ -59,7 +59,7 @@ func TestReconciler_FindsHealthyDir(t *testing.T) {
 // as "nothing to do" rather than an error (fresh boot path).
 func TestReconciler_MissingRootNoCrash(t *testing.T) {
 	// Point the manager at a path that doesn't exist.
-	m := workspace.NewManager(filepath.Join(t.TempDir(), "does-not-exist"), "n1")
+	m := workspace.NewManager(filepath.Join(t.TempDir(), "does-not-exist"), "n1", nil)
 	r := workspace.NewReconciler(m, nil) // nil logf is allowed (defaults to no-op)
 
 	res, err := r.Reconcile(context.Background())
@@ -131,7 +131,7 @@ func TestReconciler_SkipsNonRequestDirs(t *testing.T) {
 
 // TestReconciler_CancelledContext verifies ctx cancel is honoured.
 func TestReconciler_CancelledContext(t *testing.T) {
-	m := workspace.NewManager(t.TempDir(), "n1")
+	m := workspace.NewManager(t.TempDir(), "n1", nil)
 	r := workspace.NewReconciler(m, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

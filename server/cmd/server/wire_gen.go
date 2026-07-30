@@ -108,7 +108,7 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	// full chain: codegen → workspace manager → terramate runner → state machine.
 	pathGen := pathgenerator.NewPathGenerator()
 	codeGen := codegen.NewGenerator(pathGen)
-	wsManager := workspace.NewManager(cfg.Workspace.WorktreeRoot, cfg.Workspace.NodeID)
+	wsManager := workspace.NewManager(cfg.Workspace.WorktreeRoot, cfg.Workspace.NodeID, pool)
 	execAdapter := terramate.NewExecAdapter(cfg.Terramate.BinaryPath)
 	planApplyRunner := terramate.NewPlanApplyRunner(execAdapter, credentialResolver, cfg.Terramate.TerraformPath)
 	lifecycleRepo := repo.NewLifecycleRepo(pool)

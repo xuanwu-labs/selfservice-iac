@@ -114,7 +114,14 @@ func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
 	schema := map[string]any{
 		"type":       "object",
 		"properties": properties,
-		"required":   required,
+	}
+	// Ensure required is never nil — JSON marshals nil []string as null, but
+	// JSON Schema Draft 2020-12 requires an array (even empty). Initialize to
+	// []string{} when no user-visible required fields exist.
+	if len(required) > 0 {
+		schema["required"] = required
+	} else {
+		schema["required"] = []string{}
 	}
 
 	buf, err := json.Marshal(schema)

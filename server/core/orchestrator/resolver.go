@@ -53,7 +53,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	)
 	err := r.pool.QueryRow(ctx,
 		`SELECT module_version_id, defaults_json, cardinality, layer_logical_id,
-		        instance_key, COALESCE(component_name, name), instances_json
+		        instance_key, display_name, per_instance_fields_json
 		 FROM catalog_items WHERE id = $1`, req.CatalogItemID).
 		Scan(&moduleVersionID, &defaultsJSON, &cardinality, &layerLogicalID,
 			&instanceKey, &componentName, &instancesJSON)
@@ -118,6 +118,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	// 7. module source URL.
 	moduleSource := buildModuleSource(gitSource, modulePath, commitSHA)
 
+	// 8. slugify the component name (PathGenerator requires slug-safe names —
+	// no spaces/uppercase). "ECS Instance" → "ecs-instance".
+	componentSlug := slugify(componentName)
+
 	// 8. W7-C: resolve cross-module dependencies → []codegen.DependencyRef.
 	// Read module_dependencies for this module_version_id, then resolve each
 	// to a DependencyRef with the upstream stack's state_key + remote_state var.
@@ -128,7 +132,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 			Layer:     layerLogicalID,
 			Tenant:    req.TenantID,
 			Space:     spaceSlug(req.SpaceID),
-			Component: componentName,
+			Component: componentSlug,
 			Env:       req.EnvID,
 		},
 		PathTemplate:  pathTemplate,
@@ -138,7 +142,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		Cardinality:   cardinality,
 		InstanceKey:   instanceKey,
 		ModuleSource:  moduleSource,
-		ComponentName: componentName,
+		ComponentName: componentSlug,
 		Backend: codegen.BackendConfig{
 			Kind:   backendKind,
 			Bucket: backendBucket,
@@ -284,6 +288,24 @@ func defaultPathTemplate(layer string) string {
 	default:
 		return "application/{{.team}}/{{.component}}-{{.env}}"
 	}
+}
+
+// slugify converts a display name to a PathGenerator-safe slug: lowercase,
+// spaces → hyphens, non-alphanumeric stripped. "ECS Instance" → "ecs-instance".
+func slugify(name string) string {
+	out := strings.ToLower(name)
+	out = strings.ReplaceAll(out, " ", "-")
+	var b strings.Builder
+	for _, r := range out {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	result := b.String()
+	if result == "" {
+		return "component"
+	}
+	return result
 }
 
 // spaceSlug returns the space slug from a *int64 (MVP: empty — the space_id

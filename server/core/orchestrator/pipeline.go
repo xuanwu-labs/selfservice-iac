@@ -247,12 +247,14 @@ func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
 	}
 
 	// W7-B: pin the request to the committed SHA so the planning stage can
-	// checkout the exact code. Persist before advancing so the planning stage
-	// reliably finds it.
+	// checkout the exact code. UpdatePinnedCommit increments the version (like
+	// UpdateStatus), so we bump req.Version to keep the in-memory copy in sync
+	// for the subsequent advance() call.
 	if p.store != nil {
 		if err := p.store.UpdatePinnedCommit(ctx, req.ID, commitSHA, req.Version); err != nil {
 			return p.fail(ctx, req, GenFailEvent, "store", fmt.Errorf("pin commit: %w", err))
 		}
+		req.Version++ // keep in-memory version in sync with the DB increment
 	}
 
 	if err := p.advance(ctx, req, GenDoneEvent, "pipeline"); err != nil {
@@ -392,9 +394,15 @@ func (p *Pipeline) advance(ctx context.Context, req Request, event Event, actor 
 // apply_*) selects the target state via Transition; the returned error lets
 // the caller decide whether to retry, alert, or give up.
 func (p *Pipeline) fail(ctx context.Context, req Request, event Event, actor string, cause error) error {
+	// Log the failure cause BEFORE advancing so the operator can see WHY it
+	// failed in request_events (not just that it transitioned).
+	if p.events != nil {
+		_ = p.events.LogEvent(ctx, req.ID, req.Status, "failed_retryable", actor, map[string]any{
+			"event": string(event),
+			"error": cause.Error(),
+		})
+	}
 	if advErr := p.advance(ctx, req, event, actor); advErr != nil {
-		// advance already logged/persisted what it could; wrap both errors so
-		// neither the original cause nor the advance failure is hidden.
 		return fmt.Errorf("orchestrator: status=%q event=%s cause=%v; advance failed: %w",
 			req.Status, event, cause, advErr)
 	}

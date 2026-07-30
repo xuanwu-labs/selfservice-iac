@@ -27,6 +27,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -163,6 +164,9 @@ func (h *LifecycleHandler) CreateRequest(
 	// (→ pending_approval). Errors here surface to the caller — the row is
 	// still persisted in its terminal-failure status for inspection.
 	if err := h.pipeline.Execute(ctx, row.ID); err != nil {
+		// Log the pipeline error so it's visible (the error is otherwise
+		// swallowed because we return the row, not an HTTP error).
+		log.Printf("[lifecycle] pipeline execute failed for request %d: %v", row.ID, err)
 		// Don't swallow — but also don't 500 if the failure was a legit
 		// lifecycle stop (e.g. illegal transition). Re-load the row so the
 		// caller sees the post-pipeline status.

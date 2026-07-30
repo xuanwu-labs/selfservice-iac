@@ -13,6 +13,7 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
 )
@@ -80,17 +81,38 @@ type Manager struct {
 	// distinct req-<id> dirs, so it needs no lock.)
 	repoMu   sync.Mutex
 	repoLock map[string]*sync.Mutex
+
+	// pool is used to resolve the infra-repo remote_url from the workspaces
+	// table (singleton id=1). nil = local-only mode (no remote clone).
+	pool *pgxpool.Pool
 }
 
 // NewManager constructs a Manager. worktreeRoot must be absolute (or relative
 // to the process cwd); the caller is responsible for creating it (we MkdirAll
-// lazily per workspace, so an absent root is fine).
-func NewManager(worktreeRoot, nodeID string) *Manager {
+// lazily per workspace, so an absent root is fine). pool is used to read the
+// infra-repo remote_url from the workspaces table; nil = local-only.
+func NewManager(worktreeRoot, nodeID string, pool *pgxpool.Pool) *Manager {
 	return &Manager{
 		worktreeRoot: worktreeRoot,
 		nodeID:       nodeID,
 		repoLock:     make(map[string]*sync.Mutex),
+		pool:         pool,
 	}
+}
+
+// remoteURLFor reads the infra-repo remote_url from the workspaces table
+// (singleton id=1). Returns "" when no workspace is configured (local-only).
+func (m *Manager) remoteURLFor(ctx context.Context) string {
+	if m.pool == nil {
+		return ""
+	}
+	var url string
+	err := m.pool.QueryRow(ctx,
+		`SELECT remote_url FROM workspaces WHERE id = 1`).Scan(&url)
+	if err != nil {
+		return ""
+	}
+	return url
 }
 
 // Compile-time check: Manager satisfies the orchestrator's WorkspaceManager
@@ -129,7 +151,7 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 	default:
 	}
 
-	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, "")
+	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, m.remoteURLFor(ctx))
 	if err != nil {
 		return "", fmt.Errorf("workspace: ensure repo: %w", err)
 	}
@@ -217,7 +239,7 @@ func (m *Manager) CheckoutCommit(ctx context.Context, requestID int64, commitSHA
 	default:
 	}
 
-	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, "")
+	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, m.remoteURLFor(ctx))
 	if err != nil {
 		return "", fmt.Errorf("workspace: ensure repo: %w", err)
 	}

@@ -26,7 +26,7 @@ import (
 func newTestManager(t *testing.T) (*workspace.Manager, string) {
 	t.Helper()
 	root := t.TempDir()
-	m := workspace.NewManager(root, "node-test")
+	m := workspace.NewManager(root, "node-test", nil)
 	return m, m.WorktreeRootForTest()
 }
 
@@ -346,7 +346,7 @@ func TestSquashMergeAndPush_LandsOnMain(t *testing.T) {
 
 	// Manager whose workspace repo is seeded from the bare remote.
 	root := t.TempDir()
-	m := workspace.NewManager(root, "node-test")
+	m := workspace.NewManager(root, "node-test", nil)
 	ctx := context.Background()
 
 	// First, ensure the workspace's primary repo is cloned from the bare
@@ -396,7 +396,7 @@ func TestSquashMergeAndPush_MissingSharedClone(t *testing.T) {
 	}
 	bare := newBareRemote(t)
 	root := t.TempDir()
-	m := workspace.NewManager(root, "node-test")
+	m := workspace.NewManager(root, "node-test", nil)
 	m.SeedRepoForTest(t, "default", bare)
 	ctx := context.Background()
 
