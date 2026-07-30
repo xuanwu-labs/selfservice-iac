@@ -20,6 +20,7 @@ import {
   Drawer,
   Form,
   Input,
+  Modal,
   Popconfirm,
   Radio,
   Select,
@@ -672,7 +673,6 @@ function BackendsTab() {
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <StateBackendSection />
       <InfraRepoSection />
-      <StateCredentialsSection />
       <CatalogCategorySection />
       <TeamSection />
     </Space>
@@ -799,14 +799,17 @@ function CatalogCategorySection() {
   )
 }
 
-// State backends — same as W5 (credential Select for aksk).
+// State backends — credential managed via modal inside this section.
 function StateBackendSection() {
   const [items, setItems] = useState<StateBackend[]>([])
   const [creds, setCreds] = useState<Credential[]>([])
   const [loading, setLoading] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [credModalOpen, setCredModalOpen] = useState(false)
   const [editing, setEditing] = useState<StateBackend | null>(null)
+  const [testing, setTesting] = useState<string | null>(null)
   const [form] = Form.useForm<any>()
+  const [credForm] = Form.useForm<any>()
 
   const refresh = () => {
     setLoading(true)
@@ -857,6 +860,41 @@ function StateBackendSection() {
     }
   }
 
+  const handleAddCred = async () => {
+    try {
+      const v = await credForm.validateFields()
+      const { createCredential } = await import('../api')
+      await createCredential({
+        kind: 'state',
+        name: v.name,
+        credentialType: 'aksk',
+        targetHost: v.targetHost,
+        username: v.username,
+        secret: v.secret,
+      })
+      message.success('State 凭据已保存')
+      credForm.resetFields()
+      setCredModalOpen(false)
+      refresh()
+    } catch (err: any) {
+      if (err?.errorFields) return
+      message.error(`保存失败：${err?.message ?? err}`)
+    }
+  }
+
+  const handleTestCred = async (id: string) => {
+    setTesting(id)
+    try {
+      const r = await testCredential(id)
+      if (r.ok) message.success(`连接成功（${r.latencyMs}ms）`)
+      else message.warning(`连接失败：${r.message}`)
+    } catch (err: any) {
+      message.error(`测试失败：${err?.message ?? err}`)
+    } finally {
+      setTesting(null)
+    }
+  }
+
   const columns: ColumnsType<StateBackend> = [
     { title: '名称', dataIndex: 'name', key: 'name' },
     { title: '类型', dataIndex: 'kind', key: 'kind', render: (k) => <Tag color="blue">{k}</Tag> },
@@ -882,11 +920,14 @@ function StateBackendSection() {
     {
       title: '操作',
       key: 'action',
-      width: 140,
+      width: 180,
       render: (_, r) => (
         <Space size={0}>
           <Button type="link" size="small" onClick={() => openEdit(r)}>
             编辑
+          </Button>
+          <Button type="link" size="small" onClick={() => setCredModalOpen(true)}>
+            凭据管理
           </Button>
           {!r.isDefault && (
             <Popconfirm
@@ -907,9 +948,42 @@ function StateBackendSection() {
 
   const accessStyle = Form.useWatch('accessStyle', form)
   const backendKind = Form.useWatch('kind', form)
-  // Lock table is only meaningful for S3 (DynamoDB) and OSS (TableStore).
-  // COS uses object tags (no field needed). MinIO/Local don't support locking.
   const needsLockTable = backendKind === 's3' || backendKind === 'oss'
+
+  const credColumns: ColumnsType<Credential> = [
+    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: '目标', dataIndex: 'targetHost', key: 'targetHost' },
+    {
+      title: '状态',
+      key: 'status',
+      render: (_, r) => (
+        <Space size={4}>
+          <Tag color={r.status === 'active' ? 'green' : 'red'}>{r.status}</Tag>
+          {r.hasSecret ? <Tag color="blue">已配置</Tag> : <Tag>未配置</Tag>}
+        </Space>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 140,
+      render: (_, r) => (
+        <Space size={0}>
+          <Button type="link" size="small" loading={testing === r.id} onClick={() => handleTestCred(r.id)}>
+            测试
+          </Button>
+          <Popconfirm
+            title="删除该凭据？"
+            onConfirm={() => deleteCredential(r.id).then(refresh)}
+            okText="删除"
+            cancelText="取消"
+          >
+            <Button type="link" size="small" danger>删除</Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ]
 
   return (
     <Card
@@ -937,9 +1011,7 @@ function StateBackendSection() {
         extra={
           <Space>
             <Button onClick={() => setDrawerOpen(false)}>取消</Button>
-            <Button type="primary" onClick={handleSave}>
-              保存
-            </Button>
+            <Button type="primary" onClick={handleSave}>保存</Button>
           </Space>
         }
       >
@@ -988,7 +1060,7 @@ OIDC 是 2025 业界推荐的零长期凭据方式（Phase 2）。
 匿名仅用于公开只读 bucket（不推荐存 state）。">
             <Select
               options={[
-                { label: 'AK/SK（Access Key + Secret Key，MVP 推荐）', value: 'aksk' },
+                { label: 'AK/SK（Access Key + secret Key，MVP 推荐）', value: 'aksk' },
                 { label: 'OIDC（短期 token，Phase 2）', value: 'oidc' },
                 { label: '匿名（公开 bucket，不推荐存 state）', value: 'anonymous' },
               ]}
@@ -998,7 +1070,7 @@ OIDC 是 2025 业界推荐的零长期凭据方式（Phase 2）。
             <Select
               allowClear
               disabled={accessStyle !== 'aksk'}
-              placeholder={accessStyle === 'aksk' ? '选择 State 凭据' : '该认证方式不需要凭据'}
+              placeholder={accessStyle === 'aksk' ? '选择 State 凭据（点击表格"凭据管理"添加）' : '该认证方式不需要凭据'}
               options={creds.map((c) => ({ label: c.name, value: c.id }))}
             />
           </Form.Item>
@@ -1012,53 +1084,75 @@ state 文件含敏感信息（密码/IP/资源拓扑），生产环境必须开�
           </Form.Item>
         </Form>
       </Drawer>
+      {/* State 凭据管理弹窗 — 从独立 Card 改为 Modal */}
+      <Modal
+        title="State 凭据管理（AK/SK）"
+        open={credModalOpen}
+        onCancel={() => setCredModalOpen(false)}
+        footer={null}
+        width={640}
+      >
+        <Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
+          仅用于 access_style=aksk 的 State 后端（MinIO/OSS/COS/S3）。
+        </Paragraph>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Button type="primary" size="small" onClick={() => { credForm.resetFields(); }}>添加凭据</Button>
+          <Table<Credential>
+            rowKey="id"
+            size="small"
+            dataSource={creds}
+            columns={credColumns}
+            pagination={false}
+          />
+          {/* Inline add form */}
+          <Form form={credForm} layout="inline" style={{ marginTop: 8 }}>
+            <Form.Item label="名称" name="name" rules={[{ required: true }]}>
+              <Input placeholder="MinIO AK/SK" style={{ width: 150 }} />
+            </Form.Item>
+            <Form.Item label="目标 Host" name="targetHost">
+              <Input placeholder="minio:9000" style={{ width: 140 }} />
+            </Form.Item>
+            <Form.Item label="Access Key" name="username" rules={[{ required: true }]}>
+              <Input placeholder="AKIA..." style={{ width: 120 }} />
+            </Form.Item>
+            <Form.Item label="Secret Key" name="secret" rules={[{ required: true }]}>
+              <Input.Password placeholder="****" style={{ width: 120 }} />
+            </Form.Item>
+            <Form.Item>
+              <Button type="primary" onClick={handleAddCred}>添加</Button>
+            </Form.Item>
+          </Form>
+        </Space>
+      </Modal>
     </Card>
   )
 }
 
-// infra-repo (workspace) — token inline.
+// infra-repo — select from configured Git repos (no duplicate config).
 function InfraRepoSection() {
   const [ws, setWs] = useState<Workspace | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [moduleSources, setModuleSources] = useState<ModuleSource[]>([])
   const [form] = Form.useForm<any>()
-  const accessMode = Form.useWatch('accessMode', form)
 
   useEffect(() => {
     setLoading(true)
-    // W9-4: load module sources so the URL field can AutoComplete.
     listModuleSources().then(setModuleSources).catch(() => {})
-    // W7 fix: load the persisted workspace from the backend instead of
-    // hardcoding dev defaults (which would silently overwrite the real config
-    // on a careless save). Fall back to sensible defaults only when no
-    // workspace has been saved yet.
     getWorkspace()
       .then((saved) => {
         if (saved) {
           setWs(saved)
           form.setFieldsValue({
             name: saved.name,
-            remoteUrl: saved.remoteUrl,
+            selectedSource: saved.remoteUrl,
             defaultBranch: saved.defaultBranch,
-            accessMode: saved.credentialId ? 'private' : 'public',
-            tokenUsername: 'oauth2',
           })
         } else {
-          // No workspace saved yet — show placeholder defaults (operator fills real values).
-          form.setFieldsValue({
-            name: 'infra',
-            remoteUrl: '',
-            defaultBranch: 'main',
-            accessMode: 'public',
-            tokenUsername: 'oauth2',
-          })
+          form.setFieldsValue({ name: 'infra', defaultBranch: 'main' })
         }
       })
-      .catch(() => {
-        // Best-effort: if load fails, show empty form so operator can still save.
-        form.setFieldsValue({ name: 'infra', defaultBranch: 'main', accessMode: 'public', tokenUsername: 'oauth2' })
-      })
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [form])
 
@@ -1066,16 +1160,17 @@ function InfraRepoSection() {
     try {
       const v = await form.validateFields()
       setSaving(true)
-      const isPrivate = v.accessMode === 'private'
+      // Find the selected Git repo — inherit its credential automatically.
+      const selected = moduleSources.find((s) => s.gitUrl === v.selectedSource)
       const saved = await saveWorkspace({
         name: v.name || 'infra',
-        remoteUrl: v.remoteUrl,
-        defaultBranch: v.defaultBranch || 'main',
-        tokenUsername: isPrivate ? v.tokenUsername || 'oauth2' : '',
-        token: isPrivate ? v.token || '' : '',
+        remoteUrl: v.selectedSource,
+        defaultBranch: v.defaultBranch || selected?.defaultBranch || 'main',
+        // Inherit credential from the selected Git repo (no re-entry needed).
+        credentialId: selected?.credentialId || '',
       })
       setWs(saved)
-      message.success('执行仓库配置已保存')
+      message.success('执行仓库配置已保存（凭证从 Git 仓库继承）')
     } catch (err: any) {
       if (err?.errorFields) return
       message.error(`保存失败：${err?.message ?? err}`)
@@ -1084,20 +1179,25 @@ function InfraRepoSection() {
     }
   }
 
+  const sourceOptions = moduleSources.map((s) => ({
+    label: `${s.name}${s.credentialId ? ' (私有)' : ' (公开)'} — ${s.gitUrl}`,
+    value: s.gitUrl,
+  }))
+
   return (
     <Card title="执行仓库（Infra Repo）" size="small" loading={loading}>
       <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-        平台把生成的 HCL 推送回这个仓库。改地址 + token 一步搞定。
+        平台把生成的 HCL 推送到这个仓库。直接从已配置的 Git 仓库中选择即可，凭证自动继承，无需重复配置。
       </Paragraph>
       <Form form={form} layout="vertical">
         <Form.Item label="逻辑名称" name="name">
           <Input placeholder="infra" />
         </Form.Item>
-        <Form.Item label="Git URL" name="remoteUrl" rules={[{ required: true }]}>
-          <AutoComplete
-            style={{ width: '100%' }}
-            placeholder="选择已配置的 Git 仓库，或手动输入 URL"
-            options={moduleSources.map((s) => ({ label: s.gitUrl, value: s.gitUrl }))}
+        <Form.Item label="选择 Git 仓库" name="selectedSource" rules={[{ required: true, message: '请选择一个 Git 仓库' }]}>
+          <Select
+            showSearch
+            placeholder="选择已配置的 Git 仓库（凭证自动继承）"
+            options={sourceOptions}
             filterOption={(input, option) =>
               (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
             }
@@ -1106,23 +1206,6 @@ function InfraRepoSection() {
         <Form.Item label="默认分支" name="defaultBranch">
           <Input placeholder="main" />
         </Form.Item>
-        <Form.Item label="访问方式" name="accessMode">
-          <Radio.Group>
-            <Radio value="public">公开仓库</Radio>
-            <Radio value="https">HTTPS 私有（用户名 + Access Token）</Radio>
-          </Radio.Group>
-        </Form.Item>
-        {accessMode === 'https' && (
-          <>
-            <Form.Item label="用户名（可选）" name="tokenUsername">
-              <Input placeholder="oauth2（GitHub/Gitea 默认）或你的 Git 用户名" />
-            </Form.Item>
-            <Form.Item label="Access Token" name="token" rules={[{ required: true }]}
-              extra="GitHub: Personal Access Token | Gitea: Application Token | 自建 Git: 也可填密码">
-              <Input.Password placeholder="ghp_xxxx（GitHub PAT）或 token 字符串" />
-            </Form.Item>
-          </>
-        )}
         <Button type="primary" loading={saving} onClick={handleSave}>
           保存
         </Button>
