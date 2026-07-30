@@ -384,6 +384,10 @@ export async function saveModuleSource(input: {
   name: string
   gitUrl: string
   defaultBranch?: string
+  // W6 inline credential: pass token to auto-create a credentials(kind=git) row.
+  // Leave both empty for a public repo. credentialId is W5 backward-compat.
+  tokenUsername?: string
+  token?: string
   credentialId?: string
   isDefault?: boolean
 }): Promise<ModuleSource> {
@@ -392,6 +396,8 @@ export async function saveModuleSource(input: {
     name: input.name,
     gitUrl: input.gitUrl,
     defaultBranch: input.defaultBranch ?? 'main',
+    tokenUsername: input.tokenUsername ?? '',
+    token: input.token ?? '',
     credentialId: input.credentialId ?? '',
     isDefault: input.isDefault ?? false,
   })
@@ -419,12 +425,17 @@ export async function saveWorkspace(input: {
   name?: string
   remoteUrl: string
   defaultBranch?: string
+  // W6 inline credential (same shape as saveModuleSource).
+  tokenUsername?: string
+  token?: string
   credentialId?: string
 }): Promise<Workspace> {
   const resp = await adminClient.saveWorkspace({
     name: input.name ?? 'infra',
     remoteUrl: input.remoteUrl,
     defaultBranch: input.defaultBranch ?? 'main',
+    tokenUsername: input.tokenUsername ?? '',
+    token: input.token ?? '',
     credentialId: input.credentialId ?? '',
   })
   return mapWorkspace(resp.workspace)
@@ -525,6 +536,141 @@ function mapTeam(t: any): Team {
     slug: t?.slug || '',
     kind: t?.kind || '',
     status: t?.status || '',
+  }
+}
+
+// --- Cloud Accounts (D23) ---
+
+export interface CloudAccount {
+  id: string
+  provider: string // aliyun | aws | azure | gcp
+  accountId: string
+  name: string
+  alias: string
+  displayName: string
+  defaultRegion: string
+  status: string
+  hasBootstrapCredential: boolean
+  bootstrapStatus: string
+  oidcTrustConfigured: boolean
+  createdAt: string
+}
+
+export async function saveCloudAccount(input: {
+  id?: string
+  provider: string
+  accountId: string
+  name: string
+  alias?: string
+  displayName?: string
+  defaultRegion?: string
+  // W6 inline bootstrap credential: pass AK+SK to auto-create a
+  // credentials(kind=cloud, credential_type=bootstrap) row linked to this
+  // cloud account. Empty on update = preserve existing.
+  bootstrapAccessKey?: string
+  bootstrapSecretKey?: string
+}): Promise<CloudAccount> {
+  const resp = await adminClient.saveCloudAccount({
+    id: input.id ?? '',
+    provider: input.provider,
+    accountId: input.accountId,
+    name: input.name,
+    alias: input.alias ?? '',
+    displayName: input.displayName ?? '',
+    defaultRegion: input.defaultRegion ?? '',
+    bootstrapAccessKey: input.bootstrapAccessKey ?? '',
+    bootstrapSecretKey: input.bootstrapSecretKey ?? '',
+  })
+  return mapCloudAccount(resp.cloudAccount)
+}
+
+export async function listCloudAccounts(teamId?: string): Promise<CloudAccount[]> {
+  const resp = await adminClient.listCloudAccounts({ teamId: teamId ?? '' })
+  return (resp.items || []).map(mapCloudAccount)
+}
+
+export async function deleteCloudAccount(id: string): Promise<void> {
+  await adminClient.deleteCloudAccount({ id })
+}
+
+// --- Team Cloud Grants (D23 authorization matrix) ---
+
+export interface TeamCloudGrant {
+  id: string
+  teamId: string
+  teamName: string
+  cloudAccountId: string
+  cloudAccountName: string
+  allowedLayers: string[] // [] = all
+  envScope: string[] // [] = all
+  enabled: boolean
+  grantedBy: string
+  createdAt: string
+}
+
+export async function saveTeamGrant(input: {
+  id?: string
+  teamId: string
+  cloudAccountId: string
+  allowedLayers?: string[]
+  envScope?: string[]
+  enabled?: boolean
+}): Promise<TeamCloudGrant> {
+  const resp = await adminClient.saveTeamGrant({
+    id: input.id ?? '',
+    teamId: input.teamId,
+    cloudAccountId: input.cloudAccountId,
+    allowedLayers: input.allowedLayers ?? [],
+    envScope: input.envScope ?? [],
+    enabled: input.enabled ?? true,
+  })
+  return mapTeamGrant(resp.grant)
+}
+
+export async function listTeamGrants(filter?: {
+  teamId?: string
+  cloudAccountId?: string
+}): Promise<TeamCloudGrant[]> {
+  const resp = await adminClient.listTeamGrants({
+    teamId: filter?.teamId ?? '',
+    cloudAccountId: filter?.cloudAccountId ?? '',
+  })
+  return (resp.items || []).map(mapTeamGrant)
+}
+
+export async function deleteTeamGrant(id: string): Promise<void> {
+  await adminClient.deleteTeamGrant({ id })
+}
+
+function mapCloudAccount(c: any): CloudAccount {
+  return {
+    id: c?.id || '',
+    provider: c?.provider || '',
+    accountId: c?.accountId || '',
+    name: c?.name || '',
+    alias: c?.alias || '',
+    displayName: c?.displayName || '',
+    defaultRegion: c?.defaultRegion || '',
+    status: c?.status || 'active',
+    hasBootstrapCredential: !!c?.hasBootstrapCredential,
+    bootstrapStatus: c?.bootstrapStatus || 'none',
+    oidcTrustConfigured: !!c?.oidcTrustConfigured,
+    createdAt: c?.createdAt || '',
+  }
+}
+
+function mapTeamGrant(g: any): TeamCloudGrant {
+  return {
+    id: g?.id || '',
+    teamId: g?.teamId || '',
+    teamName: g?.teamName || '',
+    cloudAccountId: g?.cloudAccountId || '',
+    cloudAccountName: g?.cloudAccountName || '',
+    allowedLayers: g?.allowedLayers || [],
+    envScope: g?.envScope || [],
+    enabled: !!g?.enabled,
+    grantedBy: g?.grantedBy || '',
+    createdAt: g?.createdAt || '',
   }
 }
 

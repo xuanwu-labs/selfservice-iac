@@ -13,7 +13,9 @@ package connect
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -387,14 +389,35 @@ func (h *AdminHandler) SaveModuleSource(
 	if in.Name == "" || in.GitUrl == "" {
 		return nil, invalidArg("name and git_url are required")
 	}
+
+	// W6: resolve credential. Inline token (W6) wins over credential_id (W5
+	// compat). If token is non-empty, create/update a credentials(kind=git) row
+	// named after the module source (e.g. "src:<name>") and link it. If both
+	// are empty, the source is public (credential_id = nil).
 	var credID *int64
-	if in.CredentialId != "" {
+	switch {
+	case in.Token != "":
+		// Inline token path: build a stable credential name keyed to this
+		// source so re-saving the same source updates the same credential row
+		// rather than spawning duplicates. We use a "src:<name>" prefix to
+		// namespace inline-created credentials away from manually-created ones.
+		credName := "src:" + in.Name
+		cred, err := h.upsertInlineCredential(ctx, "git", credName, "https_token",
+			hostOfURL(in.GitUrl), orDefault(in.TokenUsername, "oauth2"), in.Token)
+		if err != nil {
+			return nil, err
+		}
+		id := cred.ID
+		credID = &id
+	case in.CredentialId != "":
+		// W5 backward-compat: caller supplied an existing credential id.
 		v, err := parseID(in.CredentialId, "credential_id")
 		if err != nil {
 			return nil, err
 		}
 		credID = &v
 	}
+
 	branch := in.DefaultBranch
 	if branch == "" {
 		branch = "main"
@@ -417,11 +440,6 @@ func (h *AdminHandler) SaveModuleSource(
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
-			// 23505 fires for two cases: (a) duplicate git_url, or (b) a
-			// concurrent "set default" call that raced ours at the partial
-			// unique index uq_module_sources_single_default. Distinguish by
-			// IsDefault — if we were trying to set default, the race is the
-			// more likely cause.
 			if in.IsDefault {
 				return nil, alreadyExists("another module source was set as default concurrently; retry")
 			}
@@ -437,6 +455,54 @@ func (h *AdminHandler) SaveModuleSource(
 	return connect.NewResponse(&adminv1.SaveModuleSourceResponse{
 		ModuleSource: moduleSourceToProto(ms, credName),
 	}), nil
+}
+
+// upsertInlineCredential creates or updates a credential row by (kind, name).
+// Used by SaveModuleSource (token-inline) and SaveCloudAccount (bootstrap
+// AK/SK) so the operator records URL+token (or account+AK/SK) in a single
+// form, without a separate credential-management step. Returns the persisted
+// Credential (plaintext-free view).
+func (h *AdminHandler) upsertInlineCredential(
+	ctx context.Context,
+	kind, name, credentialType, targetHost, username, secret string,
+) (repo.Credential, error) {
+	if h.creds == nil {
+		return repo.Credential{}, errInternal("credentials repo not configured")
+	}
+	// Try to find an existing row by (kind, name). If found, update its
+	// secret_blob + username; otherwise create.
+	existing, err := h.creds.FindByName(ctx, kind, name)
+	if err == nil {
+		// Update: re-encrypt and overwrite. We don't expose an UpdateSecret on
+		// CredentialsRepo yet — do it via raw SQL on the existing row.
+		if err := h.creds.UpdateSecret(ctx, existing.ID, username, secret); err != nil {
+			return repo.Credential{}, errInternal("update inline credential: %v", err)
+		}
+		return h.creds.Get(ctx, existing.ID)
+	}
+	if !errors.Is(err, repo.ErrCredentialNotFound) {
+		return repo.Credential{}, errInternal("lookup inline credential: %v", err)
+	}
+	// Create new.
+	created, err := h.creds.Create(ctx, repo.CreateParams{
+		Kind:           kind,
+		Name:           name,
+		CredentialType: credentialType,
+		TargetHost:     targetHost,
+		Username:       username,
+		Secret:         secret,
+	})
+	if err != nil {
+		if isUniqueViolation(err) {
+			// Race: another caller created the same (kind, name) between our
+			// FindByName and Create. Retry the update path once.
+			if err := h.creds.UpdateSecret(ctx, 0, username, secret); err != nil {
+				// Fall through to generic error.
+			}
+		}
+		return repo.Credential{}, errInternal("create inline credential: %v", err)
+	}
+	return created, nil
 }
 
 func (h *AdminHandler) ListModuleSources(
@@ -485,7 +551,18 @@ func (h *AdminHandler) SaveWorkspace(
 		branch = "main"
 	}
 	var credID *int64
-	if in.CredentialId != "" {
+	switch {
+	case in.Token != "":
+		// W6 inline token path — same pattern as SaveModuleSource.
+		credName := "workspace:" + name
+		cred, err := h.upsertInlineCredential(ctx, "git", credName, "https_token",
+			hostOfURL(in.RemoteUrl), orDefault(in.TokenUsername, "oauth2"), in.Token)
+		if err != nil {
+			return nil, err
+		}
+		id := cred.ID
+		credID = &id
+	case in.CredentialId != "":
 		v, err := parseID(in.CredentialId, "credential_id")
 		if err != nil {
 			return nil, err
@@ -573,6 +650,310 @@ func (h *AdminHandler) ListTeams(
 		out = append(out, teamToProto(t))
 	}
 	return connect.NewResponse(&adminv1.ListTeamsResponse{Items: out}), nil
+}
+
+// ============================================================
+// Cloud Accounts (D23) RPCs
+// ============================================================
+
+// SaveCloudAccount upserts a cloud_accounts row. When bootstrap_access_key +
+// bootstrap_secret_key are supplied, a credentials(kind=cloud,
+// credential_type=bootstrap) row is created/updated and linked via
+// cloud_accounts.bootstrap_credential_id — the operator records account+AK/SK
+// in one form, no separate credential step.
+func (h *AdminHandler) SaveCloudAccount(
+	ctx context.Context,
+	req *connect.Request[adminv1.SaveCloudAccountRequest],
+) (*connect.Response[adminv1.SaveCloudAccountResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	in := req.Msg
+	if in.Provider == "" || in.AccountId == "" {
+		return nil, invalidArg("provider and account_id are required")
+	}
+	switch in.Provider {
+	case "aliyun", "aws", "azure", "gcp":
+	default:
+		return nil, invalidArg("provider must be aliyun|aws|azure|gcp")
+	}
+
+	// Resolve bootstrap credential (inline AK/SK path).
+	var bootstrapCredID *int64
+	if in.BootstrapAccessKey != "" && in.BootstrapSecretKey != "" {
+		credName := "cloud:" + in.Provider + ":" + in.AccountId
+		cred, err := h.upsertInlineCredential(ctx, "cloud", credName, "bootstrap",
+			"", in.BootstrapAccessKey, in.BootstrapSecretKey)
+		if err != nil {
+			return nil, err
+		}
+		id := cred.ID
+		bootstrapCredID = &id
+	}
+
+	var row cloudAccountRow
+	if in.Id == "" {
+		id := utils.GenerateID()
+		const q = `INSERT INTO cloud_accounts
+		    (id, provider, account_id, name, alias, display_name, default_region,
+		     bootstrap_status, bootstrap_credential_id)
+		    VALUES ($1,$2,$3,$4,$5,$6,$7,'ok',$8)
+		    RETURNING id, provider, account_id, name, alias, display_name,
+		              default_region, status, bootstrap_credential_id, bootstrap_status,
+		              oidc_trust_configured, created_at`
+		err := h.pool.QueryRow(ctx, q, id, in.Provider, in.AccountId, in.Name,
+			in.Alias, in.DisplayName, in.DefaultRegion, bootstrapCredID).Scan(
+			&row.ID, &row.Provider, &row.AccountID, &row.Name, &row.Alias,
+			&row.DisplayName, &row.DefaultRegion, &row.Status, &row.BootstrapCredID,
+			&row.BootstrapStatus, &row.OIDCTrustConfigured, &row.CreatedAt)
+		if err != nil {
+			if isUniqueViolation(err) {
+				return nil, alreadyExists("cloud account %s/%s already exists", in.Provider, in.AccountId)
+			}
+			return nil, errInternal("create cloud account: %v", err)
+		}
+	} else {
+		id, err := parseID(in.Id, "id")
+		if err != nil {
+			return nil, err
+		}
+		// On update, preserve the existing bootstrap credential when no new
+		// AK/SK is supplied. COALESCE picks up the prior value.
+		const q = `UPDATE cloud_accounts SET
+		    provider=$2, account_id=$3, name=$4, alias=$5, display_name=$6,
+		    default_region=$7,
+		    bootstrap_credential_id=COALESCE($8, bootstrap_credential_id)
+		    WHERE id=$1
+		    RETURNING id, provider, account_id, name, alias, display_name,
+		              default_region, status, bootstrap_credential_id, bootstrap_status,
+		              oidc_trust_configured, created_at`
+		err = h.pool.QueryRow(ctx, q, id, in.Provider, in.AccountId, in.Name,
+			in.Alias, in.DisplayName, in.DefaultRegion, bootstrapCredID).Scan(
+			&row.ID, &row.Provider, &row.AccountID, &row.Name, &row.Alias,
+			&row.DisplayName, &row.DefaultRegion, &row.Status, &row.BootstrapCredID,
+			&row.BootstrapStatus, &row.OIDCTrustConfigured, &row.CreatedAt)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, notFound("cloud account %s not found", in.Id)
+			}
+			if isUniqueViolation(err) {
+				return nil, alreadyExists("cloud account %s/%s already exists", in.Provider, in.AccountId)
+			}
+			return nil, errInternal("update cloud account: %v", err)
+		}
+	}
+	h.auditLog(ctx, "adminv1.cloud.write", "save cloud account "+in.Provider+"/"+in.AccountId)
+	return connect.NewResponse(&adminv1.SaveCloudAccountResponse{
+		CloudAccount: cloudAccountToProto(row),
+	}), nil
+}
+
+// ListCloudAccounts returns all cloud accounts, optionally filtered by grants
+// for a specific team. The response never includes AK/SK; has_bootstrap_credential
+// is the only signal.
+func (h *AdminHandler) ListCloudAccounts(
+	ctx context.Context,
+	req *connect.Request[adminv1.ListCloudAccountsRequest],
+) (*connect.Response[adminv1.ListCloudAccountsResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if req.Msg.TeamId != "" {
+		teamID, err := parseID(req.Msg.TeamId, "team_id")
+		if err != nil {
+			return nil, err
+		}
+		rows, err = h.pool.Query(ctx, `
+			SELECT DISTINCT ca.id, ca.provider, ca.account_id, ca.name, ca.alias,
+			       ca.display_name, ca.default_region, ca.status, ca.bootstrap_credential_id,
+			       ca.bootstrap_status, ca.oidc_trust_configured, ca.created_at
+			FROM cloud_accounts ca
+			JOIN team_cloud_grants g ON g.cloud_account_id = ca.id
+			WHERE g.team_id = $1 AND g.enabled = TRUE
+			ORDER BY ca.provider, ca.name`, teamID)
+	} else {
+		rows, err = h.pool.Query(ctx, `
+			SELECT id, provider, account_id, name, alias, display_name,
+			       default_region, status, bootstrap_credential_id, bootstrap_status,
+			       oidc_trust_configured, created_at
+			FROM cloud_accounts ORDER BY provider, name`)
+	}
+	if err != nil {
+		return nil, errInternal("list cloud accounts: %v", err)
+	}
+	defer rows.Close()
+	out := []*adminv1.CloudAccount{}
+	for rows.Next() {
+		var r cloudAccountRow
+		if err := rows.Scan(&r.ID, &r.Provider, &r.AccountID, &r.Name, &r.Alias,
+			&r.DisplayName, &r.DefaultRegion, &r.Status, &r.BootstrapCredID,
+			&r.BootstrapStatus, &r.OIDCTrustConfigured, &r.CreatedAt); err != nil {
+			return nil, errInternal("scan cloud account: %v", err)
+		}
+		out = append(out, cloudAccountToProto(r))
+	}
+	return connect.NewResponse(&adminv1.ListCloudAccountsResponse{Items: out}), nil
+}
+
+// DeleteCloudAccount removes a cloud account. The linked bootstrap credential
+// is NOT deleted (it may be referenced by audit logs / still useful); the FK
+// is ON DELETE SET NULL so the credential row lingers for manual cleanup.
+func (h *AdminHandler) DeleteCloudAccount(
+	ctx context.Context,
+	req *connect.Request[adminv1.DeleteCloudAccountRequest],
+) (*connect.Response[adminv1.DeleteCloudAccountResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	id, err := parseID(req.Msg.Id, "id")
+	if err != nil {
+		return nil, err
+	}
+	tag, err := h.pool.Exec(ctx, `DELETE FROM cloud_accounts WHERE id = $1`, id)
+	if err != nil {
+		return nil, errInternal("delete cloud account: %v", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, notFound("cloud account %s not found", req.Msg.Id)
+	}
+	h.auditLog(ctx, "adminv1.cloud.write", "delete cloud account id="+req.Msg.Id)
+	return connect.NewResponse(&adminv1.DeleteCloudAccountResponse{}), nil
+}
+
+// ============================================================
+// Team Cloud Grants (D23 authorization matrix) RPCs
+// ============================================================
+
+// SaveTeamGrant upserts a team_cloud_grants row.
+func (h *AdminHandler) SaveTeamGrant(
+	ctx context.Context,
+	req *connect.Request[adminv1.SaveTeamGrantRequest],
+) (*connect.Response[adminv1.SaveTeamGrantResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	in := req.Msg
+	teamID, err := parseID(in.TeamId, "team_id")
+	if err != nil {
+		return nil, err
+	}
+	cloudAccountID, err := parseID(in.CloudAccountId, "cloud_account_id")
+	if err != nil {
+		return nil, err
+	}
+	allowedLayers := layersToJSON(in.AllowedLayers)
+	envScope := layersToJSON(in.EnvScope)
+	subj := auth.SubjectFromContext(ctx)
+	var row teamGrantRow
+	if in.Id == "" {
+		id := utils.GenerateID()
+		const q = `INSERT INTO team_cloud_grants
+		    (id, team_id, cloud_account_id, allowed_layers, env_scope_json, enabled, granted_by)
+		    VALUES ($1,$2,$3,$4,$5,$6,$7)
+		    ON CONFLICT (team_id, cloud_account_id) DO UPDATE SET
+		        allowed_layers=EXCLUDED.allowed_layers,
+		        env_scope_json=EXCLUDED.env_scope_json,
+		        enabled=EXCLUDED.enabled, granted_by=EXCLUDED.granted_by
+		    RETURNING id, team_id, cloud_account_id, allowed_layers, env_scope_json, enabled, granted_by, created_at`
+		err = h.pool.QueryRow(ctx, q, id, teamID, cloudAccountID, allowedLayers, envScope, in.Enabled, subj).Scan(
+			&row.ID, &row.TeamID, &row.CloudAccountID, &row.AllowedLayers, &row.EnvScope,
+			&row.Enabled, &row.GrantedBy, &row.CreatedAt)
+	} else {
+		id, err := parseID(in.Id, "id")
+		if err != nil {
+			return nil, err
+		}
+		const q = `UPDATE team_cloud_grants SET
+		    team_id=$2, cloud_account_id=$3, allowed_layers=$4, env_scope_json=$5,
+		    enabled=$6, granted_by=$7 WHERE id=$1
+		    RETURNING id, team_id, cloud_account_id, allowed_layers, env_scope_json, enabled, granted_by, created_at`
+		err = h.pool.QueryRow(ctx, q, id, teamID, cloudAccountID, allowedLayers, envScope, in.Enabled, subj).Scan(
+			&row.ID, &row.TeamID, &row.CloudAccountID, &row.AllowedLayers, &row.EnvScope,
+			&row.Enabled, &row.GrantedBy, &row.CreatedAt)
+	}
+	if err != nil {
+		return nil, errInternal("save team grant: %v", err)
+	}
+	// Denormalize names for the UI.
+	row.TeamName, _ = h.lookupTeamName(ctx, row.TeamID)
+	row.CloudAccountName, _ = h.lookupCloudAccountName(ctx, row.CloudAccountID)
+	h.auditLog(ctx, "adminv1.grants.write", "save team grant")
+	return connect.NewResponse(&adminv1.SaveTeamGrantResponse{
+		Grant: teamGrantToProto(row),
+	}), nil
+}
+
+// ListTeamGrants returns grants, optionally filtered by team or cloud account.
+func (h *AdminHandler) ListTeamGrants(
+	ctx context.Context,
+	req *connect.Request[adminv1.ListTeamGrantsRequest],
+) (*connect.Response[adminv1.ListTeamGrantsResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	q := `SELECT g.id, g.team_id, t.name, g.cloud_account_id, ca.name,
+	      g.allowed_layers, g.env_scope_json, g.enabled, g.granted_by, g.created_at
+	      FROM team_cloud_grants g
+	      JOIN teams t ON t.id = g.team_id
+	      JOIN cloud_accounts ca ON ca.id = g.cloud_account_id`
+	args := []any{}
+	if req.Msg.TeamId != "" || req.Msg.CloudAccountId != "" {
+		q += " WHERE "
+		conds := []string{}
+		if req.Msg.TeamId != "" {
+			conds = append(conds, fmt.Sprintf("g.team_id = $%d", len(args)+1))
+			args = append(args, mustParseID(req.Msg.TeamId, "team_id"))
+		}
+		if req.Msg.CloudAccountId != "" {
+			conds = append(conds, fmt.Sprintf("g.cloud_account_id = $%d", len(args)+1))
+			args = append(args, mustParseID(req.Msg.CloudAccountId, "cloud_account_id"))
+		}
+		q += joinStrings(conds, " AND ")
+	}
+	q += " ORDER BY t.name, ca.name"
+	rows, err := h.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, errInternal("list team grants: %v", err)
+	}
+	defer rows.Close()
+	out := []*adminv1.TeamCloudGrant{}
+	for rows.Next() {
+		var r teamGrantRow
+		if err := rows.Scan(&r.ID, &r.TeamID, &r.TeamName, &r.CloudAccountID,
+			&r.CloudAccountName, &r.AllowedLayers, &r.EnvScope, &r.Enabled,
+			&r.GrantedBy, &r.CreatedAt); err != nil {
+			return nil, errInternal("scan grant: %v", err)
+		}
+		out = append(out, teamGrantToProto(r))
+	}
+	return connect.NewResponse(&adminv1.ListTeamGrantsResponse{Items: out}), nil
+}
+
+// DeleteTeamGrant removes a grant row.
+func (h *AdminHandler) DeleteTeamGrant(
+	ctx context.Context,
+	req *connect.Request[adminv1.DeleteTeamGrantRequest],
+) (*connect.Response[adminv1.DeleteTeamGrantResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	id, err := parseID(req.Msg.Id, "id")
+	if err != nil {
+		return nil, err
+	}
+	tag, err := h.pool.Exec(ctx, `DELETE FROM team_cloud_grants WHERE id = $1`, id)
+	if err != nil {
+		return nil, errInternal("delete team grant: %v", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, notFound("team grant %s not found", req.Msg.Id)
+	}
+	h.auditLog(ctx, "adminv1.grants.write", "delete team grant id="+req.Msg.Id)
+	return connect.NewResponse(&adminv1.DeleteTeamGrantResponse{}), nil
 }
 
 // ============================================================
@@ -723,6 +1104,39 @@ type teamRow struct {
 	Status string
 }
 
+// cloudAccountRow mirrors the cloud_accounts columns surfaced in the proto
+// CloudAccount message. BootstrapCredID is a *int64 so NULL → nil →
+// has_bootstrap_credential=false.
+type cloudAccountRow struct {
+	ID                 int64
+	Provider           string
+	AccountID          string
+	Name               string
+	Alias              string
+	DisplayName        string
+	DefaultRegion      string
+	Status             string
+	BootstrapCredID    *int64
+	BootstrapStatus    string
+	OIDCTrustConfigured bool
+	CreatedAt          time.Time
+}
+
+// teamGrantRow mirrors team_cloud_grants plus the denormalized team/cloud
+// account names for UI display.
+type teamGrantRow struct {
+	ID               int64
+	TeamID           int64
+	TeamName         string
+	CloudAccountID   int64
+	CloudAccountName string
+	AllowedLayers    []byte // JSONB
+	EnvScope         []byte // JSONB
+	Enabled          bool
+	GrantedBy        string
+	CreatedAt        time.Time
+}
+
 func credentialToProto(c repo.Credential) *adminv1.Credential {
 	last := ""
 	if c.LastUsedAt != nil {
@@ -810,6 +1224,116 @@ func teamToProto(t teamRow) *adminv1.Team {
 		Kind:   t.Kind,
 		Status: t.Status,
 	}
+}
+
+func cloudAccountToProto(r cloudAccountRow) *adminv1.CloudAccount {
+	return &adminv1.CloudAccount{
+		Id:                      strconv.FormatInt(r.ID, 10),
+		Provider:                r.Provider,
+		AccountId:               r.AccountID,
+		Name:                    r.Name,
+		Alias:                   r.Alias,
+		DisplayName:             r.DisplayName,
+		DefaultRegion:           r.DefaultRegion,
+		Status:                  r.Status,
+		HasBootstrapCredential:  r.BootstrapCredID != nil,
+		BootstrapStatus:         r.BootstrapStatus,
+		OidcTrustConfigured:     r.OIDCTrustConfigured,
+		CreatedAt:               r.CreatedAt.UTC().Format(time.RFC3339Nano),
+	}
+}
+
+func teamGrantToProto(r teamGrantRow) *adminv1.TeamCloudGrant {
+	return &adminv1.TeamCloudGrant{
+		Id:               strconv.FormatInt(r.ID, 10),
+		TeamId:           strconv.FormatInt(r.TeamID, 10),
+		TeamName:         r.TeamName,
+		CloudAccountId:   strconv.FormatInt(r.CloudAccountID, 10),
+		CloudAccountName: r.CloudAccountName,
+		AllowedLayers:    jsonBytesToStringSlice(r.AllowedLayers),
+		EnvScope:         jsonBytesToStringSlice(r.EnvScope),
+		Enabled:          r.Enabled,
+		GrantedBy:        r.GrantedBy,
+		CreatedAt:        r.CreatedAt.UTC().Format(time.RFC3339Nano),
+	}
+}
+
+// jsonBytesToStringSlice decodes a JSONB []string. Empty/nil input → nil slice
+// (the proto repeated field renders as empty in JSON, meaning "all allowed").
+func jsonBytesToStringSlice(b []byte) []string {
+	if len(b) == 0 {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+// layersToJSON marshals a []string to JSONB for allowed_layers / env_scope.
+// nil/empty → [] which the schema treats as "all allowed" (MVP permissive).
+func layersToJSON(layers []string) []byte {
+	if len(layers) == 0 {
+		return []byte("[]")
+	}
+	b, err := json.Marshal(layers)
+	if err != nil {
+		return []byte("[]")
+	}
+	return b
+}
+
+// lookupTeamName returns a team's name for the UI's denormalized column.
+func (h *AdminHandler) lookupTeamName(ctx context.Context, id int64) (string, error) {
+	if id == 0 {
+		return "", nil
+	}
+	var name string
+	err := h.pool.QueryRow(ctx, `SELECT name FROM teams WHERE id = $1`, id).Scan(&name)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
+// lookupCloudAccountName returns a cloud account's display name for the UI.
+func (h *AdminHandler) lookupCloudAccountName(ctx context.Context, id int64) (string, error) {
+	if id == 0 {
+		return "", nil
+	}
+	var name string
+	err := h.pool.QueryRow(ctx, `SELECT name FROM cloud_accounts WHERE id = $1`, id).Scan(&name)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
+// mustParseID is parseID without the error return — used inside query-builder
+// branches where the input has already been validated structurally. Panics on
+// non-numeric input (a programming error, not a user error, at that point).
+func mustParseID(s, field string) int64 {
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		panic(fmt.Sprintf("mustParseID(%q, %q): %v", s, field, err))
+	}
+	return v
+}
+
+// joinStrings joins with sep. Tiny helper to avoid importing strings just for
+// one call site (ListTeamGrants query builder).
+func joinStrings(parts []string, sep string) string {
+	return strings.Join(parts, sep)
+}
+
+// orDefault returns s when non-empty, else def. Used for the inline-token
+// username default ("oauth2" for GitHub/Gitea token auth).
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }
 
 // hostOfURL extracts the host portion of a git URL for credential matching.

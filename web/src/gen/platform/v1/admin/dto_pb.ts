@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file platform/v1/admin/dto.proto.
  */
 export const file_platform_v1_admin_dto: GenFile = /*@__PURE__*/
-  fileDesc("ChtwbGF0Zm9ybS92MS9hZG1pbi9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5hZG1pbiLCAQoKQ3JlZGVudGlhbBIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSFwoPY3JlZGVudGlhbF90eXBlGAQgASgJEhMKC3RhcmdldF9ob3N0GAUgASgJEhAKCHVzZXJuYW1lGAYgASgJEhIKCmhhc19zZWNyZXQYByABKAgSDgoGc3RhdHVzGAggASgJEhQKDGxhc3RfdXNlZF9hdBgJIAEoCRISCgpjcmVhdGVkX2F0GAogASgJIoUBChdDcmVhdGVDcmVkZW50aWFsUmVxdWVzdBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPY3JlZGVudGlhbF90eXBlGAMgASgJEhMKC3RhcmdldF9ob3N0GAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEg4KBnNlY3JldBgGIAEoCSJUChhDcmVhdGVDcmVkZW50aWFsUmVzcG9uc2USOAoKY3JlZGVudGlhbBgBIAEoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiYKFkxpc3RDcmVkZW50aWFsc1JlcXVlc3QSDAoEa2luZBgBIAEoCSJOChdMaXN0Q3JlZGVudGlhbHNSZXNwb25zZRIzCgVpdGVtcxgBIAMoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiUKF0RlbGV0ZUNyZWRlbnRpYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUNyZWRlbnRpYWxSZXNwb25zZSIjChVUZXN0Q3JlZGVudGlhbFJlcXVlc3QSCgoCaWQYASABKAkiSQoWVGVzdENyZWRlbnRpYWxSZXNwb25zZRIKCgJvaxgBIAEoCBIPCgdtZXNzYWdlGAIgASgJEhIKCmxhdGVuY3lfbXMYAyABKAUi+wEKDFN0YXRlQmFja2VuZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGYnVja2V0GAQgASgJEg4KBnJlZ2lvbhgFIAEoCRIQCghlbmRwb2ludBgGIAEoCRIUCgxhY2Nlc3Nfc3R5bGUYByABKAkSFQoNY3JlZGVudGlhbF9pZBgIIAEoCRIXCg9jcmVkZW50aWFsX25hbWUYCSABKAkSEgoKaXNfZGVmYXVsdBgKIAEoCBIPCgdlbmNyeXB0GAsgASgIEhIKCmxvY2tfdGFibGUYDCABKAkSEgoKY3JlYXRlZF9hdBgNIAEoCSLZAQoXU2F2ZVN0YXRlQmFja2VuZFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg4KBmJ1Y2tldBgEIAEoCRIOCgZyZWdpb24YBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSFAoMYWNjZXNzX3N0eWxlGAcgASgJEhUKDWNyZWRlbnRpYWxfaWQYCCABKAkSEgoKaXNfZGVmYXVsdBgJIAEoCBIPCgdlbmNyeXB0GAogASgIEhIKCmxvY2tfdGFibGUYCyABKAkiWQoYU2F2ZVN0YXRlQmFja2VuZFJlc3BvbnNlEj0KDXN0YXRlX2JhY2tlbmQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uU3RhdGVCYWNrZW5kIhoKGExpc3RTdGF0ZUJhY2tlbmRzUmVxdWVzdCJSChlMaXN0U3RhdGVCYWNrZW5kc1Jlc3BvbnNlEjUKBWl0ZW1zGAEgAygLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlN0YXRlQmFja2VuZCInChlEZWxldGVTdGF0ZUJhY2tlbmRSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZVN0YXRlQmFja2VuZFJlc3BvbnNlIqkBCgxNb2R1bGVTb3VyY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmlzX2RlZmF1bHQYByABKAgSEgoKY3JlYXRlZF9hdBgIIAEoCSKHAQoXU2F2ZU1vZHVsZVNvdXJjZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSEgoKaXNfZGVmYXVsdBgGIAEoCCJZChhTYXZlTW9kdWxlU291cmNlUmVzcG9uc2USPQoNbW9kdWxlX3NvdXJjZRgBIAEoCzImLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5Nb2R1bGVTb3VyY2UiGgoYTGlzdE1vZHVsZVNvdXJjZXNSZXF1ZXN0IlIKGUxpc3RNb2R1bGVTb3VyY2VzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uTW9kdWxlU291cmNlIpUBCglXb3Jrc3BhY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpyZW1vdGVfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmNyZWF0ZWRfYXQYByABKAkiZwoUU2F2ZVdvcmtzcGFjZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRISCgpyZW1vdGVfdXJsGAIgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAMgASgJEhUKDWNyZWRlbnRpYWxfaWQYBCABKAkiTwoVU2F2ZVdvcmtzcGFjZVJlc3BvbnNlEjYKCXdvcmtzcGFjZRgBIAEoCzIjLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5Xb3Jrc3BhY2UiTAoEVGVhbRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHNsdWcYAyABKAkSDAoEa2luZBgEIAEoCRIOCgZzdGF0dXMYBSABKAkiPQoRQ3JlYXRlVGVhbVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRzbHVnGAIgASgJEgwKBGtpbmQYAyABKAkiQgoSQ3JlYXRlVGVhbVJlc3BvbnNlEiwKBHRlYW0YASABKAsyHi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uVGVhbSISChBMaXN0VGVhbXNSZXF1ZXN0IkIKEUxpc3RUZWFtc1Jlc3BvbnNlEi0KBWl0ZW1zGAEgAygLMh4uYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlRlYW1CWFpWZ2l0aHViLmNvbS94dWFud3UtbGFicy9zZWxmc2VydmljZS1pYWMvc2VydmVyL2ludGVybmFsL3Byb3RvL3BsYXRmb3JtL3YxL2FkbWluO2FkbWludjFiBnByb3RvMw");
+  fileDesc("ChtwbGF0Zm9ybS92MS9hZG1pbi9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5hZG1pbiLCAQoKQ3JlZGVudGlhbBIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSFwoPY3JlZGVudGlhbF90eXBlGAQgASgJEhMKC3RhcmdldF9ob3N0GAUgASgJEhAKCHVzZXJuYW1lGAYgASgJEhIKCmhhc19zZWNyZXQYByABKAgSDgoGc3RhdHVzGAggASgJEhQKDGxhc3RfdXNlZF9hdBgJIAEoCRISCgpjcmVhdGVkX2F0GAogASgJIoUBChdDcmVhdGVDcmVkZW50aWFsUmVxdWVzdBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPY3JlZGVudGlhbF90eXBlGAMgASgJEhMKC3RhcmdldF9ob3N0GAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEg4KBnNlY3JldBgGIAEoCSJUChhDcmVhdGVDcmVkZW50aWFsUmVzcG9uc2USOAoKY3JlZGVudGlhbBgBIAEoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiYKFkxpc3RDcmVkZW50aWFsc1JlcXVlc3QSDAoEa2luZBgBIAEoCSJOChdMaXN0Q3JlZGVudGlhbHNSZXNwb25zZRIzCgVpdGVtcxgBIAMoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiUKF0RlbGV0ZUNyZWRlbnRpYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUNyZWRlbnRpYWxSZXNwb25zZSIjChVUZXN0Q3JlZGVudGlhbFJlcXVlc3QSCgoCaWQYASABKAkiSQoWVGVzdENyZWRlbnRpYWxSZXNwb25zZRIKCgJvaxgBIAEoCBIPCgdtZXNzYWdlGAIgASgJEhIKCmxhdGVuY3lfbXMYAyABKAUi+wEKDFN0YXRlQmFja2VuZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGYnVja2V0GAQgASgJEg4KBnJlZ2lvbhgFIAEoCRIQCghlbmRwb2ludBgGIAEoCRIUCgxhY2Nlc3Nfc3R5bGUYByABKAkSFQoNY3JlZGVudGlhbF9pZBgIIAEoCRIXCg9jcmVkZW50aWFsX25hbWUYCSABKAkSEgoKaXNfZGVmYXVsdBgKIAEoCBIPCgdlbmNyeXB0GAsgASgIEhIKCmxvY2tfdGFibGUYDCABKAkSEgoKY3JlYXRlZF9hdBgNIAEoCSLZAQoXU2F2ZVN0YXRlQmFja2VuZFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg4KBmJ1Y2tldBgEIAEoCRIOCgZyZWdpb24YBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSFAoMYWNjZXNzX3N0eWxlGAcgASgJEhUKDWNyZWRlbnRpYWxfaWQYCCABKAkSEgoKaXNfZGVmYXVsdBgJIAEoCBIPCgdlbmNyeXB0GAogASgIEhIKCmxvY2tfdGFibGUYCyABKAkiWQoYU2F2ZVN0YXRlQmFja2VuZFJlc3BvbnNlEj0KDXN0YXRlX2JhY2tlbmQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uU3RhdGVCYWNrZW5kIhoKGExpc3RTdGF0ZUJhY2tlbmRzUmVxdWVzdCJSChlMaXN0U3RhdGVCYWNrZW5kc1Jlc3BvbnNlEjUKBWl0ZW1zGAEgAygLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlN0YXRlQmFja2VuZCInChlEZWxldGVTdGF0ZUJhY2tlbmRSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZVN0YXRlQmFja2VuZFJlc3BvbnNlIqkBCgxNb2R1bGVTb3VyY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmlzX2RlZmF1bHQYByABKAgSEgoKY3JlYXRlZF9hdBgIIAEoCSKuAQoXU2F2ZU1vZHVsZVNvdXJjZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSEgoKaXNfZGVmYXVsdBgGIAEoCBIWCg50b2tlbl91c2VybmFtZRgHIAEoCRINCgV0b2tlbhgIIAEoCSJZChhTYXZlTW9kdWxlU291cmNlUmVzcG9uc2USPQoNbW9kdWxlX3NvdXJjZRgBIAEoCzImLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5Nb2R1bGVTb3VyY2UiGgoYTGlzdE1vZHVsZVNvdXJjZXNSZXF1ZXN0IlIKGUxpc3RNb2R1bGVTb3VyY2VzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uTW9kdWxlU291cmNlIpUBCglXb3Jrc3BhY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpyZW1vdGVfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmNyZWF0ZWRfYXQYByABKAkijgEKFFNhdmVXb3Jrc3BhY2VSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKcmVtb3RlX3VybBgCIAEoCRIWCg5kZWZhdWx0X2JyYW5jaBgDIAEoCRIVCg1jcmVkZW50aWFsX2lkGAQgASgJEhYKDnRva2VuX3VzZXJuYW1lGAUgASgJEg0KBXRva2VuGAYgASgJIk8KFVNhdmVXb3Jrc3BhY2VSZXNwb25zZRI2Cgl3b3Jrc3BhY2UYASABKAsyIy5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uV29ya3NwYWNlIkwKBFRlYW0SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzbHVnGAMgASgJEgwKBGtpbmQYBCABKAkSDgoGc3RhdHVzGAUgASgJIj0KEUNyZWF0ZVRlYW1SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEc2x1ZxgCIAEoCRIMCgRraW5kGAMgASgJIkIKEkNyZWF0ZVRlYW1SZXNwb25zZRIsCgR0ZWFtGAEgASgLMh4uYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlRlYW0iEgoQTGlzdFRlYW1zUmVxdWVzdCJCChFMaXN0VGVhbXNSZXNwb25zZRItCgVpdGVtcxgBIAMoCzIeLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5UZWFtIooCCgxDbG91ZEFjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSEgoKYWNjb3VudF9pZBgDIAEoCRIMCgRuYW1lGAQgASgJEg0KBWFsaWFzGAUgASgJEhQKDGRpc3BsYXlfbmFtZRgGIAEoCRIWCg5kZWZhdWx0X3JlZ2lvbhgHIAEoCRIOCgZzdGF0dXMYCCABKAkSIAoYaGFzX2Jvb3RzdHJhcF9jcmVkZW50aWFsGAkgASgIEhgKEGJvb3RzdHJhcF9zdGF0dXMYCiABKAkSHQoVb2lkY190cnVzdF9jb25maWd1cmVkGAsgASgIEhIKCmNyZWF0ZWRfYXQYDCABKAki0gEKF1NhdmVDbG91ZEFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkSDAoEbmFtZRgEIAEoCRINCgVhbGlhcxgFIAEoCRIUCgxkaXNwbGF5X25hbWUYBiABKAkSFgoOZGVmYXVsdF9yZWdpb24YByABKAkSHAoUYm9vdHN0cmFwX2FjY2Vzc19rZXkYCCABKAkSHAoUYm9vdHN0cmFwX3NlY3JldF9rZXkYCSABKAkiWQoYU2F2ZUNsb3VkQWNjb3VudFJlc3BvbnNlEj0KDWNsb3VkX2FjY291bnQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uQ2xvdWRBY2NvdW50IisKGExpc3RDbG91ZEFjY291bnRzUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJIlIKGUxpc3RDbG91ZEFjY291bnRzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uQ2xvdWRBY2NvdW50IicKGURlbGV0ZUNsb3VkQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlQ2xvdWRBY2NvdW50UmVzcG9uc2Ui2gEKDlRlYW1DbG91ZEdyYW50EgoKAmlkGAEgASgJEg8KB3RlYW1faWQYAiABKAkSEQoJdGVhbV9uYW1lGAMgASgJEhgKEGNsb3VkX2FjY291bnRfaWQYBCABKAkSGgoSY2xvdWRfYWNjb3VudF9uYW1lGAUgASgJEhYKDmFsbG93ZWRfbGF5ZXJzGAYgAygJEhEKCWVudl9zY29wZRgHIAMoCRIPCgdlbmFibGVkGAggASgIEhIKCmdyYW50ZWRfYnkYCSABKAkSEgoKY3JlYXRlZF9hdBgKIAEoCSKJAQoUU2F2ZVRlYW1HcmFudFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdGVhbV9pZBgCIAEoCRIYChBjbG91ZF9hY2NvdW50X2lkGAMgASgJEhYKDmFsbG93ZWRfbGF5ZXJzGAQgAygJEhEKCWVudl9zY29wZRgFIAMoCRIPCgdlbmFibGVkGAYgASgIIlAKFVNhdmVUZWFtR3JhbnRSZXNwb25zZRI3CgVncmFudBgBIAEoCzIoLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5UZWFtQ2xvdWRHcmFudCJCChVMaXN0VGVhbUdyYW50c1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCRIYChBjbG91ZF9hY2NvdW50X2lkGAIgASgJIlEKFkxpc3RUZWFtR3JhbnRzUmVzcG9uc2USNwoFaXRlbXMYASADKAsyKC5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uVGVhbUNsb3VkR3JhbnQiJAoWRGVsZXRlVGVhbUdyYW50UmVxdWVzdBIKCgJpZBgBIAEoCSIZChdEZWxldGVUZWFtR3JhbnRSZXNwb25zZUJYWlZnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvYWRtaW47YWRtaW52MWIGcHJvdG8z");
 
 /**
  * Credential is the safe (plaintext-free) view of a credentials row.
@@ -582,6 +582,8 @@ export type SaveModuleSourceRequest = Message<"aether.platform.v1.admin.SaveModu
   defaultBranch: string;
 
   /**
+   * DEPRECATED — kept for backward compat. Prefer token below.
+   *
    * @generated from field: string credential_id = 5;
    */
   credentialId: string;
@@ -590,6 +592,26 @@ export type SaveModuleSourceRequest = Message<"aether.platform.v1.admin.SaveModu
    * @generated from field: bool is_default = 6;
    */
   isDefault: boolean;
+
+  /**
+   * W6 inline credential entry: if token is non-empty, the backend creates a
+   * credentials(kind=git) row and links it to this module source. This lets
+   * the operator record URL + token in one form (no separate credential step).
+   * If both credential_id and token are set, token wins (creates/updates).
+   * If both are empty, the source is treated as a public repo.
+   *
+   * optional; defaults to "oauth2"
+   *
+   * @generated from field: string token_username = 7;
+   */
+  tokenUsername: string;
+
+  /**
+   * plaintext, only on this request; never returned
+   *
+   * @generated from field: string token = 8;
+   */
+  token: string;
 };
 
 /**
@@ -717,11 +739,27 @@ export type SaveWorkspaceRequest = Message<"aether.platform.v1.admin.SaveWorkspa
   defaultBranch: string;
 
   /**
-   * empty = public
+   * DEPRECATED — kept for backward compat. Prefer token below.
    *
    * @generated from field: string credential_id = 4;
    */
   credentialId: string;
+
+  /**
+   * W6 inline credential entry (same shape as SaveModuleSourceRequest).
+   *
+   * optional; defaults to "oauth2"
+   *
+   * @generated from field: string token_username = 5;
+   */
+  tokenUsername: string;
+
+  /**
+   * plaintext, only on this request; never returned
+   *
+   * @generated from field: string token = 6;
+   */
+  token: string;
 };
 
 /**
@@ -862,4 +900,447 @@ export type ListTeamsResponse = Message<"aether.platform.v1.admin.ListTeamsRespo
  */
 export const ListTeamsResponseSchema: GenMessage<ListTeamsResponse> = /*@__PURE__*/
   messageDesc(file_platform_v1_admin_dto, 28);
+
+/**
+ * CloudAccount is the safe (plaintext-free) view of a cloud_accounts row. The
+ * Bootstrap AK/SK is stored encrypted in a linked credentials row; this message
+ * only surfaces has_bootstrap_credential.
+ *
+ * @generated from message aether.platform.v1.admin.CloudAccount
+ */
+export type CloudAccount = Message<"aether.platform.v1.admin.CloudAccount"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * aliyun | aws | azure | gcp
+   *
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
+
+  /**
+   * cloud-native account number
+   *
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string alias = 5;
+   */
+  alias: string;
+
+  /**
+   * @generated from field: string display_name = 6;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string default_region = 7;
+   */
+  defaultRegion: string;
+
+  /**
+   * active | suspended
+   *
+   * @generated from field: string status = 8;
+   */
+  status: string;
+
+  /**
+   * @generated from field: bool has_bootstrap_credential = 9;
+   */
+  hasBootstrapCredential: boolean;
+
+  /**
+   * ok | rotate | none
+   *
+   * @generated from field: string bootstrap_status = 10;
+   */
+  bootstrapStatus: string;
+
+  /**
+   * @generated from field: bool oidc_trust_configured = 11;
+   */
+  oidcTrustConfigured: boolean;
+
+  /**
+   * @generated from field: string created_at = 12;
+   */
+  createdAt: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.CloudAccount.
+ * Use `create(CloudAccountSchema)` to create a new message.
+ */
+export const CloudAccountSchema: GenMessage<CloudAccount> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 29);
+
+/**
+ * @generated from message aether.platform.v1.admin.SaveCloudAccountRequest
+ */
+export type SaveCloudAccountRequest = Message<"aether.platform.v1.admin.SaveCloudAccountRequest"> & {
+  /**
+   * empty = create
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string alias = 5;
+   */
+  alias: string;
+
+  /**
+   * @generated from field: string display_name = 6;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string default_region = 7;
+   */
+  defaultRegion: string;
+
+  /**
+   * W6 inline bootstrap credential: when both are non-empty, the backend
+   * creates a credentials(kind=cloud, credential_type=bootstrap) row and links
+   * it to cloud_accounts.bootstrap_credential_id. On update with empty values,
+   * the existing bootstrap credential is preserved.
+   *
+   * plaintext, only on this request; never returned
+   *
+   * @generated from field: string bootstrap_access_key = 8;
+   */
+  bootstrapAccessKey: string;
+
+  /**
+   * plaintext, only on this request; never returned
+   *
+   * @generated from field: string bootstrap_secret_key = 9;
+   */
+  bootstrapSecretKey: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.SaveCloudAccountRequest.
+ * Use `create(SaveCloudAccountRequestSchema)` to create a new message.
+ */
+export const SaveCloudAccountRequestSchema: GenMessage<SaveCloudAccountRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 30);
+
+/**
+ * @generated from message aether.platform.v1.admin.SaveCloudAccountResponse
+ */
+export type SaveCloudAccountResponse = Message<"aether.platform.v1.admin.SaveCloudAccountResponse"> & {
+  /**
+   * @generated from field: aether.platform.v1.admin.CloudAccount cloud_account = 1;
+   */
+  cloudAccount?: CloudAccount | undefined;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.SaveCloudAccountResponse.
+ * Use `create(SaveCloudAccountResponseSchema)` to create a new message.
+ */
+export const SaveCloudAccountResponseSchema: GenMessage<SaveCloudAccountResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 31);
+
+/**
+ * @generated from message aether.platform.v1.admin.ListCloudAccountsRequest
+ */
+export type ListCloudAccountsRequest = Message<"aether.platform.v1.admin.ListCloudAccountsRequest"> & {
+  /**
+   * optional filter: only accounts granted to this team
+   *
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.ListCloudAccountsRequest.
+ * Use `create(ListCloudAccountsRequestSchema)` to create a new message.
+ */
+export const ListCloudAccountsRequestSchema: GenMessage<ListCloudAccountsRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 32);
+
+/**
+ * @generated from message aether.platform.v1.admin.ListCloudAccountsResponse
+ */
+export type ListCloudAccountsResponse = Message<"aether.platform.v1.admin.ListCloudAccountsResponse"> & {
+  /**
+   * @generated from field: repeated aether.platform.v1.admin.CloudAccount items = 1;
+   */
+  items: CloudAccount[];
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.ListCloudAccountsResponse.
+ * Use `create(ListCloudAccountsResponseSchema)` to create a new message.
+ */
+export const ListCloudAccountsResponseSchema: GenMessage<ListCloudAccountsResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 33);
+
+/**
+ * @generated from message aether.platform.v1.admin.DeleteCloudAccountRequest
+ */
+export type DeleteCloudAccountRequest = Message<"aether.platform.v1.admin.DeleteCloudAccountRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.DeleteCloudAccountRequest.
+ * Use `create(DeleteCloudAccountRequestSchema)` to create a new message.
+ */
+export const DeleteCloudAccountRequestSchema: GenMessage<DeleteCloudAccountRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 34);
+
+/**
+ * @generated from message aether.platform.v1.admin.DeleteCloudAccountResponse
+ */
+export type DeleteCloudAccountResponse = Message<"aether.platform.v1.admin.DeleteCloudAccountResponse"> & {
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.DeleteCloudAccountResponse.
+ * Use `create(DeleteCloudAccountResponseSchema)` to create a new message.
+ */
+export const DeleteCloudAccountResponseSchema: GenMessage<DeleteCloudAccountResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 35);
+
+/**
+ * @generated from message aether.platform.v1.admin.TeamCloudGrant
+ */
+export type TeamCloudGrant = Message<"aether.platform.v1.admin.TeamCloudGrant"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string team_id = 2;
+   */
+  teamId: string;
+
+  /**
+   * denormalized for UI
+   *
+   * @generated from field: string team_name = 3;
+   */
+  teamName: string;
+
+  /**
+   * @generated from field: string cloud_account_id = 4;
+   */
+  cloudAccountId: string;
+
+  /**
+   * denormalized for UI
+   *
+   * @generated from field: string cloud_account_name = 5;
+   */
+  cloudAccountName: string;
+
+  /**
+   * [] = all
+   *
+   * @generated from field: repeated string allowed_layers = 6;
+   */
+  allowedLayers: string[];
+
+  /**
+   * [] = all
+   *
+   * @generated from field: repeated string env_scope = 7;
+   */
+  envScope: string[];
+
+  /**
+   * @generated from field: bool enabled = 8;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: string granted_by = 9;
+   */
+  grantedBy: string;
+
+  /**
+   * @generated from field: string created_at = 10;
+   */
+  createdAt: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.TeamCloudGrant.
+ * Use `create(TeamCloudGrantSchema)` to create a new message.
+ */
+export const TeamCloudGrantSchema: GenMessage<TeamCloudGrant> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 36);
+
+/**
+ * @generated from message aether.platform.v1.admin.SaveTeamGrantRequest
+ */
+export type SaveTeamGrantRequest = Message<"aether.platform.v1.admin.SaveTeamGrantRequest"> & {
+  /**
+   * empty = create
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string team_id = 2;
+   */
+  teamId: string;
+
+  /**
+   * @generated from field: string cloud_account_id = 3;
+   */
+  cloudAccountId: string;
+
+  /**
+   * [] = all
+   *
+   * @generated from field: repeated string allowed_layers = 4;
+   */
+  allowedLayers: string[];
+
+  /**
+   * [] = all
+   *
+   * @generated from field: repeated string env_scope = 5;
+   */
+  envScope: string[];
+
+  /**
+   * @generated from field: bool enabled = 6;
+   */
+  enabled: boolean;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.SaveTeamGrantRequest.
+ * Use `create(SaveTeamGrantRequestSchema)` to create a new message.
+ */
+export const SaveTeamGrantRequestSchema: GenMessage<SaveTeamGrantRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 37);
+
+/**
+ * @generated from message aether.platform.v1.admin.SaveTeamGrantResponse
+ */
+export type SaveTeamGrantResponse = Message<"aether.platform.v1.admin.SaveTeamGrantResponse"> & {
+  /**
+   * @generated from field: aether.platform.v1.admin.TeamCloudGrant grant = 1;
+   */
+  grant?: TeamCloudGrant | undefined;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.SaveTeamGrantResponse.
+ * Use `create(SaveTeamGrantResponseSchema)` to create a new message.
+ */
+export const SaveTeamGrantResponseSchema: GenMessage<SaveTeamGrantResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 38);
+
+/**
+ * @generated from message aether.platform.v1.admin.ListTeamGrantsRequest
+ */
+export type ListTeamGrantsRequest = Message<"aether.platform.v1.admin.ListTeamGrantsRequest"> & {
+  /**
+   * optional filter
+   *
+   * @generated from field: string team_id = 1;
+   */
+  teamId: string;
+
+  /**
+   * optional filter
+   *
+   * @generated from field: string cloud_account_id = 2;
+   */
+  cloudAccountId: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.ListTeamGrantsRequest.
+ * Use `create(ListTeamGrantsRequestSchema)` to create a new message.
+ */
+export const ListTeamGrantsRequestSchema: GenMessage<ListTeamGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 39);
+
+/**
+ * @generated from message aether.platform.v1.admin.ListTeamGrantsResponse
+ */
+export type ListTeamGrantsResponse = Message<"aether.platform.v1.admin.ListTeamGrantsResponse"> & {
+  /**
+   * @generated from field: repeated aether.platform.v1.admin.TeamCloudGrant items = 1;
+   */
+  items: TeamCloudGrant[];
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.ListTeamGrantsResponse.
+ * Use `create(ListTeamGrantsResponseSchema)` to create a new message.
+ */
+export const ListTeamGrantsResponseSchema: GenMessage<ListTeamGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 40);
+
+/**
+ * @generated from message aether.platform.v1.admin.DeleteTeamGrantRequest
+ */
+export type DeleteTeamGrantRequest = Message<"aether.platform.v1.admin.DeleteTeamGrantRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.DeleteTeamGrantRequest.
+ * Use `create(DeleteTeamGrantRequestSchema)` to create a new message.
+ */
+export const DeleteTeamGrantRequestSchema: GenMessage<DeleteTeamGrantRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 41);
+
+/**
+ * @generated from message aether.platform.v1.admin.DeleteTeamGrantResponse
+ */
+export type DeleteTeamGrantResponse = Message<"aether.platform.v1.admin.DeleteTeamGrantResponse"> & {
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.DeleteTeamGrantResponse.
+ * Use `create(DeleteTeamGrantResponseSchema)` to create a new message.
+ */
+export const DeleteTeamGrantResponseSchema: GenMessage<DeleteTeamGrantResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 42);
 

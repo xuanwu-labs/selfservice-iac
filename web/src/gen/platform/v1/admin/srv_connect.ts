@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CreateCredentialRequest, CreateCredentialResponse, CreateTeamRequest, CreateTeamResponse, DeleteCredentialRequest, DeleteCredentialResponse, DeleteStateBackendRequest, DeleteStateBackendResponse, ListCredentialsRequest, ListCredentialsResponse, ListModuleSourcesRequest, ListModuleSourcesResponse, ListStateBackendsRequest, ListStateBackendsResponse, ListTeamsRequest, ListTeamsResponse, SaveModuleSourceRequest, SaveModuleSourceResponse, SaveStateBackendRequest, SaveStateBackendResponse, SaveWorkspaceRequest, SaveWorkspaceResponse, TestCredentialRequest, TestCredentialResponse } from "./dto_pbjs";
+import { CreateCredentialRequest, CreateCredentialResponse, CreateTeamRequest, CreateTeamResponse, DeleteCloudAccountRequest, DeleteCloudAccountResponse, DeleteCredentialRequest, DeleteCredentialResponse, DeleteStateBackendRequest, DeleteStateBackendResponse, DeleteTeamGrantRequest, DeleteTeamGrantResponse, ListCloudAccountsRequest, ListCloudAccountsResponse, ListCredentialsRequest, ListCredentialsResponse, ListModuleSourcesRequest, ListModuleSourcesResponse, ListStateBackendsRequest, ListStateBackendsResponse, ListTeamGrantsRequest, ListTeamGrantsResponse, ListTeamsRequest, ListTeamsResponse, SaveCloudAccountRequest, SaveCloudAccountResponse, SaveModuleSourceRequest, SaveModuleSourceResponse, SaveStateBackendRequest, SaveStateBackendResponse, SaveTeamGrantRequest, SaveTeamGrantResponse, SaveWorkspaceRequest, SaveWorkspaceResponse, TestCredentialRequest, TestCredentialResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -142,6 +142,64 @@ export const AdminService = {
       name: "ListTeams",
       I: ListTeamsRequest,
       O: ListTeamsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * ---- Cloud Accounts (D23) ----
+     *
+     * @generated from rpc aether.platform.v1.admin.AdminService.SaveCloudAccount
+     */
+    saveCloudAccount: {
+      name: "SaveCloudAccount",
+      I: SaveCloudAccountRequest,
+      O: SaveCloudAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.ListCloudAccounts
+     */
+    listCloudAccounts: {
+      name: "ListCloudAccounts",
+      I: ListCloudAccountsRequest,
+      O: ListCloudAccountsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.DeleteCloudAccount
+     */
+    deleteCloudAccount: {
+      name: "DeleteCloudAccount",
+      I: DeleteCloudAccountRequest,
+      O: DeleteCloudAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * ---- Team Cloud Grants (D23 authorization matrix) ----
+     *
+     * @generated from rpc aether.platform.v1.admin.AdminService.SaveTeamGrant
+     */
+    saveTeamGrant: {
+      name: "SaveTeamGrant",
+      I: SaveTeamGrantRequest,
+      O: SaveTeamGrantResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.ListTeamGrants
+     */
+    listTeamGrants: {
+      name: "ListTeamGrants",
+      I: ListTeamGrantsRequest,
+      O: ListTeamGrantsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.DeleteTeamGrant
+     */
+    deleteTeamGrant: {
+      name: "DeleteTeamGrant",
+      I: DeleteTeamGrantRequest,
+      O: DeleteTeamGrantResponse,
       kind: MethodKind.Unary,
     },
   }

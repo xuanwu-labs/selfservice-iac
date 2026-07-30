@@ -138,8 +138,15 @@ message SaveModuleSourceRequest {
   string name = 2;
   string git_url = 3;
   string default_branch = 4;
-  string credential_id = 5;
+  string credential_id = 5;      // DEPRECATED — kept for backward compat. Prefer token below.
   bool   is_default = 6;
+  // W6 inline credential entry: if token is non-empty, the backend creates a
+  // credentials(kind=git) row and links it to this module source. This lets
+  // the operator record URL + token in one form (no separate credential step).
+  // If both credential_id and token are set, token wins (creates/updates).
+  // If both are empty, the source is treated as a public repo.
+  string token_username = 7;    // optional; defaults to "oauth2"
+  string token = 8;             // plaintext, only on this request; never returned
 }
 
 message SaveModuleSourceResponse {
@@ -168,7 +175,10 @@ message SaveWorkspaceRequest {
   string name = 1;               // logical name; default "infra" if empty
   string remote_url = 2;
   string default_branch = 3;     // default "main"
-  string credential_id = 4;      // empty = public
+  string credential_id = 4;      // DEPRECATED — kept for backward compat. Prefer token below.
+  // W6 inline credential entry (same shape as SaveModuleSourceRequest).
+  string token_username = 5;    // optional; defaults to "oauth2"
+  string token = 6;             // plaintext, only on this request; never returned
 }
 
 message SaveWorkspaceResponse {
@@ -200,3 +210,100 @@ message ListTeamsRequest {}
 message ListTeamsResponse {
   repeated Team items = 1;
 }
+
+// --- Cloud Accounts (D23) ---
+
+// CloudAccount is the safe (plaintext-free) view of a cloud_accounts row. The
+// Bootstrap AK/SK is stored encrypted in a linked credentials row; this message
+// only surfaces has_bootstrap_credential.
+message CloudAccount {
+  string id = 1;
+  string provider = 2;            // aliyun | aws | azure | gcp
+  string account_id = 3;          // cloud-native account number
+  string name = 4;
+  string alias = 5;
+  string display_name = 6;
+  string default_region = 7;
+  string status = 8;              // active | suspended
+  bool   has_bootstrap_credential = 9;
+  string bootstrap_status = 10;   // ok | rotate | none
+  bool   oidc_trust_configured = 11;
+  string created_at = 12;
+}
+
+message SaveCloudAccountRequest {
+  string id = 1;                  // empty = create
+  string provider = 2;
+  string account_id = 3;
+  string name = 4;
+  string alias = 5;
+  string display_name = 6;
+  string default_region = 7;
+  // W6 inline bootstrap credential: when both are non-empty, the backend
+  // creates a credentials(kind=cloud, credential_type=bootstrap) row and links
+  // it to cloud_accounts.bootstrap_credential_id. On update with empty values,
+  // the existing bootstrap credential is preserved.
+  string bootstrap_access_key = 8;  // plaintext, only on this request; never returned
+  string bootstrap_secret_key = 9;  // plaintext, only on this request; never returned
+}
+
+message SaveCloudAccountResponse {
+  CloudAccount cloud_account = 1;
+}
+
+message ListCloudAccountsRequest {
+  string team_id = 1;             // optional filter: only accounts granted to this team
+}
+
+message ListCloudAccountsResponse {
+  repeated CloudAccount items = 1;
+}
+
+message DeleteCloudAccountRequest {
+  string id = 1;
+}
+
+message DeleteCloudAccountResponse {}
+
+// --- Team Cloud Grants (D23 authorization matrix) ---
+
+message TeamCloudGrant {
+  string id = 1;
+  string team_id = 2;
+  string team_name = 3;           // denormalized for UI
+  string cloud_account_id = 4;
+  string cloud_account_name = 5;  // denormalized for UI
+  repeated string allowed_layers = 6;   // [] = all
+  repeated string env_scope = 7;        // [] = all
+  bool   enabled = 8;
+  string granted_by = 9;
+  string created_at = 10;
+}
+
+message SaveTeamGrantRequest {
+  string id = 1;                  // empty = create
+  string team_id = 2;
+  string cloud_account_id = 3;
+  repeated string allowed_layers = 4;  // [] = all
+  repeated string env_scope = 5;       // [] = all
+  bool   enabled = 6;
+}
+
+message SaveTeamGrantResponse {
+  TeamCloudGrant grant = 1;
+}
+
+message ListTeamGrantsRequest {
+  string team_id = 1;             // optional filter
+  string cloud_account_id = 2;    // optional filter
+}
+
+message ListTeamGrantsResponse {
+  repeated TeamCloudGrant items = 1;
+}
+
+message DeleteTeamGrantRequest {
+  string id = 1;
+}
+
+message DeleteTeamGrantResponse {}

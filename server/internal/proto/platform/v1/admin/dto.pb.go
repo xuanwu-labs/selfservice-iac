@@ -1114,8 +1114,15 @@ type SaveModuleSourceRequest struct {
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	GitUrl        string                 `protobuf:"bytes,3,opt,name=git_url,json=gitUrl,proto3" json:"git_url,omitempty"`
 	DefaultBranch string                 `protobuf:"bytes,4,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"`
-	CredentialId  string                 `protobuf:"bytes,5,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
+	CredentialId  string                 `protobuf:"bytes,5,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"` // DEPRECATED — kept for backward compat. Prefer token below.
 	IsDefault     bool                   `protobuf:"varint,6,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	// W6 inline credential entry: if token is non-empty, the backend creates a
+	// credentials(kind=git) row and links it to this module source. This lets
+	// the operator record URL + token in one form (no separate credential step).
+	// If both credential_id and token are set, token wins (creates/updates).
+	// If both are empty, the source is treated as a public repo.
+	TokenUsername string `protobuf:"bytes,7,opt,name=token_username,json=tokenUsername,proto3" json:"token_username,omitempty"` // optional; defaults to "oauth2"
+	Token         string `protobuf:"bytes,8,opt,name=token,proto3" json:"token,omitempty"`                                      // plaintext, only on this request; never returned
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1190,6 +1197,20 @@ func (x *SaveModuleSourceRequest) GetIsDefault() bool {
 		return x.IsDefault
 	}
 	return false
+}
+
+func (x *SaveModuleSourceRequest) GetTokenUsername() string {
+	if x != nil {
+		return x.TokenUsername
+	}
+	return ""
+}
+
+func (x *SaveModuleSourceRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
 }
 
 type SaveModuleSourceResponse struct {
@@ -1413,7 +1434,10 @@ type SaveWorkspaceRequest struct {
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // logical name; default "infra" if empty
 	RemoteUrl     string                 `protobuf:"bytes,2,opt,name=remote_url,json=remoteUrl,proto3" json:"remote_url,omitempty"`
 	DefaultBranch string                 `protobuf:"bytes,3,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"` // default "main"
-	CredentialId  string                 `protobuf:"bytes,4,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`    // empty = public
+	CredentialId  string                 `protobuf:"bytes,4,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`    // DEPRECATED — kept for backward compat. Prefer token below.
+	// W6 inline credential entry (same shape as SaveModuleSourceRequest).
+	TokenUsername string `protobuf:"bytes,5,opt,name=token_username,json=tokenUsername,proto3" json:"token_username,omitempty"` // optional; defaults to "oauth2"
+	Token         string `protobuf:"bytes,6,opt,name=token,proto3" json:"token,omitempty"`                                      // plaintext, only on this request; never returned
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1472,6 +1496,20 @@ func (x *SaveWorkspaceRequest) GetDefaultBranch() string {
 func (x *SaveWorkspaceRequest) GetCredentialId() string {
 	if x != nil {
 		return x.CredentialId
+	}
+	return ""
+}
+
+func (x *SaveWorkspaceRequest) GetTokenUsername() string {
+	if x != nil {
+		return x.TokenUsername
+	}
+	return ""
+}
+
+func (x *SaveWorkspaceRequest) GetToken() string {
+	if x != nil {
+		return x.Token
 	}
 	return ""
 }
@@ -1780,6 +1818,885 @@ func (x *ListTeamsResponse) GetItems() []*Team {
 	return nil
 }
 
+// CloudAccount is the safe (plaintext-free) view of a cloud_accounts row. The
+// Bootstrap AK/SK is stored encrypted in a linked credentials row; this message
+// only surfaces has_bootstrap_credential.
+type CloudAccount struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Id                     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Provider               string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`                    // aliyun | aws | azure | gcp
+	AccountId              string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"` // cloud-native account number
+	Name                   string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	Alias                  string                 `protobuf:"bytes,5,opt,name=alias,proto3" json:"alias,omitempty"`
+	DisplayName            string                 `protobuf:"bytes,6,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	DefaultRegion          string                 `protobuf:"bytes,7,opt,name=default_region,json=defaultRegion,proto3" json:"default_region,omitempty"`
+	Status                 string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"` // active | suspended
+	HasBootstrapCredential bool                   `protobuf:"varint,9,opt,name=has_bootstrap_credential,json=hasBootstrapCredential,proto3" json:"has_bootstrap_credential,omitempty"`
+	BootstrapStatus        string                 `protobuf:"bytes,10,opt,name=bootstrap_status,json=bootstrapStatus,proto3" json:"bootstrap_status,omitempty"` // ok | rotate | none
+	OidcTrustConfigured    bool                   `protobuf:"varint,11,opt,name=oidc_trust_configured,json=oidcTrustConfigured,proto3" json:"oidc_trust_configured,omitempty"`
+	CreatedAt              string                 `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CloudAccount) Reset() {
+	*x = CloudAccount{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudAccount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudAccount) ProtoMessage() {}
+
+func (x *CloudAccount) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudAccount.ProtoReflect.Descriptor instead.
+func (*CloudAccount) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *CloudAccount) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetAlias() string {
+	if x != nil {
+		return x.Alias
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetDefaultRegion() string {
+	if x != nil {
+		return x.DefaultRegion
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetHasBootstrapCredential() bool {
+	if x != nil {
+		return x.HasBootstrapCredential
+	}
+	return false
+}
+
+func (x *CloudAccount) GetBootstrapStatus() string {
+	if x != nil {
+		return x.BootstrapStatus
+	}
+	return ""
+}
+
+func (x *CloudAccount) GetOidcTrustConfigured() bool {
+	if x != nil {
+		return x.OidcTrustConfigured
+	}
+	return false
+}
+
+func (x *CloudAccount) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type SaveCloudAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // empty = create
+	Provider      string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	AccountId     string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Name          string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	Alias         string                 `protobuf:"bytes,5,opt,name=alias,proto3" json:"alias,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,6,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	DefaultRegion string                 `protobuf:"bytes,7,opt,name=default_region,json=defaultRegion,proto3" json:"default_region,omitempty"`
+	// W6 inline bootstrap credential: when both are non-empty, the backend
+	// creates a credentials(kind=cloud, credential_type=bootstrap) row and links
+	// it to cloud_accounts.bootstrap_credential_id. On update with empty values,
+	// the existing bootstrap credential is preserved.
+	BootstrapAccessKey string `protobuf:"bytes,8,opt,name=bootstrap_access_key,json=bootstrapAccessKey,proto3" json:"bootstrap_access_key,omitempty"` // plaintext, only on this request; never returned
+	BootstrapSecretKey string `protobuf:"bytes,9,opt,name=bootstrap_secret_key,json=bootstrapSecretKey,proto3" json:"bootstrap_secret_key,omitempty"` // plaintext, only on this request; never returned
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *SaveCloudAccountRequest) Reset() {
+	*x = SaveCloudAccountRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCloudAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCloudAccountRequest) ProtoMessage() {}
+
+func (x *SaveCloudAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCloudAccountRequest.ProtoReflect.Descriptor instead.
+func (*SaveCloudAccountRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SaveCloudAccountRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetAlias() string {
+	if x != nil {
+		return x.Alias
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetDefaultRegion() string {
+	if x != nil {
+		return x.DefaultRegion
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetBootstrapAccessKey() string {
+	if x != nil {
+		return x.BootstrapAccessKey
+	}
+	return ""
+}
+
+func (x *SaveCloudAccountRequest) GetBootstrapSecretKey() string {
+	if x != nil {
+		return x.BootstrapSecretKey
+	}
+	return ""
+}
+
+type SaveCloudAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CloudAccount  *CloudAccount          `protobuf:"bytes,1,opt,name=cloud_account,json=cloudAccount,proto3" json:"cloud_account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveCloudAccountResponse) Reset() {
+	*x = SaveCloudAccountResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveCloudAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveCloudAccountResponse) ProtoMessage() {}
+
+func (x *SaveCloudAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveCloudAccountResponse.ProtoReflect.Descriptor instead.
+func (*SaveCloudAccountResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *SaveCloudAccountResponse) GetCloudAccount() *CloudAccount {
+	if x != nil {
+		return x.CloudAccount
+	}
+	return nil
+}
+
+type ListCloudAccountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"` // optional filter: only accounts granted to this team
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCloudAccountsRequest) Reset() {
+	*x = ListCloudAccountsRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCloudAccountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCloudAccountsRequest) ProtoMessage() {}
+
+func (x *ListCloudAccountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCloudAccountsRequest.ProtoReflect.Descriptor instead.
+func (*ListCloudAccountsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ListCloudAccountsRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+type ListCloudAccountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*CloudAccount        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCloudAccountsResponse) Reset() {
+	*x = ListCloudAccountsResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCloudAccountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCloudAccountsResponse) ProtoMessage() {}
+
+func (x *ListCloudAccountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCloudAccountsResponse.ProtoReflect.Descriptor instead.
+func (*ListCloudAccountsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ListCloudAccountsResponse) GetItems() []*CloudAccount {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type DeleteCloudAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCloudAccountRequest) Reset() {
+	*x = DeleteCloudAccountRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCloudAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCloudAccountRequest) ProtoMessage() {}
+
+func (x *DeleteCloudAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCloudAccountRequest.ProtoReflect.Descriptor instead.
+func (*DeleteCloudAccountRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *DeleteCloudAccountRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteCloudAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCloudAccountResponse) Reset() {
+	*x = DeleteCloudAccountResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCloudAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCloudAccountResponse) ProtoMessage() {}
+
+func (x *DeleteCloudAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCloudAccountResponse.ProtoReflect.Descriptor instead.
+func (*DeleteCloudAccountResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{35}
+}
+
+type TeamCloudGrant struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TeamId           string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	TeamName         string                 `protobuf:"bytes,3,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"` // denormalized for UI
+	CloudAccountId   string                 `protobuf:"bytes,4,opt,name=cloud_account_id,json=cloudAccountId,proto3" json:"cloud_account_id,omitempty"`
+	CloudAccountName string                 `protobuf:"bytes,5,opt,name=cloud_account_name,json=cloudAccountName,proto3" json:"cloud_account_name,omitempty"` // denormalized for UI
+	AllowedLayers    []string               `protobuf:"bytes,6,rep,name=allowed_layers,json=allowedLayers,proto3" json:"allowed_layers,omitempty"`            // [] = all
+	EnvScope         []string               `protobuf:"bytes,7,rep,name=env_scope,json=envScope,proto3" json:"env_scope,omitempty"`                           // [] = all
+	Enabled          bool                   `protobuf:"varint,8,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	GrantedBy        string                 `protobuf:"bytes,9,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
+	CreatedAt        string                 `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *TeamCloudGrant) Reset() {
+	*x = TeamCloudGrant{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamCloudGrant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamCloudGrant) ProtoMessage() {}
+
+func (x *TeamCloudGrant) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TeamCloudGrant.ProtoReflect.Descriptor instead.
+func (*TeamCloudGrant) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *TeamCloudGrant) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TeamCloudGrant) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *TeamCloudGrant) GetTeamName() string {
+	if x != nil {
+		return x.TeamName
+	}
+	return ""
+}
+
+func (x *TeamCloudGrant) GetCloudAccountId() string {
+	if x != nil {
+		return x.CloudAccountId
+	}
+	return ""
+}
+
+func (x *TeamCloudGrant) GetCloudAccountName() string {
+	if x != nil {
+		return x.CloudAccountName
+	}
+	return ""
+}
+
+func (x *TeamCloudGrant) GetAllowedLayers() []string {
+	if x != nil {
+		return x.AllowedLayers
+	}
+	return nil
+}
+
+func (x *TeamCloudGrant) GetEnvScope() []string {
+	if x != nil {
+		return x.EnvScope
+	}
+	return nil
+}
+
+func (x *TeamCloudGrant) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *TeamCloudGrant) GetGrantedBy() string {
+	if x != nil {
+		return x.GrantedBy
+	}
+	return ""
+}
+
+func (x *TeamCloudGrant) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type SaveTeamGrantRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // empty = create
+	TeamId         string                 `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	CloudAccountId string                 `protobuf:"bytes,3,opt,name=cloud_account_id,json=cloudAccountId,proto3" json:"cloud_account_id,omitempty"`
+	AllowedLayers  []string               `protobuf:"bytes,4,rep,name=allowed_layers,json=allowedLayers,proto3" json:"allowed_layers,omitempty"` // [] = all
+	EnvScope       []string               `protobuf:"bytes,5,rep,name=env_scope,json=envScope,proto3" json:"env_scope,omitempty"`                // [] = all
+	Enabled        bool                   `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SaveTeamGrantRequest) Reset() {
+	*x = SaveTeamGrantRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveTeamGrantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveTeamGrantRequest) ProtoMessage() {}
+
+func (x *SaveTeamGrantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveTeamGrantRequest.ProtoReflect.Descriptor instead.
+func (*SaveTeamGrantRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *SaveTeamGrantRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SaveTeamGrantRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *SaveTeamGrantRequest) GetCloudAccountId() string {
+	if x != nil {
+		return x.CloudAccountId
+	}
+	return ""
+}
+
+func (x *SaveTeamGrantRequest) GetAllowedLayers() []string {
+	if x != nil {
+		return x.AllowedLayers
+	}
+	return nil
+}
+
+func (x *SaveTeamGrantRequest) GetEnvScope() []string {
+	if x != nil {
+		return x.EnvScope
+	}
+	return nil
+}
+
+func (x *SaveTeamGrantRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SaveTeamGrantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Grant         *TeamCloudGrant        `protobuf:"bytes,1,opt,name=grant,proto3" json:"grant,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveTeamGrantResponse) Reset() {
+	*x = SaveTeamGrantResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveTeamGrantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveTeamGrantResponse) ProtoMessage() {}
+
+func (x *SaveTeamGrantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveTeamGrantResponse.ProtoReflect.Descriptor instead.
+func (*SaveTeamGrantResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *SaveTeamGrantResponse) GetGrant() *TeamCloudGrant {
+	if x != nil {
+		return x.Grant
+	}
+	return nil
+}
+
+type ListTeamGrantsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	TeamId         string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`                           // optional filter
+	CloudAccountId string                 `protobuf:"bytes,2,opt,name=cloud_account_id,json=cloudAccountId,proto3" json:"cloud_account_id,omitempty"` // optional filter
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListTeamGrantsRequest) Reset() {
+	*x = ListTeamGrantsRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTeamGrantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTeamGrantsRequest) ProtoMessage() {}
+
+func (x *ListTeamGrantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTeamGrantsRequest.ProtoReflect.Descriptor instead.
+func (*ListTeamGrantsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListTeamGrantsRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
+}
+
+func (x *ListTeamGrantsRequest) GetCloudAccountId() string {
+	if x != nil {
+		return x.CloudAccountId
+	}
+	return ""
+}
+
+type ListTeamGrantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*TeamCloudGrant      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTeamGrantsResponse) Reset() {
+	*x = ListTeamGrantsResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTeamGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTeamGrantsResponse) ProtoMessage() {}
+
+func (x *ListTeamGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTeamGrantsResponse.ProtoReflect.Descriptor instead.
+func (*ListTeamGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ListTeamGrantsResponse) GetItems() []*TeamCloudGrant {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type DeleteTeamGrantRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTeamGrantRequest) Reset() {
+	*x = DeleteTeamGrantRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTeamGrantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTeamGrantRequest) ProtoMessage() {}
+
+func (x *DeleteTeamGrantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTeamGrantRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTeamGrantRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *DeleteTeamGrantRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteTeamGrantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTeamGrantResponse) Reset() {
+	*x = DeleteTeamGrantResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTeamGrantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTeamGrantResponse) ProtoMessage() {}
+
+func (x *DeleteTeamGrantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTeamGrantResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTeamGrantResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{42}
+}
+
 var File_platform_v1_admin_dto_proto protoreflect.FileDescriptor
 
 const file_platform_v1_admin_dto_proto_rawDesc = "" +
@@ -1879,7 +2796,7 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\n" +
 	"is_default\x18\a \x01(\bR\tisDefault\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\b \x01(\tR\tcreatedAt\"\xc1\x01\n" +
+	"created_at\x18\b \x01(\tR\tcreatedAt\"\xfe\x01\n" +
 	"\x17SaveModuleSourceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
@@ -1887,7 +2804,9 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\x0edefault_branch\x18\x04 \x01(\tR\rdefaultBranch\x12#\n" +
 	"\rcredential_id\x18\x05 \x01(\tR\fcredentialId\x12\x1d\n" +
 	"\n" +
-	"is_default\x18\x06 \x01(\bR\tisDefault\"g\n" +
+	"is_default\x18\x06 \x01(\bR\tisDefault\x12%\n" +
+	"\x0etoken_username\x18\a \x01(\tR\rtokenUsername\x12\x14\n" +
+	"\x05token\x18\b \x01(\tR\x05token\"g\n" +
 	"\x18SaveModuleSourceResponse\x12K\n" +
 	"\rmodule_source\x18\x01 \x01(\v2&.aether.platform.v1.admin.ModuleSourceR\fmoduleSource\"\x1a\n" +
 	"\x18ListModuleSourcesRequest\"Y\n" +
@@ -1902,13 +2821,15 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\rcredential_id\x18\x05 \x01(\tR\fcredentialId\x12'\n" +
 	"\x0fcredential_name\x18\x06 \x01(\tR\x0ecredentialName\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\a \x01(\tR\tcreatedAt\"\x95\x01\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\"\xd2\x01\n" +
 	"\x14SaveWorkspaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"remote_url\x18\x02 \x01(\tR\tremoteUrl\x12%\n" +
 	"\x0edefault_branch\x18\x03 \x01(\tR\rdefaultBranch\x12#\n" +
-	"\rcredential_id\x18\x04 \x01(\tR\fcredentialId\"Z\n" +
+	"\rcredential_id\x18\x04 \x01(\tR\fcredentialId\x12%\n" +
+	"\x0etoken_username\x18\x05 \x01(\tR\rtokenUsername\x12\x14\n" +
+	"\x05token\x18\x06 \x01(\tR\x05token\"Z\n" +
 	"\x15SaveWorkspaceResponse\x12A\n" +
 	"\tworkspace\x18\x01 \x01(\v2#.aether.platform.v1.admin.WorkspaceR\tworkspace\"j\n" +
 	"\x04Team\x12\x0e\n" +
@@ -1925,7 +2846,74 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\x04team\x18\x01 \x01(\v2\x1e.aether.platform.v1.admin.TeamR\x04team\"\x12\n" +
 	"\x10ListTeamsRequest\"I\n" +
 	"\x11ListTeamsResponse\x124\n" +
-	"\x05items\x18\x01 \x03(\v2\x1e.aether.platform.v1.admin.TeamR\x05itemsBXZVgithub.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1b\x06proto3"
+	"\x05items\x18\x01 \x03(\v2\x1e.aether.platform.v1.admin.TeamR\x05items\"\x9d\x03\n" +
+	"\fCloudAccount\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x03 \x01(\tR\taccountId\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12\x14\n" +
+	"\x05alias\x18\x05 \x01(\tR\x05alias\x12!\n" +
+	"\fdisplay_name\x18\x06 \x01(\tR\vdisplayName\x12%\n" +
+	"\x0edefault_region\x18\a \x01(\tR\rdefaultRegion\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x128\n" +
+	"\x18has_bootstrap_credential\x18\t \x01(\bR\x16hasBootstrapCredential\x12)\n" +
+	"\x10bootstrap_status\x18\n" +
+	" \x01(\tR\x0fbootstrapStatus\x122\n" +
+	"\x15oidc_trust_configured\x18\v \x01(\bR\x13oidcTrustConfigured\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\f \x01(\tR\tcreatedAt\"\xbc\x02\n" +
+	"\x17SaveCloudAccountRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x03 \x01(\tR\taccountId\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12\x14\n" +
+	"\x05alias\x18\x05 \x01(\tR\x05alias\x12!\n" +
+	"\fdisplay_name\x18\x06 \x01(\tR\vdisplayName\x12%\n" +
+	"\x0edefault_region\x18\a \x01(\tR\rdefaultRegion\x120\n" +
+	"\x14bootstrap_access_key\x18\b \x01(\tR\x12bootstrapAccessKey\x120\n" +
+	"\x14bootstrap_secret_key\x18\t \x01(\tR\x12bootstrapSecretKey\"g\n" +
+	"\x18SaveCloudAccountResponse\x12K\n" +
+	"\rcloud_account\x18\x01 \x01(\v2&.aether.platform.v1.admin.CloudAccountR\fcloudAccount\"3\n" +
+	"\x18ListCloudAccountsRequest\x12\x17\n" +
+	"\ateam_id\x18\x01 \x01(\tR\x06teamId\"Y\n" +
+	"\x19ListCloudAccountsResponse\x12<\n" +
+	"\x05items\x18\x01 \x03(\v2&.aether.platform.v1.admin.CloudAccountR\x05items\"+\n" +
+	"\x19DeleteCloudAccountRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
+	"\x1aDeleteCloudAccountResponse\"\xca\x02\n" +
+	"\x0eTeamCloudGrant\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12\x1b\n" +
+	"\tteam_name\x18\x03 \x01(\tR\bteamName\x12(\n" +
+	"\x10cloud_account_id\x18\x04 \x01(\tR\x0ecloudAccountId\x12,\n" +
+	"\x12cloud_account_name\x18\x05 \x01(\tR\x10cloudAccountName\x12%\n" +
+	"\x0eallowed_layers\x18\x06 \x03(\tR\rallowedLayers\x12\x1b\n" +
+	"\tenv_scope\x18\a \x03(\tR\benvScope\x12\x18\n" +
+	"\aenabled\x18\b \x01(\bR\aenabled\x12\x1d\n" +
+	"\n" +
+	"granted_by\x18\t \x01(\tR\tgrantedBy\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\tR\tcreatedAt\"\xc7\x01\n" +
+	"\x14SaveTeamGrantRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\x12(\n" +
+	"\x10cloud_account_id\x18\x03 \x01(\tR\x0ecloudAccountId\x12%\n" +
+	"\x0eallowed_layers\x18\x04 \x03(\tR\rallowedLayers\x12\x1b\n" +
+	"\tenv_scope\x18\x05 \x03(\tR\benvScope\x12\x18\n" +
+	"\aenabled\x18\x06 \x01(\bR\aenabled\"W\n" +
+	"\x15SaveTeamGrantResponse\x12>\n" +
+	"\x05grant\x18\x01 \x01(\v2(.aether.platform.v1.admin.TeamCloudGrantR\x05grant\"Z\n" +
+	"\x15ListTeamGrantsRequest\x12\x17\n" +
+	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12(\n" +
+	"\x10cloud_account_id\x18\x02 \x01(\tR\x0ecloudAccountId\"X\n" +
+	"\x16ListTeamGrantsResponse\x12>\n" +
+	"\x05items\x18\x01 \x03(\v2(.aether.platform.v1.admin.TeamCloudGrantR\x05items\"(\n" +
+	"\x16DeleteTeamGrantRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
+	"\x17DeleteTeamGrantResponseBXZVgithub.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1b\x06proto3"
 
 var (
 	file_platform_v1_admin_dto_proto_rawDescOnce sync.Once
@@ -1939,7 +2927,7 @@ func file_platform_v1_admin_dto_proto_rawDescGZIP() []byte {
 	return file_platform_v1_admin_dto_proto_rawDescData
 }
 
-var file_platform_v1_admin_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_platform_v1_admin_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_platform_v1_admin_dto_proto_goTypes = []any{
 	(*Credential)(nil),                 // 0: aether.platform.v1.admin.Credential
 	(*CreateCredentialRequest)(nil),    // 1: aether.platform.v1.admin.CreateCredentialRequest
@@ -1970,6 +2958,20 @@ var file_platform_v1_admin_dto_proto_goTypes = []any{
 	(*CreateTeamResponse)(nil),         // 26: aether.platform.v1.admin.CreateTeamResponse
 	(*ListTeamsRequest)(nil),           // 27: aether.platform.v1.admin.ListTeamsRequest
 	(*ListTeamsResponse)(nil),          // 28: aether.platform.v1.admin.ListTeamsResponse
+	(*CloudAccount)(nil),               // 29: aether.platform.v1.admin.CloudAccount
+	(*SaveCloudAccountRequest)(nil),    // 30: aether.platform.v1.admin.SaveCloudAccountRequest
+	(*SaveCloudAccountResponse)(nil),   // 31: aether.platform.v1.admin.SaveCloudAccountResponse
+	(*ListCloudAccountsRequest)(nil),   // 32: aether.platform.v1.admin.ListCloudAccountsRequest
+	(*ListCloudAccountsResponse)(nil),  // 33: aether.platform.v1.admin.ListCloudAccountsResponse
+	(*DeleteCloudAccountRequest)(nil),  // 34: aether.platform.v1.admin.DeleteCloudAccountRequest
+	(*DeleteCloudAccountResponse)(nil), // 35: aether.platform.v1.admin.DeleteCloudAccountResponse
+	(*TeamCloudGrant)(nil),             // 36: aether.platform.v1.admin.TeamCloudGrant
+	(*SaveTeamGrantRequest)(nil),       // 37: aether.platform.v1.admin.SaveTeamGrantRequest
+	(*SaveTeamGrantResponse)(nil),      // 38: aether.platform.v1.admin.SaveTeamGrantResponse
+	(*ListTeamGrantsRequest)(nil),      // 39: aether.platform.v1.admin.ListTeamGrantsRequest
+	(*ListTeamGrantsResponse)(nil),     // 40: aether.platform.v1.admin.ListTeamGrantsResponse
+	(*DeleteTeamGrantRequest)(nil),     // 41: aether.platform.v1.admin.DeleteTeamGrantRequest
+	(*DeleteTeamGrantResponse)(nil),    // 42: aether.platform.v1.admin.DeleteTeamGrantResponse
 }
 var file_platform_v1_admin_dto_proto_depIdxs = []int32{
 	0,  // 0: aether.platform.v1.admin.CreateCredentialResponse.credential:type_name -> aether.platform.v1.admin.Credential
@@ -1981,11 +2983,15 @@ var file_platform_v1_admin_dto_proto_depIdxs = []int32{
 	21, // 6: aether.platform.v1.admin.SaveWorkspaceResponse.workspace:type_name -> aether.platform.v1.admin.Workspace
 	24, // 7: aether.platform.v1.admin.CreateTeamResponse.team:type_name -> aether.platform.v1.admin.Team
 	24, // 8: aether.platform.v1.admin.ListTeamsResponse.items:type_name -> aether.platform.v1.admin.Team
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	29, // 9: aether.platform.v1.admin.SaveCloudAccountResponse.cloud_account:type_name -> aether.platform.v1.admin.CloudAccount
+	29, // 10: aether.platform.v1.admin.ListCloudAccountsResponse.items:type_name -> aether.platform.v1.admin.CloudAccount
+	36, // 11: aether.platform.v1.admin.SaveTeamGrantResponse.grant:type_name -> aether.platform.v1.admin.TeamCloudGrant
+	36, // 12: aether.platform.v1.admin.ListTeamGrantsResponse.items:type_name -> aether.platform.v1.admin.TeamCloudGrant
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_admin_dto_proto_init() }
@@ -1999,7 +3005,7 @@ func file_platform_v1_admin_dto_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_admin_dto_proto_rawDesc), len(file_platform_v1_admin_dto_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   29,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

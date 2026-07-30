@@ -67,6 +67,24 @@ const (
 	AdminServiceCreateTeamProcedure = "/aether.platform.v1.admin.AdminService/CreateTeam"
 	// AdminServiceListTeamsProcedure is the fully-qualified name of the AdminService's ListTeams RPC.
 	AdminServiceListTeamsProcedure = "/aether.platform.v1.admin.AdminService/ListTeams"
+	// AdminServiceSaveCloudAccountProcedure is the fully-qualified name of the AdminService's
+	// SaveCloudAccount RPC.
+	AdminServiceSaveCloudAccountProcedure = "/aether.platform.v1.admin.AdminService/SaveCloudAccount"
+	// AdminServiceListCloudAccountsProcedure is the fully-qualified name of the AdminService's
+	// ListCloudAccounts RPC.
+	AdminServiceListCloudAccountsProcedure = "/aether.platform.v1.admin.AdminService/ListCloudAccounts"
+	// AdminServiceDeleteCloudAccountProcedure is the fully-qualified name of the AdminService's
+	// DeleteCloudAccount RPC.
+	AdminServiceDeleteCloudAccountProcedure = "/aether.platform.v1.admin.AdminService/DeleteCloudAccount"
+	// AdminServiceSaveTeamGrantProcedure is the fully-qualified name of the AdminService's
+	// SaveTeamGrant RPC.
+	AdminServiceSaveTeamGrantProcedure = "/aether.platform.v1.admin.AdminService/SaveTeamGrant"
+	// AdminServiceListTeamGrantsProcedure is the fully-qualified name of the AdminService's
+	// ListTeamGrants RPC.
+	AdminServiceListTeamGrantsProcedure = "/aether.platform.v1.admin.AdminService/ListTeamGrants"
+	// AdminServiceDeleteTeamGrantProcedure is the fully-qualified name of the AdminService's
+	// DeleteTeamGrant RPC.
+	AdminServiceDeleteTeamGrantProcedure = "/aether.platform.v1.admin.AdminService/DeleteTeamGrant"
 )
 
 // AdminServiceClient is a client for the aether.platform.v1.admin.AdminService service.
@@ -88,6 +106,14 @@ type AdminServiceClient interface {
 	// ---- Teams ----
 	CreateTeam(context.Context, *connect.Request[admin.CreateTeamRequest]) (*connect.Response[admin.CreateTeamResponse], error)
 	ListTeams(context.Context, *connect.Request[admin.ListTeamsRequest]) (*connect.Response[admin.ListTeamsResponse], error)
+	// ---- Cloud Accounts (D23) ----
+	SaveCloudAccount(context.Context, *connect.Request[admin.SaveCloudAccountRequest]) (*connect.Response[admin.SaveCloudAccountResponse], error)
+	ListCloudAccounts(context.Context, *connect.Request[admin.ListCloudAccountsRequest]) (*connect.Response[admin.ListCloudAccountsResponse], error)
+	DeleteCloudAccount(context.Context, *connect.Request[admin.DeleteCloudAccountRequest]) (*connect.Response[admin.DeleteCloudAccountResponse], error)
+	// ---- Team Cloud Grants (D23 authorization matrix) ----
+	SaveTeamGrant(context.Context, *connect.Request[admin.SaveTeamGrantRequest]) (*connect.Response[admin.SaveTeamGrantResponse], error)
+	ListTeamGrants(context.Context, *connect.Request[admin.ListTeamGrantsRequest]) (*connect.Response[admin.ListTeamGrantsResponse], error)
+	DeleteTeamGrant(context.Context, *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the aether.platform.v1.admin.AdminService service.
@@ -173,6 +199,42 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("ListTeams")),
 			connect.WithClientOptions(opts...),
 		),
+		saveCloudAccount: connect.NewClient[admin.SaveCloudAccountRequest, admin.SaveCloudAccountResponse](
+			httpClient,
+			baseURL+AdminServiceSaveCloudAccountProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SaveCloudAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		listCloudAccounts: connect.NewClient[admin.ListCloudAccountsRequest, admin.ListCloudAccountsResponse](
+			httpClient,
+			baseURL+AdminServiceListCloudAccountsProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListCloudAccounts")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteCloudAccount: connect.NewClient[admin.DeleteCloudAccountRequest, admin.DeleteCloudAccountResponse](
+			httpClient,
+			baseURL+AdminServiceDeleteCloudAccountProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("DeleteCloudAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		saveTeamGrant: connect.NewClient[admin.SaveTeamGrantRequest, admin.SaveTeamGrantResponse](
+			httpClient,
+			baseURL+AdminServiceSaveTeamGrantProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SaveTeamGrant")),
+			connect.WithClientOptions(opts...),
+		),
+		listTeamGrants: connect.NewClient[admin.ListTeamGrantsRequest, admin.ListTeamGrantsResponse](
+			httpClient,
+			baseURL+AdminServiceListTeamGrantsProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListTeamGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTeamGrant: connect.NewClient[admin.DeleteTeamGrantRequest, admin.DeleteTeamGrantResponse](
+			httpClient,
+			baseURL+AdminServiceDeleteTeamGrantProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("DeleteTeamGrant")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -190,6 +252,12 @@ type adminServiceClient struct {
 	saveWorkspace      *connect.Client[admin.SaveWorkspaceRequest, admin.SaveWorkspaceResponse]
 	createTeam         *connect.Client[admin.CreateTeamRequest, admin.CreateTeamResponse]
 	listTeams          *connect.Client[admin.ListTeamsRequest, admin.ListTeamsResponse]
+	saveCloudAccount   *connect.Client[admin.SaveCloudAccountRequest, admin.SaveCloudAccountResponse]
+	listCloudAccounts  *connect.Client[admin.ListCloudAccountsRequest, admin.ListCloudAccountsResponse]
+	deleteCloudAccount *connect.Client[admin.DeleteCloudAccountRequest, admin.DeleteCloudAccountResponse]
+	saveTeamGrant      *connect.Client[admin.SaveTeamGrantRequest, admin.SaveTeamGrantResponse]
+	listTeamGrants     *connect.Client[admin.ListTeamGrantsRequest, admin.ListTeamGrantsResponse]
+	deleteTeamGrant    *connect.Client[admin.DeleteTeamGrantRequest, admin.DeleteTeamGrantResponse]
 }
 
 // CreateCredential calls aether.platform.v1.admin.AdminService.CreateCredential.
@@ -252,6 +320,36 @@ func (c *adminServiceClient) ListTeams(ctx context.Context, req *connect.Request
 	return c.listTeams.CallUnary(ctx, req)
 }
 
+// SaveCloudAccount calls aether.platform.v1.admin.AdminService.SaveCloudAccount.
+func (c *adminServiceClient) SaveCloudAccount(ctx context.Context, req *connect.Request[admin.SaveCloudAccountRequest]) (*connect.Response[admin.SaveCloudAccountResponse], error) {
+	return c.saveCloudAccount.CallUnary(ctx, req)
+}
+
+// ListCloudAccounts calls aether.platform.v1.admin.AdminService.ListCloudAccounts.
+func (c *adminServiceClient) ListCloudAccounts(ctx context.Context, req *connect.Request[admin.ListCloudAccountsRequest]) (*connect.Response[admin.ListCloudAccountsResponse], error) {
+	return c.listCloudAccounts.CallUnary(ctx, req)
+}
+
+// DeleteCloudAccount calls aether.platform.v1.admin.AdminService.DeleteCloudAccount.
+func (c *adminServiceClient) DeleteCloudAccount(ctx context.Context, req *connect.Request[admin.DeleteCloudAccountRequest]) (*connect.Response[admin.DeleteCloudAccountResponse], error) {
+	return c.deleteCloudAccount.CallUnary(ctx, req)
+}
+
+// SaveTeamGrant calls aether.platform.v1.admin.AdminService.SaveTeamGrant.
+func (c *adminServiceClient) SaveTeamGrant(ctx context.Context, req *connect.Request[admin.SaveTeamGrantRequest]) (*connect.Response[admin.SaveTeamGrantResponse], error) {
+	return c.saveTeamGrant.CallUnary(ctx, req)
+}
+
+// ListTeamGrants calls aether.platform.v1.admin.AdminService.ListTeamGrants.
+func (c *adminServiceClient) ListTeamGrants(ctx context.Context, req *connect.Request[admin.ListTeamGrantsRequest]) (*connect.Response[admin.ListTeamGrantsResponse], error) {
+	return c.listTeamGrants.CallUnary(ctx, req)
+}
+
+// DeleteTeamGrant calls aether.platform.v1.admin.AdminService.DeleteTeamGrant.
+func (c *adminServiceClient) DeleteTeamGrant(ctx context.Context, req *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error) {
+	return c.deleteTeamGrant.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the aether.platform.v1.admin.AdminService service.
 type AdminServiceHandler interface {
 	// ---- Credentials ----
@@ -271,6 +369,14 @@ type AdminServiceHandler interface {
 	// ---- Teams ----
 	CreateTeam(context.Context, *connect.Request[admin.CreateTeamRequest]) (*connect.Response[admin.CreateTeamResponse], error)
 	ListTeams(context.Context, *connect.Request[admin.ListTeamsRequest]) (*connect.Response[admin.ListTeamsResponse], error)
+	// ---- Cloud Accounts (D23) ----
+	SaveCloudAccount(context.Context, *connect.Request[admin.SaveCloudAccountRequest]) (*connect.Response[admin.SaveCloudAccountResponse], error)
+	ListCloudAccounts(context.Context, *connect.Request[admin.ListCloudAccountsRequest]) (*connect.Response[admin.ListCloudAccountsResponse], error)
+	DeleteCloudAccount(context.Context, *connect.Request[admin.DeleteCloudAccountRequest]) (*connect.Response[admin.DeleteCloudAccountResponse], error)
+	// ---- Team Cloud Grants (D23 authorization matrix) ----
+	SaveTeamGrant(context.Context, *connect.Request[admin.SaveTeamGrantRequest]) (*connect.Response[admin.SaveTeamGrantResponse], error)
+	ListTeamGrants(context.Context, *connect.Request[admin.ListTeamGrantsRequest]) (*connect.Response[admin.ListTeamGrantsResponse], error)
+	DeleteTeamGrant(context.Context, *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -352,6 +458,42 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("ListTeams")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceSaveCloudAccountHandler := connect.NewUnaryHandler(
+		AdminServiceSaveCloudAccountProcedure,
+		svc.SaveCloudAccount,
+		connect.WithSchema(adminServiceMethods.ByName("SaveCloudAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListCloudAccountsHandler := connect.NewUnaryHandler(
+		AdminServiceListCloudAccountsProcedure,
+		svc.ListCloudAccounts,
+		connect.WithSchema(adminServiceMethods.ByName("ListCloudAccounts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceDeleteCloudAccountHandler := connect.NewUnaryHandler(
+		AdminServiceDeleteCloudAccountProcedure,
+		svc.DeleteCloudAccount,
+		connect.WithSchema(adminServiceMethods.ByName("DeleteCloudAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSaveTeamGrantHandler := connect.NewUnaryHandler(
+		AdminServiceSaveTeamGrantProcedure,
+		svc.SaveTeamGrant,
+		connect.WithSchema(adminServiceMethods.ByName("SaveTeamGrant")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListTeamGrantsHandler := connect.NewUnaryHandler(
+		AdminServiceListTeamGrantsProcedure,
+		svc.ListTeamGrants,
+		connect.WithSchema(adminServiceMethods.ByName("ListTeamGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceDeleteTeamGrantHandler := connect.NewUnaryHandler(
+		AdminServiceDeleteTeamGrantProcedure,
+		svc.DeleteTeamGrant,
+		connect.WithSchema(adminServiceMethods.ByName("DeleteTeamGrant")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aether.platform.v1.admin.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceCreateCredentialProcedure:
@@ -378,6 +520,18 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceCreateTeamHandler.ServeHTTP(w, r)
 		case AdminServiceListTeamsProcedure:
 			adminServiceListTeamsHandler.ServeHTTP(w, r)
+		case AdminServiceSaveCloudAccountProcedure:
+			adminServiceSaveCloudAccountHandler.ServeHTTP(w, r)
+		case AdminServiceListCloudAccountsProcedure:
+			adminServiceListCloudAccountsHandler.ServeHTTP(w, r)
+		case AdminServiceDeleteCloudAccountProcedure:
+			adminServiceDeleteCloudAccountHandler.ServeHTTP(w, r)
+		case AdminServiceSaveTeamGrantProcedure:
+			adminServiceSaveTeamGrantHandler.ServeHTTP(w, r)
+		case AdminServiceListTeamGrantsProcedure:
+			adminServiceListTeamGrantsHandler.ServeHTTP(w, r)
+		case AdminServiceDeleteTeamGrantProcedure:
+			adminServiceDeleteTeamGrantHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -433,4 +587,28 @@ func (UnimplementedAdminServiceHandler) CreateTeam(context.Context, *connect.Req
 
 func (UnimplementedAdminServiceHandler) ListTeams(context.Context, *connect.Request[admin.ListTeamsRequest]) (*connect.Response[admin.ListTeamsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.ListTeams is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SaveCloudAccount(context.Context, *connect.Request[admin.SaveCloudAccountRequest]) (*connect.Response[admin.SaveCloudAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.SaveCloudAccount is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListCloudAccounts(context.Context, *connect.Request[admin.ListCloudAccountsRequest]) (*connect.Response[admin.ListCloudAccountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.ListCloudAccounts is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) DeleteCloudAccount(context.Context, *connect.Request[admin.DeleteCloudAccountRequest]) (*connect.Response[admin.DeleteCloudAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.DeleteCloudAccount is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SaveTeamGrant(context.Context, *connect.Request[admin.SaveTeamGrantRequest]) (*connect.Response[admin.SaveTeamGrantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.SaveTeamGrant is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListTeamGrants(context.Context, *connect.Request[admin.ListTeamGrantsRequest]) (*connect.Response[admin.ListTeamGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.ListTeamGrants is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) DeleteTeamGrant(context.Context, *connect.Request[admin.DeleteTeamGrantRequest]) (*connect.Response[admin.DeleteTeamGrantResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.DeleteTeamGrant is not implemented"))
 }

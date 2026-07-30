@@ -41,4 +41,14 @@ service AdminService {
   // ---- Teams ----
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
   rpc ListTeams(ListTeamsRequest) returns (ListTeamsResponse);
+
+  // ---- Cloud Accounts (D23) ----
+  rpc SaveCloudAccount(SaveCloudAccountRequest) returns (SaveCloudAccountResponse);
+  rpc ListCloudAccounts(ListCloudAccountsRequest) returns (ListCloudAccountsResponse);
+  rpc DeleteCloudAccount(DeleteCloudAccountRequest) returns (DeleteCloudAccountResponse);
+
+  // ---- Team Cloud Grants (D23 authorization matrix) ----
+  rpc SaveTeamGrant(SaveTeamGrantRequest) returns (SaveTeamGrantResponse);
+  rpc ListTeamGrants(ListTeamGrantsRequest) returns (ListTeamGrantsResponse);
+  rpc DeleteTeamGrant(DeleteTeamGrantRequest) returns (DeleteTeamGrantResponse);
 }

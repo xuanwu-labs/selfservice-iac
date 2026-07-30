@@ -6,9 +6,13 @@ import validator from '@rjsf/validator-ajv8'
 import {
   createRequest,
   getCatalogItemDetail,
+  listCloudAccounts,
+  listTeams,
   type CatalogItem,
   type CatalogItemDetail,
+  type CloudAccount,
   type Env,
+  type Team,
 } from '../api'
 
 const { Text } = Typography
@@ -23,6 +27,7 @@ interface RequestFormModalProps {
 interface MetaForm {
   env: Env
   teamId: string
+  cloudAccountId: string // W6: UI-only for now (request proto has no field yet)
 }
 
 // Default JSON schema used when the backend has not produced a form_schema_json
@@ -45,6 +50,15 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [rjsfFormData, setRjsfFormData] = useState<Record<string, unknown>>({})
+  // W6: teams + cloud accounts come from Admin config for the dropdowns.
+  const [teams, setTeams] = useState<Team[]>([])
+  const [cloudAccounts, setCloudAccounts] = useState<CloudAccount[]>([])
+
+  // Load teams + cloud accounts once.
+  useEffect(() => {
+    listTeams().then(setTeams).catch(() => {})
+    listCloudAccounts().then(setCloudAccounts).catch(() => {})
+  }, [])
 
   // Load the catalog item detail (with form_schema_json) whenever the target
   // changes / the modal opens.
@@ -140,12 +154,30 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
             />
           </Form.Item>
           <Form.Item
-            label="团队 ID"
+            label="团队"
             name="teamId"
-            rules={[{ required: true, message: '请填写团队 ID' }]}
-            tooltip="owner team 的 snowflake ID"
+            rules={[{ required: true, message: '请选择团队' }]}
           >
-            <Input placeholder="如 1001" />
+            <Select
+              placeholder="请选择团队"
+              options={teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))}
+              notFoundContent="暂无团队（请先在管理设置创建）"
+            />
+          </Form.Item>
+          <Form.Item
+            label="目标云账号"
+            name="cloudAccountId"
+            tooltip="W6 预留：选目标云账号。当前请求 proto 暂未带此字段，Executor 落地后生效。"
+          >
+            <Select
+              allowClear
+              placeholder="选择云账号（可选，Executor 落地后生效）"
+              options={cloudAccounts.map((c) => ({
+                label: `${c.name} (${c.provider}${c.defaultRegion ? ' / ' + c.defaultRegion : ''})`,
+                value: c.id,
+              }))}
+              notFoundContent="暂无云账号（请先在管理设置 → 云账号 添加）"
+            />
           </Form.Item>
         </Form>
 

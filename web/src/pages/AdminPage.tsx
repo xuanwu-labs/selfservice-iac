@@ -1,28 +1,26 @@
-// AdminPage — unified credential center + backends (W5 redesign).
+// AdminPage — three-tab model (W6 redesign).
 //
-// Design philosophy (Apple HIG):
-//   Clarity    — two mental models only: Credentials (密钥) + Backends (配置).
-//                No more "State backend / Git credentials / Infra-repo" tabs
-//                that each reinvented their own credential illusion.
-//   Delegation — every backend picks a credential from the Credentials tab;
-//                secrets are entered exactly once, never copy-pasted.
-//   Feedback   — every action hits a real Connect-RPC and persists to DB;
-//                Test buttons run real probes (git ls-remote / S3 HeadBucket).
+// Apple HIG mental models (one per Tab):
+//   1. Git 仓库   — "where my modules live" (URL + access, recorded together)
+//   2. 云账号     — "which cloud accounts the platform manages" (D23)
+//   3. 后端       — infrastructure config (State backends + infra-repo)
 //
-// See spec/21-管理凭据中心.md + spec/22-管理后端配置.md.
+// Credentials are IMPLICIT: when the operator records a token/AK in a Git
+// repo or cloud account form, the backend auto-creates an encrypted row in
+// the credentials table and links it. The user never sees the word "credential".
+//
+// See spec/admin-git-sources + spec/cloud-account-grants (this change).
 
 import { useEffect, useState } from 'react'
 import {
   Alert,
-  AutoComplete,
   Button,
   Card,
   Drawer,
   Form,
   Input,
-  Modal,
   Popconfirm,
-  Segmented,
+  Radio,
   Select,
   Space,
   Switch,
@@ -34,168 +32,323 @@ import {
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
-  type Credential,
+  type CloudAccount,
   type ModuleSource,
   type StateBackend,
   type Team,
+  type TeamCloudGrant,
+  type Credential,
   type Workspace,
-  createCredential,
   createTeam,
+  deleteCloudAccount,
   deleteCredential,
   deleteStateBackend,
+  deleteTeamGrant,
+  listCloudAccounts,
   listCredentials,
   listModuleSources,
   listStateBackends,
+  listTeamGrants,
   listTeams,
+  saveCloudAccount,
   saveModuleSource,
   saveStateBackend,
+  saveTeamGrant,
   saveWorkspace,
   testCredential,
 } from '../api'
 
 const { Text, Paragraph } = Typography
 
-// =====================================================================
-// Credentials tab
-// =====================================================================
-
-type CredKind = 'git' | 'state'
-
-interface CredFormValues {
-  name: string
-  credentialType: string
-  targetHost: string
-  username: string
-  secret: string
-}
-
 export default function AdminPage() {
   return (
     <Tabs
-      defaultActiveKey="credentials"
+      defaultActiveKey="git"
       items={[
-        { key: 'credentials', label: '凭据', children: <CredentialsTab /> },
+        { key: 'git', label: 'Git 仓库', children: <GitReposTab /> },
+        { key: 'cloud', label: '云账号', children: <CloudAccountsTab /> },
         { key: 'backends', label: '后端', children: <BackendsTab /> },
       ]}
     />
   )
 }
 
-// ---------------------------------------------------------------------
-// CredentialsTab: the single source of truth for all secrets. Two segments
-// (Git | State) filter the table; the same Modal form handles both kinds.
-// ---------------------------------------------------------------------
-function CredentialsTab() {
-  const [kind, setKind] = useState<CredKind>('git')
-  const [items, setItems] = useState<Credential[]>([])
+// =====================================================================
+// Tab 1: Git 仓库 (URL + access recorded together — no separate credential step)
+// =====================================================================
+function GitReposTab() {
+  const [items, setItems] = useState<ModuleSource[]>([])
   const [loading, setLoading] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [testing, setTesting] = useState<string | null>(null) // credential id being tested
-  const [form] = Form.useForm<CredFormValues>()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [editing, setEditing] = useState<ModuleSource | null>(null)
+  const [form] = Form.useForm<any>()
+  // accessMode drives whether the token fields show (Radio: public/private).
+  const accessMode = Form.useWatch('accessMode', form)
 
   const refresh = () => {
     setLoading(true)
-    listCredentials(kind)
-      .then((data) => setItems(data))
-      .catch((err) => message.error(`加载凭据失败：${err?.message ?? err}`))
+    listModuleSources()
+      .then(setItems)
+      .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
       .finally(() => setLoading(false))
   }
+  useEffect(refresh, [])
 
-  useEffect(refresh, [kind])
+  const openAdd = () => {
+    setEditing(null)
+    form.resetFields()
+    form.setFieldsValue({ defaultBranch: 'main', accessMode: 'public', isDefault: false })
+    setDrawerOpen(true)
+  }
+  const openEdit = (r: ModuleSource) => {
+    setEditing(r)
+    // Infer accessMode from whether a credential is attached.
+    form.setFieldsValue({
+      ...r,
+      accessMode: r.credentialId ? 'private' : 'public',
+      token: '', // never prefill; backend preserves existing when empty
+      tokenUsername: 'oauth2',
+    })
+    setDrawerOpen(true)
+  }
 
-  const credTypeOptions =
-    kind === 'git'
-      ? [
-          { label: 'HTTPS Token', value: 'https_token' },
-          { label: 'SSH Key', value: 'ssh_key' },
-        ]
-      : [{ label: 'AK/SK', value: 'aksk' }]
-
-  const handleCreate = async () => {
+  const handleSave = async () => {
     try {
       const v = await form.validateFields()
-      await createCredential({
-        kind,
+      const isPrivate = v.accessMode === 'private'
+      await saveModuleSource({
+        id: editing?.id,
         name: v.name,
-        credentialType: v.credentialType,
-        targetHost: v.targetHost,
-        username: v.username,
-        secret: v.secret,
+        gitUrl: v.gitUrl,
+        defaultBranch: v.defaultBranch || 'main',
+        // Token is sent only when the operator chose private AND entered one.
+        // On edit with empty token, backend preserves the existing credential.
+        tokenUsername: isPrivate ? v.tokenUsername || 'oauth2' : '',
+        token: isPrivate ? v.token || '' : '',
+        isDefault: !!v.isDefault,
       })
-      message.success(`凭据 ${v.name} 已保存（密文已加密入库）`)
-      form.resetFields()
-      setModalOpen(false)
+      message.success('Git 仓库已保存')
+      setDrawerOpen(false)
       refresh()
     } catch (err: any) {
-      // Form validation errors are silent; API errors surface here.
       if (err?.errorFields) return
       message.error(`保存失败：${err?.message ?? err}`)
     }
   }
 
-  const handleTest = async (id: string) => {
-    setTesting(id)
+  const columns: ColumnsType<ModuleSource> = [
+    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: 'Git URL', dataIndex: 'gitUrl', key: 'gitUrl', ellipsis: true },
+    { title: '分支', dataIndex: 'defaultBranch', key: 'defaultBranch' },
+    {
+      title: '访问',
+      key: 'access',
+      render: (_, r) =>
+        r.credentialId ? (
+          <Tag color="blue">私有 · 已配 token</Tag>
+        ) : (
+          <Tag>公开</Tag>
+        ),
+    },
+    {
+      title: '默认',
+      dataIndex: 'isDefault',
+      key: 'isDefault',
+      render: (v) => (v ? <Tag color="green">默认</Tag> : null),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 80,
+      render: (_, r) => (
+        <Button type="link" size="small" onClick={() => openEdit(r)}>
+          编辑
+        </Button>
+      ),
+    },
+  ]
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Alert
+        type="info"
+        showIcon
+        message="Git 仓库 = URL + 访问凭证，一次录好"
+        description="模块注册页会下拉这些仓库；选中即等于选好凭证，无需再填 token。密钥用 AES-GCM 加密入库，明文永不回显。"
+      />
+      <Button type="primary" onClick={openAdd}>
+        添加 Git 仓库
+      </Button>
+      <Table<ModuleSource>
+        rowKey="id"
+        size="small"
+        loading={loading}
+        dataSource={items}
+        columns={columns}
+        pagination={false}
+      />
+      <Drawer
+        title={editing ? '编辑 Git 仓库' : '添加 Git 仓库'}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        width={420}
+        extra={
+          <Space>
+            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button type="primary" onClick={handleSave}>
+              保存
+            </Button>
+          </Space>
+        }
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item label="名称" name="name" rules={[{ required: true }]}>
+            <Input placeholder="原子层主仓库" />
+          </Form.Item>
+          <Form.Item label="Git URL" name="gitUrl" rules={[{ required: true }]}>
+            <Input placeholder="https://git.example.com/org/modules.git" />
+          </Form.Item>
+          <Form.Item label="默认分支" name="defaultBranch">
+            <Input placeholder="main" />
+          </Form.Item>
+          <Form.Item label="访问方式" name="accessMode">
+            <Radio.Group>
+              <Radio value="public">公开仓库（无需凭证）</Radio>
+              <Radio value="private">私有仓库（需 token）</Radio>
+            </Radio.Group>
+          </Form.Item>
+          {accessMode === 'private' && (
+            <>
+              <Form.Item label="用户名（可选）" name="tokenUsername">
+                <Input placeholder="oauth2（默认）" />
+              </Form.Item>
+              <Form.Item
+                label={editing ? '新 Token（留空保留原值）' : 'Token / 密钥'}
+                name="token"
+                rules={editing ? [] : [{ required: true, message: '请填写 token' }]}
+              >
+                <Input.Password placeholder="明文仅本次提交传输" />
+              </Form.Item>
+            </>
+          )}
+          <Form.Item label="设为默认（模块注册页预选）" name="isDefault" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Drawer>
+    </Space>
+  )
+}
+
+// =====================================================================
+// Tab 2: 云账号 (D23 — cloud_accounts + team_cloud_grants)
+// =====================================================================
+function CloudAccountsTab() {
+  return (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <CloudAccountSection />
+      <TeamGrantSection />
+    </Space>
+  )
+}
+
+function CloudAccountSection() {
+  const [items, setItems] = useState<CloudAccount[]>([])
+  const [loading, setLoading] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [editing, setEditing] = useState<CloudAccount | null>(null)
+  const [form] = Form.useForm<any>()
+
+  const refresh = () => {
+    setLoading(true)
+    listCloudAccounts()
+      .then(setItems)
+      .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
+      .finally(() => setLoading(false))
+  }
+  useEffect(refresh, [])
+
+  const openAdd = () => {
+    setEditing(null)
+    form.resetFields()
+    form.setFieldsValue({ provider: 'aliyun', defaultRegion: 'cn-hangzhou' })
+    setDrawerOpen(true)
+  }
+  const openEdit = (r: CloudAccount) => {
+    setEditing(r)
+    form.setFieldsValue({
+      ...r,
+      bootstrapAccessKey: '',
+      bootstrapSecretKey: '',
+    })
+    setDrawerOpen(true)
+  }
+
+  const handleSave = async () => {
     try {
-      const r = await testCredential(id)
-      if (r.ok) {
-        message.success(`连接成功（${r.latencyMs}ms）`)
-      } else {
-        message.warning(`连接失败：${r.message}`)
-      }
+      const v = await form.validateFields()
+      await saveCloudAccount({
+        id: editing?.id,
+        provider: v.provider,
+        accountId: v.accountId,
+        name: v.name,
+        alias: v.alias,
+        displayName: v.displayName,
+        defaultRegion: v.defaultRegion,
+        // On edit with empty AK/SK, backend preserves existing bootstrap cred.
+        bootstrapAccessKey: v.bootstrapAccessKey,
+        bootstrapSecretKey: v.bootstrapSecretKey,
+      })
+      message.success('云账号已保存')
+      setDrawerOpen(false)
+      refresh()
     } catch (err: any) {
-      message.error(`测试失败：${err?.message ?? err}`)
-    } finally {
-      setTesting(null)
+      if (err?.errorFields) return
+      message.error(`保存失败：${err?.message ?? err}`)
     }
   }
 
   const handleDelete = async (id: string) => {
     try {
-      await deleteCredential(id)
-      message.success('凭据已删除')
+      await deleteCloudAccount(id)
+      message.success('已删除')
       refresh()
     } catch (err: any) {
       message.error(`删除失败：${err?.message ?? err}`)
     }
   }
 
-  const columns: ColumnsType<Credential> = [
-    { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '类型', dataIndex: 'credentialType', key: 'credentialType' },
-    { title: '目标', dataIndex: 'targetHost', key: 'targetHost' },
+  const columns: ColumnsType<CloudAccount> = [
     {
-      title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      render: (s, r) => (
-        <Space size={4}>
-          <Tag color={s === 'active' ? 'green' : 'red'}>{s}</Tag>
-          {r.hasSecret ? <Tag color="blue">已配置密钥</Tag> : <Tag>未配置</Tag>}
-        </Space>
-      ),
+      title: 'Provider',
+      dataIndex: 'provider',
+      key: 'provider',
+      render: (p) => <Tag color="purple">{p}</Tag>,
     },
+    { title: '账号 ID', dataIndex: 'accountId', key: 'accountId' },
+    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: '默认 Region', dataIndex: 'defaultRegion', key: 'defaultRegion' },
     {
-      title: '最后使用',
-      dataIndex: 'lastUsedAt',
-      key: 'lastUsedAt',
-      render: (v: string) => (v ? new Date(v).toLocaleString() : '—'),
+      title: 'Bootstrap AK',
+      key: 'bootstrap',
+      render: (_, r) =>
+        r.hasBootstrapCredential ? (
+          <Tag color="green">已配置</Tag>
+        ) : (
+          <Tag color="orange">未配置</Tag>
+        ),
     },
     {
       title: '操作',
       key: 'action',
-      width: 160,
+      width: 140,
       render: (_, r) => (
         <Space size={0}>
-          <Button
-            type="link"
-            size="small"
-            loading={testing === r.id}
-            onClick={() => handleTest(r.id)}
-          >
-            测试
+          <Button type="link" size="small" onClick={() => openEdit(r)}>
+            编辑
           </Button>
           <Popconfirm
-            title="删除该凭据？被引用的凭据无法删除。"
+            title="删除该云账号？团队授权会一并清理。"
             onConfirm={() => handleDelete(r.id)}
             okText="删除"
             cancelText="取消"
@@ -210,27 +363,19 @@ function CredentialsTab() {
   ]
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Alert
-        type="info"
-        showIcon
-        message="凭据中心：所有外部访问密钥的唯一录入点"
-        description="密钥用 AES-256-GCM 加密入库，明文永不回显。模块注册、State 后端、执行仓库都从这里下拉选择，禁止重复录入。"
-      />
-      <Space>
-        <Segmented
-          value={kind}
-          onChange={(v) => setKind(v as CredKind)}
-          options={[
-            { label: 'Git 仓库凭据', value: 'git' },
-            { label: 'State 后端凭据', value: 'state' },
-          ]}
-        />
-        <Button type="primary" onClick={() => setModalOpen(true)}>
-          添加凭据
+    <Card
+      title="云账号"
+      size="small"
+      extra={
+        <Button type="primary" size="small" onClick={openAdd}>
+          添加
         </Button>
-      </Space>
-      <Table<Credential>
+      }
+    >
+      <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+        平台级 Bootstrap AK/SK（D23 第一层），用于 IAM/账单/角色配置。Executor 执行走 OIDC 短期凭据（Phase 2）。
+      </Paragraph>
+      <Table<CloudAccount>
         rowKey="id"
         size="small"
         loading={loading}
@@ -238,75 +383,253 @@ function CredentialsTab() {
         columns={columns}
         pagination={false}
       />
-
-      <Modal
-        title={`添加 ${kind === 'git' ? 'Git' : 'State'} 凭据`}
-        open={modalOpen}
-        onOk={handleCreate}
-        onCancel={() => {
-          form.resetFields()
-          setModalOpen(false)
-        }}
-        okText="保存"
-        cancelText="取消"
-        destroyOnClose
+      <Drawer
+        title={editing ? '编辑云账号' : '添加云账号'}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        width={420}
+        extra={
+          <Space>
+            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button type="primary" onClick={handleSave}>
+              保存
+            </Button>
+          </Space>
+        }
       >
-        <Form form={form} layout="vertical" initialValues={{ credentialType: credTypeOptions[0].value }}>
-          <Form.Item label="名称" name="name" rules={[{ required: true, message: '请填写名称' }]}>
-            <Input placeholder={kind === 'git' ? 'Gitea 平台 Token' : 'MinIO AK/SK'} />
+        <Form form={form} layout="vertical">
+          <Form.Item label="Provider" name="provider" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { label: 'Alicloud (aliyun)', value: 'aliyun' },
+                { label: 'AWS', value: 'aws' },
+                { label: 'Azure', value: 'azure' },
+                { label: 'GCP', value: 'gcp' },
+              ]}
+            />
           </Form.Item>
-          <Form.Item label="类型" name="credentialType" rules={[{ required: true }]}>
-            <Select options={credTypeOptions} />
+          <Form.Item label="账号 ID" name="accountId" rules={[{ required: true }]}>
+            <Input placeholder="云原生账号 ID" />
+          </Form.Item>
+          <Form.Item label="名称" name="name" rules={[{ required: true }]}>
+            <Input placeholder="alicloud-prod" />
+          </Form.Item>
+          <Form.Item label="别名" name="alias">
+            <Input placeholder="（可选）" />
+          </Form.Item>
+          <Form.Item label="显示名" name="displayName">
+            <Input placeholder="Alicloud 生产账号" />
+          </Form.Item>
+          <Form.Item label="默认 Region" name="defaultRegion">
+            <Input placeholder="cn-hangzhou" />
           </Form.Item>
           <Form.Item
-            label="目标 Host"
-            name="targetHost"
-            tooltip={kind === 'git' ? 'Git 服务器域名，用于按 URL 自动匹配' : 'S3/MinIO endpoint 主机:端口'}
+            label={editing ? 'Bootstrap Access Key（留空保留原值）' : 'Bootstrap Access Key'}
+            name="bootstrapAccessKey"
+            rules={editing ? [] : [{ required: true, message: '请填写 Access Key' }]}
           >
-            <Input placeholder={kind === 'git' ? 'gitea.example.com' : 'minio.example.com:9000'} />
+            <Input placeholder="LTAI..." />
           </Form.Item>
-          {kind === 'git' ? (
-            <Form.Item label="用户名（可选）" name="username">
-              <Input placeholder="oauth2（默认）" />
-            </Form.Item>
-          ) : (
-            <Form.Item
-              label="Access Key"
-              name="username"
-              rules={[{ required: true, message: '请填写 Access Key' }]}
-            >
-              <Input placeholder="AKIA..." />
-            </Form.Item>
-          )}
           <Form.Item
-            label={kind === 'git' ? 'Token / 密钥' : 'Secret Key'}
-            name="secret"
-            rules={[{ required: true, message: '请填写密钥' }]}
+            label={editing ? 'Bootstrap Secret Key（留空保留原值）' : 'Bootstrap Secret Key'}
+            name="bootstrapSecretKey"
+            rules={editing ? [] : [{ required: true, message: '请填写 Secret Key' }]}
           >
-            <Input.Password placeholder="明文仅本次提交传输，之后不可读" />
+            <Input.Password placeholder="明文仅本次提交传输" />
           </Form.Item>
         </Form>
-      </Modal>
-    </Space>
+      </Drawer>
+    </Card>
+  )
+}
+
+function TeamGrantSection() {
+  const [items, setItems] = useState<TeamCloudGrant[]>([])
+  const [teams, setTeams] = useState<Team[]>([])
+  const [cloudAccounts, setCloudAccounts] = useState<CloudAccount[]>([])
+  const [loading, setLoading] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [form] = Form.useForm<any>()
+
+  const refresh = () => {
+    setLoading(true)
+    Promise.all([listTeamGrants(), listTeams(), listCloudAccounts()])
+      .then(([grants, ts, cas]) => {
+        setItems(grants)
+        setTeams(ts)
+        setCloudAccounts(cas)
+      })
+      .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
+      .finally(() => setLoading(false))
+  }
+  useEffect(refresh, [])
+
+  const openAdd = () => {
+    form.resetFields()
+    form.setFieldsValue({ enabled: true })
+    setDrawerOpen(true)
+  }
+
+  const handleSave = async () => {
+    try {
+      const v = await form.validateFields()
+      await saveTeamGrant({
+        teamId: v.teamId,
+        cloudAccountId: v.cloudAccountId,
+        allowedLayers: v.allowedLayers || [],
+        envScope: v.envScope || [],
+        enabled: v.enabled ?? true,
+      })
+      message.success('授权已保存')
+      setDrawerOpen(false)
+      refresh()
+    } catch (err: any) {
+      if (err?.errorFields) return
+      message.error(`保存失败：${err?.message ?? err}`)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteTeamGrant(id)
+      message.success('已撤销授权')
+      refresh()
+    } catch (err: any) {
+      message.error(`撤销失败：${err?.message ?? err}`)
+    }
+  }
+
+  const columns: ColumnsType<TeamCloudGrant> = [
+    { title: '团队', dataIndex: 'teamName', key: 'teamName' },
+    { title: '云账号', dataIndex: 'cloudAccountName', key: 'cloudAccountName' },
+    {
+      title: '允许层',
+      key: 'layers',
+      render: (_, r) => (r.allowedLayers.length ? r.allowedLayers.map((l) => <Tag key={l}>{l}</Tag>) : <Tag>全部</Tag>),
+    },
+    {
+      title: '允许环境',
+      key: 'env',
+      render: (_, r) => (r.envScope.length ? r.envScope.map((e) => <Tag key={e}>{e}</Tag>) : <Tag>全部</Tag>),
+    },
+    {
+      title: '状态',
+      key: 'enabled',
+      render: (_, r) => (r.enabled ? <Tag color="green">启用</Tag> : <Tag>禁用</Tag>),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 80,
+      render: (_, r) => (
+        <Popconfirm
+          title="撤销该授权？"
+          onConfirm={() => handleDelete(r.id)}
+          okText="撤销"
+          cancelText="取消"
+        >
+          <Button type="link" size="small" danger>
+            撤销
+          </Button>
+        </Popconfirm>
+      ),
+    },
+  ]
+
+  return (
+    <Card
+      title="团队 ↔ 云账号授权（D23）"
+      size="small"
+      extra={
+        <Button type="primary" size="small" onClick={openAdd}>
+          授权
+        </Button>
+      }
+    >
+      <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+        声明"哪个团队可在哪个云账号下申请资源"。申请页"目标云账号"下拉只列已授权的。MVP 空=全部允许（不强制）。
+      </Paragraph>
+      <Table<TeamCloudGrant>
+        rowKey="id"
+        size="small"
+        loading={loading}
+        dataSource={items}
+        columns={columns}
+        pagination={false}
+      />
+      <Drawer
+        title="授权团队使用云账号"
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        width={420}
+        extra={
+          <Space>
+            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button type="primary" onClick={handleSave}>
+              保存
+            </Button>
+          </Space>
+        }
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item label="团队" name="teamId" rules={[{ required: true }]}>
+            <Select
+              options={teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))}
+              placeholder="选择团队"
+            />
+          </Form.Item>
+          <Form.Item label="云账号" name="cloudAccountId" rules={[{ required: true }]}>
+            <Select
+              options={cloudAccounts.map((c) => ({ label: `${c.name} (${c.provider})`, value: c.id }))}
+              placeholder="选择云账号"
+            />
+          </Form.Item>
+          <Form.Item label="允许层（空=全部）" name="allowedLayers">
+            <Select
+              mode="multiple"
+              allowClear
+              options={[
+                { label: '全局层', value: 'global' },
+                { label: '中间件层', value: 'middleware' },
+                { label: '应用层', value: 'application' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label="允许环境（空=全部）" name="envScope">
+            <Select
+              mode="multiple"
+              allowClear
+              options={[
+                { label: 'dev', value: 'dev' },
+                { label: 'staging', value: 'staging' },
+                { label: 'prod', value: 'prod' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label="启用" name="enabled" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Drawer>
+    </Card>
   )
 }
 
 // =====================================================================
-// Backends tab — State backends, Infra Repo, Module Sources, Teams
+// Tab 3: 后端 (State backends + infra-repo + teams + state credentials)
 // =====================================================================
-
 function BackendsTab() {
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <StateBackendSection />
       <InfraRepoSection />
-      <ModuleSourceSection />
+      <StateCredentialsSection />
       <TeamSection />
     </Space>
   )
 }
 
-// ---- State backends ----
+// State backends — same as W5 (credential Select for aksk).
 function StateBackendSection() {
   const [items, setItems] = useState<StateBackend[]>([])
   const [creds, setCreds] = useState<Credential[]>([])
@@ -325,7 +648,6 @@ function StateBackendSection() {
       .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
       .finally(() => setLoading(false))
   }
-
   useEffect(refresh, [])
 
   const openAdd = () => {
@@ -334,13 +656,9 @@ function StateBackendSection() {
     form.setFieldsValue({ kind: 's3', accessStyle: 'oidc', encrypt: true, isDefault: false })
     setDrawerOpen(true)
   }
-
   const openEdit = (r: StateBackend) => {
     setEditing(r)
-    form.setFieldsValue({
-      ...r,
-      credentialId: r.credentialId || undefined,
-    })
+    form.setFieldsValue({ ...r, credentialId: r.credentialId || undefined })
     setDrawerOpen(true)
   }
 
@@ -366,16 +684,6 @@ function StateBackendSection() {
     } catch (err: any) {
       if (err?.errorFields) return
       message.error(`保存失败：${err?.message ?? err}`)
-    }
-  }
-
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteStateBackend(id)
-      message.success('已删除')
-      refresh()
-    } catch (err: any) {
-      message.error(`删除失败：${err?.message ?? err}`)
     }
   }
 
@@ -413,7 +721,7 @@ function StateBackendSection() {
           {!r.isDefault && (
             <Popconfirm
               title="删除该 State 后端？"
-              onConfirm={() => handleDelete(r.id)}
+              onConfirm={() => deleteStateBackend(r.id).then(refresh)}
               okText="删除"
               cancelText="取消"
             >
@@ -427,8 +735,6 @@ function StateBackendSection() {
     },
   ]
 
-  // Watch accessStyle to disable the credential select for oidc/anonymous
-  // (Apple HIG: don't ask irrelevant questions).
   const accessStyle = Form.useWatch('accessStyle', form)
 
   return (
@@ -517,45 +823,37 @@ function StateBackendSection() {
   )
 }
 
-// ---- Infra repo (workspace) ----
+// infra-repo (workspace) — token inline.
 function InfraRepoSection() {
   const [ws, setWs] = useState<Workspace | null>(null)
-  const [creds, setCreds] = useState<Credential[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm<any>()
+  const accessMode = Form.useWatch('accessMode', form)
 
-  const refresh = () => {
+  useEffect(() => {
     setLoading(true)
-    // Workspace is a singleton upsert; listStateBackends is unrelated — we
-    // don't have a ListWorkspaces RPC in MVP. Instead, prefill defaults and
-    // let the operator save. Credentials still load for the select.
-    listCredentials('git')
-      .then((cs) => {
-        setCreds(cs)
-        // Prefill with sensible defaults; if a workspace already exists the
-        // SaveWorkspace response will overwrite these on next save.
-        form.setFieldsValue({
-          name: 'infra',
-          remoteUrl: 'http://<intranet-host>:3180/aether/aether-infra.git',
-          defaultBranch: 'main',
-        })
-      })
-      .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(refresh, [])
+    form.setFieldsValue({
+      name: 'infra',
+      remoteUrl: 'http://<intranet-host>:3180/aether/aether-infra.git',
+      defaultBranch: 'main',
+      accessMode: 'public',
+      tokenUsername: 'oauth2',
+    })
+    setLoading(false)
+  }, [form])
 
   const handleSave = async () => {
     try {
       const v = await form.validateFields()
       setSaving(true)
+      const isPrivate = v.accessMode === 'private'
       const saved = await saveWorkspace({
         name: v.name || 'infra',
         remoteUrl: v.remoteUrl,
         defaultBranch: v.defaultBranch || 'main',
-        credentialId: v.credentialId,
+        tokenUsername: isPrivate ? v.tokenUsername || 'oauth2' : '',
+        token: isPrivate ? v.token || '' : '',
       })
       setWs(saved)
       message.success('执行仓库配置已保存')
@@ -570,7 +868,7 @@ function InfraRepoSection() {
   return (
     <Card title="执行仓库（Infra Repo）" size="small" loading={loading}>
       <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-        平台把生成的 HCL 推送回这个仓库。改地址后选好凭据即可，不再依赖 env 变量。
+        平台把生成的 HCL 推送回这个仓库。改地址 + token 一步搞定。
       </Paragraph>
       <Form form={form} layout="vertical">
         <Form.Item label="逻辑名称" name="name">
@@ -582,13 +880,22 @@ function InfraRepoSection() {
         <Form.Item label="默认分支" name="defaultBranch">
           <Input placeholder="main" />
         </Form.Item>
-        <Form.Item label="Git 凭据" name="credentialId">
-          <Select
-            allowClear
-            placeholder="公开仓库无需凭据"
-            options={creds.map((c) => ({ label: c.name, value: c.id }))}
-          />
+        <Form.Item label="访问方式" name="accessMode">
+          <Radio.Group>
+            <Radio value="public">公开仓库</Radio>
+            <Radio value="private">私有仓库（需 token）</Radio>
+          </Radio.Group>
         </Form.Item>
+        {accessMode === 'private' && (
+          <>
+            <Form.Item label="用户名（可选）" name="tokenUsername">
+              <Input placeholder="oauth2（默认）" />
+            </Form.Item>
+            <Form.Item label="Token / 密钥" name="token" rules={[{ required: true }]}>
+              <Input.Password placeholder="明文仅本次提交传输" />
+            </Form.Item>
+          </>
+        )}
         <Button type="primary" loading={saving} onClick={handleSave}>
           保存
         </Button>
@@ -602,54 +909,41 @@ function InfraRepoSection() {
   )
 }
 
-// ---- Module sources ----
-function ModuleSourceSection() {
-  const [items, setItems] = useState<ModuleSource[]>([])
-  const [creds, setCreds] = useState<Credential[]>([])
+// State credentials (for aksk state backends) — still explicit because they
+// have no parent entity to inline into. Lives here in Backends.
+function StateCredentialsSection() {
+  const [items, setItems] = useState<Credential[]>([])
   const [loading, setLoading] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [editing, setEditing] = useState<ModuleSource | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [testing, setTesting] = useState<string | null>(null)
   const [form] = Form.useForm<any>()
 
   const refresh = () => {
     setLoading(true)
-    Promise.all([listModuleSources(), listCredentials('git')])
-      .then(([srcs, cs]) => {
-        setItems(srcs)
-        setCreds(cs)
-      })
+    listCredentials('state')
+      .then(setItems)
       .catch((err) => message.error(`加载失败：${err?.message ?? err}`))
       .finally(() => setLoading(false))
   }
-
   useEffect(refresh, [])
 
-  const openAdd = () => {
-    setEditing(null)
-    form.resetFields()
-    form.setFieldsValue({ defaultBranch: 'main', isDefault: false })
-    setDrawerOpen(true)
-  }
-
-  const openEdit = (r: ModuleSource) => {
-    setEditing(r)
-    form.setFieldsValue({ ...r, credentialId: r.credentialId || undefined })
-    setDrawerOpen(true)
-  }
-
-  const handleSave = async () => {
+  const handleAdd = async () => {
     try {
       const v = await form.validateFields()
-      await saveModuleSource({
-        id: editing?.id,
+      // createCredential is the explicit-API call (kind=state). Kept for the
+      // aksk state backend path that has no parent entity.
+      const { createCredential } = await import('../api')
+      await createCredential({
+        kind: 'state',
         name: v.name,
-        gitUrl: v.gitUrl,
-        defaultBranch: v.defaultBranch || 'main',
-        credentialId: v.credentialId,
-        isDefault: !!v.isDefault,
+        credentialType: 'aksk',
+        targetHost: v.targetHost,
+        username: v.username,
+        secret: v.secret,
       })
-      message.success('模块源已保存')
-      setDrawerOpen(false)
+      message.success('State 凭据已保存')
+      form.resetFields()
+      setModalOpen(false)
       refresh()
     } catch (err: any) {
       if (err?.errorFields) return
@@ -657,48 +951,70 @@ function ModuleSourceSection() {
     }
   }
 
-  const columns: ColumnsType<ModuleSource> = [
+  const handleTest = async (id: string) => {
+    setTesting(id)
+    try {
+      const r = await testCredential(id)
+      if (r.ok) message.success(`连接成功（${r.latencyMs}ms）`)
+      else message.warning(`连接失败：${r.message}`)
+    } catch (err: any) {
+      message.error(`测试失败：${err?.message ?? err}`)
+    } finally {
+      setTesting(null)
+    }
+  }
+
+  const columns: ColumnsType<Credential> = [
     { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: 'Git URL', dataIndex: 'gitUrl', key: 'gitUrl', ellipsis: true },
-    { title: '分支', dataIndex: 'defaultBranch', key: 'defaultBranch' },
+    { title: '目标', dataIndex: 'targetHost', key: 'targetHost' },
     {
-      title: '凭据',
-      dataIndex: 'credentialName',
-      key: 'credentialName',
-      render: (v) => (v ? <Tag color="blue">{v}</Tag> : <Tag>公开</Tag>),
-    },
-    {
-      title: '默认',
-      dataIndex: 'isDefault',
-      key: 'isDefault',
-      render: (v) => (v ? <Tag color="green">默认</Tag> : null),
+      title: '状态',
+      key: 'status',
+      render: (_, r) => (
+        <Space size={4}>
+          <Tag color={r.status === 'active' ? 'green' : 'red'}>{r.status}</Tag>
+          {r.hasSecret ? <Tag color="blue">已配置</Tag> : <Tag>未配置</Tag>}
+        </Space>
+      ),
     },
     {
       title: '操作',
       key: 'action',
-      width: 80,
+      width: 160,
       render: (_, r) => (
-        <Button type="link" size="small" onClick={() => openEdit(r)}>
-          编辑
-        </Button>
+        <Space size={0}>
+          <Button type="link" size="small" loading={testing === r.id} onClick={() => handleTest(r.id)}>
+            测试
+          </Button>
+          <Popconfirm
+            title="删除该凭据？"
+            onConfirm={() => deleteCredential(r.id).then(refresh)}
+            okText="删除"
+            cancelText="取消"
+          >
+            <Button type="link" size="small" danger>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
       ),
     },
   ]
 
   return (
     <Card
-      title="模块源仓库"
+      title="State 凭据（AK/SK）"
       size="small"
       extra={
-        <Button type="primary" size="small" onClick={openAdd}>
+        <Button type="primary" size="small" onClick={() => setModalOpen(true)}>
           添加
         </Button>
       }
     >
-      <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-        模块注册页会下拉这些预设源；选中后凭据自动带出，无需重复粘贴 token。
+      <Paragraph type="secondary" style={{ marginBottom: 12, fontSize: 12 }}>
+        仅用于 access_style=aksk 的 State 后端。OIDC/anonymous 模式无需配。
       </Paragraph>
-      <Table<ModuleSource>
+      <Table<Credential>
         rowKey="id"
         size="small"
         loading={loading}
@@ -706,47 +1022,10 @@ function ModuleSourceSection() {
         columns={columns}
         pagination={false}
       />
-      <Drawer
-        title={editing ? '编辑模块源' : '添加模块源'}
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        width={420}
-        extra={
-          <Space>
-            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
-            <Button type="primary" onClick={handleSave}>
-              保存
-            </Button>
-          </Space>
-        }
-      >
-        <Form form={form} layout="vertical">
-          <Form.Item label="名称" name="name" rules={[{ required: true }]}>
-            <Input placeholder="原子层主仓库" />
-          </Form.Item>
-          <Form.Item label="Git URL" name="gitUrl" rules={[{ required: true }]}>
-            <Input placeholder="https://github.com/org/tf-modules.git" />
-          </Form.Item>
-          <Form.Item label="默认分支" name="defaultBranch">
-            <Input placeholder="main" />
-          </Form.Item>
-          <Form.Item label="Git 凭据" name="credentialId">
-            <Select
-              allowClear
-              placeholder="公开仓库无需凭据"
-              options={creds.map((c) => ({ label: c.name, value: c.id }))}
-            />
-          </Form.Item>
-          <Form.Item label="设为默认（模块注册页预选）" name="isDefault" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-        </Form>
-      </Drawer>
     </Card>
   )
 }
 
-// ---- Teams ----
 function TeamSection() {
   const [items, setItems] = useState<Team[]>([])
   const [loading, setLoading] = useState(false)
@@ -759,7 +1038,6 @@ function TeamSection() {
       .catch((err) => message.error(`加载团队失败：${err?.message ?? err}`))
       .finally(() => setLoading(false))
   }
-
   useEffect(refresh, [])
 
   const handleCreate = async () => {

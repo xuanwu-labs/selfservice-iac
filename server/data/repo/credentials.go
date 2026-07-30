@@ -156,6 +156,11 @@ func (r *CredentialsRepo) FindByHost(ctx context.Context, kind, host string) (Cr
 // ErrCredentialNotFound is returned by Get/FindByHost/Resolve when no row matches.
 var ErrCredentialNotFound = errors.New("credentials: not found")
 
+// ErrCredentialNotActive is returned by Resolve when the row exists but is
+// not in 'active' status (e.g. revoked/expired). Distinct from NotFound so
+// callers can branch on "exists but unusable" vs "no such row".
+var ErrCredentialNotActive = errors.New("credentials: not active")
+
 // ErrStoreMissing is returned when the repo was constructed without a
 // SecretStore. The constructor panics on nil store, so this only fires for
 // callers that built the struct literal directly (tests). Returning a typed
@@ -191,13 +196,59 @@ func (r *CredentialsRepo) Resolve(ctx context.Context, id int64) (ResolvedSecret
 		return ResolvedSecret{}, err
 	}
 	if status != "active" {
-		return ResolvedSecret{}, fmt.Errorf("credentials: %d status=%s (not active)", id, status)
+		return ResolvedSecret{}, fmt.Errorf("%w: id=%d status=%s", ErrCredentialNotActive, id, status)
 	}
 	plain, err := r.store.Decrypt(blob, secrets.MakeAAD(kind, name))
 	if err != nil {
 		return ResolvedSecret{}, fmt.Errorf("credentials: decrypt id=%d: %w", id, err)
 	}
 	return ResolvedSecret{Username: username, Secret: plain}, nil
+}
+
+// FindByName returns the credential with the given (kind, name). Used by the
+// inline-credential upsert path (SaveModuleSource token-inline, SaveCloudAccount
+// bootstrap) to find an existing row to update rather than creating a duplicate.
+func (r *CredentialsRepo) FindByName(ctx context.Context, kind, name string) (Credential, error) {
+	const q = `SELECT id, kind, name, credential_type, target_host, username,
+	           (secret_blob <> '') AS has_secret, secret_ref, status,
+	           last_used_at, created_at, updated_at
+	           FROM credentials WHERE kind = $1 AND name = $2`
+	return r.scanOne(ctx, q, kind, name)
+}
+
+// UpdateSecret re-encrypts and overwrites the username + secret_blob for the
+// given id. Used by the inline-credential path when the operator re-saves a
+// module source / cloud account with a new token / AK. The plaintext is
+// encrypted before any DB write. id=0 with the FindByName flow is invalid —
+// callers MUST resolve the id first.
+func (r *CredentialsRepo) UpdateSecret(ctx context.Context, id int64, username, secret string) error {
+	if r.store == nil {
+		return ErrStoreMissing
+	}
+	// We need kind+name for the AAD. Fetch first.
+	var kind, name string
+	err := r.pool.QueryRow(ctx, `SELECT kind, name FROM credentials WHERE id = $1`, id).
+		Scan(&kind, &name)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrCredentialNotFound
+		}
+		return err
+	}
+	blob, err := r.store.Encrypt(secret, secrets.MakeAAD(kind, name))
+	if err != nil {
+		return fmt.Errorf("credentials: encrypt for update: %w", err)
+	}
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE credentials SET username = $2, secret_blob = $3 WHERE id = $1`,
+		id, username, blob)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrCredentialNotFound
+	}
+	return nil
 }
 
 // TouchLastUsed updates last_used_at for the given id to now. Called after a

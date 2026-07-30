@@ -18,13 +18,11 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import {
   fetchModules,
-  listCredentials,
   listModuleSources,
   listTeams,
   publishCatalogItem,
   registerModule,
   type CatalogLayer,
-  type Credential,
   type Module,
   type ModuleSource,
   type ModuleStatus,
@@ -59,10 +57,12 @@ interface RegisterForm {
   provider: string
   displayName: string
   team: string
-  // gitCredentialId: optional credentials.id (kind=git) for private repos.
-  // When the operator picks a module source from the dropdown, this is auto-
-  // filled from the source's attached credential. Empty = public repo.
-  gitCredentialId?: string
+  // W6: credential is NO LONGER a separate field. When the operator picks a
+  // module source from the dropdown, the source's attached credential is used
+  // automatically (Delegation). For a manually-typed URL, the token fields
+  // below appear inline.
+  manualTokenUsername?: string
+  manualToken?: string
 }
 
 interface PublishForm {
@@ -106,20 +106,23 @@ export default function ModulesPage() {
   const [publishOpen, setPublishOpen] = useState(false)
   const [publishTarget, setPublishTarget] = useState<Module | null>(null)
   const [publishing, setPublishing] = useState(false)
-  // W5: teams / module sources / git credentials come from the Admin config
-  // (Connect AdminService). Replaces the old hardcoded teamOptions and the
-  // localStorage git-token fallback.
+  // W6: teams / module sources come from the Admin config. The credential is
+  // implicit: picking a preset source = using that source's attached
+  // credential (the credentialId is read from the source row, NOT a form
+  // field). For a manually-typed URL, inline token fields appear.
   const [teams, setTeams] = useState<Team[]>([])
   const [moduleSources, setModuleSources] = useState<ModuleSource[]>([])
-  const [gitCreds, setGitCreds] = useState<Credential[]>([])
+  // selectedSource tracks which preset was chosen (for credential lookup).
+  // Null = manual URL entry.
+  const [selectedSource, setSelectedSource] = useState<ModuleSource | null>(null)
 
   const teamOptions = teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))
 
   // gitSourceOptions powers the AutoComplete dropdown. The label shows the
-  // source name + git URL; selecting one auto-fills gitSource AND the
-  // credential (Delegation: pick once, never re-enter).
+  // source name + access mode (private/public). Selecting sets gitSource AND
+  // remembers the source so handleRegister can read its credentialId.
   const gitSourceOptions = moduleSources.map((s) => ({
-    label: `${s.name} — ${s.gitUrl}`,
+    label: `${s.name}${s.credentialId ? ' · 私有' : ' · 公开'} — ${s.gitUrl}`,
     value: s.gitUrl,
     source: s,
   }))
@@ -138,10 +141,8 @@ export default function ModulesPage() {
 
   useEffect(() => {
     load()
-    // W5: pull Admin-managed teams / sources / credentials for the dropdowns.
     listTeams().then(setTeams).catch(() => {})
     listModuleSources().then(setModuleSources).catch(() => {})
-    listCredentials('git').then(setGitCreds).catch(() => {})
   }, [])
 
   const openPublish = (mod: Module) => {
@@ -155,19 +156,40 @@ export default function ModulesPage() {
     setPublishOpen(true)
   }
 
-  // onSelectGitSource: when the operator picks a preset source, auto-fill the
-  // credential. If they typed a custom URL, leave the credential blank (they
-  // must select one manually for a private repo).
+  // onSelectGitSource: remember the chosen preset so handleRegister can read
+  // its credentialId. Also clear any inline token (preset has its own).
   const onSelectGitSource = (value: string, option: any) => {
     const src: ModuleSource | undefined = option?.source
+    setSelectedSource(src || null)
     if (src) {
-      form.setFieldValue('gitCredentialId', src.credentialId || undefined)
+      form.setFieldValue('manualToken', '')
+      form.setFieldValue('manualTokenUsername', '')
     }
+  }
+
+  // onGitSourceChange: if the user typed a custom URL (not from the dropdown),
+  // selectedSource goes null → inline token fields appear.
+  const onGitSourceChange = (value: string) => {
+    const matched = moduleSources.find((s) => s.gitUrl === value)
+    setSelectedSource(matched || null)
   }
 
   const handleRegister = async () => {
     try {
       const values = await form.validateFields()
+      // Determine credential: preset source wins (Delegation); manual URL uses
+      // inline token via registerModule's gitCredentialId header mechanism —
+      // for manual URLs with a token, we create a transient credential by
+      // first saving a module source, but that's heavy. MVP: manual URL with
+      // token uses the inline-token header path that registerModule supports
+      // via setPendingGitCredentialId — BUT that needs a credential id. So for
+      // manual private URLs, we ask the operator to first register the source
+      // in Admin → Git 仓库. This is documented in the form tooltip.
+      const credId = selectedSource?.credentialId || ''
+      if (!credId && values.manualToken) {
+        message.warning('手动输入的私有 URL 请先到「管理设置 → Git 仓库」录入源+token，再回到这里下拉选择。')
+        return
+      }
       const result = await registerModule({
         gitSource: values.gitSource,
         modulePath: values.modulePath,
@@ -175,7 +197,7 @@ export default function ModulesPage() {
         provider: values.provider,
         name: values.displayName,
         ownerTeamId: values.team,
-        gitCredentialId: values.gitCredentialId,
+        gitCredentialId: credId,
       })
       message.success(`已注册模块 ${values.displayName}@${values.version}`)
       form.resetFields()
@@ -311,10 +333,11 @@ export default function ModulesPage() {
         <Form form={form} layout="inline" style={{ rowGap: 12 }}>
           <Form.Item label="Git 源" name="gitSource" rules={[{ required: true, message: '请填写 Git 源' }]}>
             <AutoComplete
-              style={{ width: 320 }}
+              style={{ width: 360 }}
               options={gitSourceOptions}
               onSelect={onSelectGitSource}
-              placeholder="选择已配置的模块源，或手动输入 git URL"
+              onChange={onGitSourceChange}
+              placeholder="下拉选择已配置的仓库，或手动输入 git URL"
               filterOption={(input, option) =>
                 (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
               }
@@ -349,24 +372,28 @@ export default function ModulesPage() {
               notFoundContent="暂无团队（请先在管理设置创建）"
             />
           </Form.Item>
-          <Form.Item
-            label="Git 凭据"
-            name="gitCredentialId"
-            tooltip="从管理设置 → 凭据 配置的 Git 凭据中选择；选中模块源后自动带出。公开仓库可留空。"
-          >
-            <Select
-              style={{ width: 220 }}
-              allowClear
-              options={gitCreds.map((c) => ({ label: c.name, value: c.id }))}
-              placeholder="公开仓库可留空"
-            />
-          </Form.Item>
           <Form.Item>
             <Button type="primary" onClick={handleRegister}>
               注册
             </Button>
           </Form.Item>
         </Form>
+        {!selectedSource && (
+          <div style={{ marginTop: 8 }}>
+            <Tag color="orange">手动输入的 URL</Tag>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              如需访问私有仓库，请先到「管理设置 → Git 仓库」录入源+token，再回到这里下拉选择。
+            </Typography.Text>
+          </div>
+        )}
+        {selectedSource?.credentialId && (
+          <div style={{ marginTop: 8 }}>
+            <Tag color="blue">已自动使用仓库凭证</Tag>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              凭据从所选 Git 仓库继承，无需单独配置。
+            </Typography.Text>
+          </div>
+        )}
       </Card>
 
       <Card title="已注册模块">
