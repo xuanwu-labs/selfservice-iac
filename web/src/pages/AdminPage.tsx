@@ -943,30 +943,41 @@ function StateBackendSection() {
           <Form.Item label="名称" name="name" rules={[{ required: true }]}>
             <Input placeholder="default-s3" />
           </Form.Item>
-          <Form.Item label="类型" name="kind" rules={[{ required: true }]}>
+          <Form.Item label="后端类型" name="kind" rules={[{ required: true }]}
+            tooltip="选择对象存储服务商。不同厂商的 backend HCL 格式不同。">
             <Select
               options={[
-                { label: 'S3 (含 MinIO/OSS)', value: 's3' },
-                { label: 'OSS', value: 'oss' },
-                { label: 'Local', value: 'local' },
+                { label: 'S3 — AWS / MinIO（S3 兼容）', value: 's3' },
+                { label: 'OSS — 阿里云对象存储', value: 'oss' },
+                { label: 'COS — 腾讯云对象存储', value: 'cos' },
+                { label: 'Local — 本地文件（仅开发测试）', value: 'local' },
               ]}
             />
           </Form.Item>
-          <Form.Item label="Bucket" name="bucket" rules={[{ required: true }]}>
+          <Form.Item label="Bucket / 容器名" name="bucket" rules={[{ required: true }]}>
             <Input placeholder="tm-state" />
           </Form.Item>
-          <Form.Item label="Region" name="region">
-            <Input placeholder="cn-hangzhou（可空）" />
+          <Form.Item label="Region / 区域" name="region"
+            tooltip="对象存储所在区域。MinIO 可留空。">
+            <Input placeholder="cn-hangzhou / us-east-1（MinIO 可空）" />
           </Form.Item>
-          <Form.Item label="Endpoint" name="endpoint">
-            <Input placeholder="http://minio:9000（可空）" />
+          <Form.Item label="Endpoint / 自定义端点" name="endpoint"
+            tooltip="MinIO 或自建对象存储的地址。AWS/OSS/COS 原生可留空。">
+            <Input placeholder="http://<intranet-host>:9900（MinIO/自建可填）" />
           </Form.Item>
-          <Form.Item label="认证方式" name="accessStyle">
+          <Form.Item label="锁表 / Lock Table" name="lockTable"
+            tooltip="并发写入锁。S3→DynamoDB表名 | OSS→TableStore端点 | COS→不需要 | MinIO→可空">
+            <Input placeholder="terraform-locks（S3/OSS 填，COS/MinIO 可空）" />
+          </Form.Item>
+          <Form.Item label="认证方式" name="accessStyle"
+            tooltip="如何访问对象存储。AK/SK 适用于 MinIO/OSS/COS/S3。
+OIDC 是 2025 业界推荐的零长期凭据方式（Phase 2）。
+匿名仅用于公开只读 bucket（不推荐存 state）。">
             <Select
               options={[
-                { label: 'OIDC（推荐，无长期凭据）', value: 'oidc' },
-                { label: 'AK/SK（需选凭据）', value: 'aksk' },
-                { label: '匿名（公开 bucket）', value: 'anonymous' },
+                { label: 'AK/SK（Access Key + Secret Key，MVP 推荐）', value: 'aksk' },
+                { label: 'OIDC（短期 token，Phase 2）', value: 'oidc' },
+                { label: '匿名（公开 bucket，不推荐存 state）', value: 'anonymous' },
               ]}
             />
           </Form.Item>
@@ -978,10 +989,9 @@ function StateBackendSection() {
               options={creds.map((c) => ({ label: c.name, value: c.id }))}
             />
           </Form.Item>
-          <Form.Item label="锁表 (DynamoDB/OSS)" name="lockTable">
-            <Input placeholder="（可空）" />
-          </Form.Item>
-          <Form.Item label="加密" name="encrypt" valuePropName="checked">
+          <Form.Item label="加密" name="encrypt" valuePropName="checked"
+            tooltip="开启后 state 文件在对象存储中加密存储（Server-Side Encryption）。
+state 文件含敏感信息（密码/IP/资源拓扑），生产环境必须开启。">
             <Switch />
           </Form.Item>
           <Form.Item label="设为默认" name="isDefault" valuePropName="checked">
