@@ -159,6 +159,12 @@ message ListModuleSourcesResponse {
   repeated ModuleSource items = 1;
 }
 
+message DeleteModuleSourceRequest {
+  string id = 1;
+}
+
+message DeleteModuleSourceResponse {}
+
 // --- Workspaces (infra-repo) ---
 
 message Workspace {
@@ -182,6 +188,12 @@ message SaveWorkspaceRequest {
 }
 
 message SaveWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message GetWorkspaceRequest {}
+
+message GetWorkspaceResponse {
   Workspace workspace = 1;
 }
 

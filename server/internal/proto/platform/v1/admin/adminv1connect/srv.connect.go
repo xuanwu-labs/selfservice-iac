@@ -60,9 +60,15 @@ const (
 	// AdminServiceListModuleSourcesProcedure is the fully-qualified name of the AdminService's
 	// ListModuleSources RPC.
 	AdminServiceListModuleSourcesProcedure = "/aether.platform.v1.admin.AdminService/ListModuleSources"
+	// AdminServiceDeleteModuleSourceProcedure is the fully-qualified name of the AdminService's
+	// DeleteModuleSource RPC.
+	AdminServiceDeleteModuleSourceProcedure = "/aether.platform.v1.admin.AdminService/DeleteModuleSource"
 	// AdminServiceSaveWorkspaceProcedure is the fully-qualified name of the AdminService's
 	// SaveWorkspace RPC.
 	AdminServiceSaveWorkspaceProcedure = "/aether.platform.v1.admin.AdminService/SaveWorkspace"
+	// AdminServiceGetWorkspaceProcedure is the fully-qualified name of the AdminService's GetWorkspace
+	// RPC.
+	AdminServiceGetWorkspaceProcedure = "/aether.platform.v1.admin.AdminService/GetWorkspace"
 	// AdminServiceCreateTeamProcedure is the fully-qualified name of the AdminService's CreateTeam RPC.
 	AdminServiceCreateTeamProcedure = "/aether.platform.v1.admin.AdminService/CreateTeam"
 	// AdminServiceListTeamsProcedure is the fully-qualified name of the AdminService's ListTeams RPC.
@@ -101,8 +107,10 @@ type AdminServiceClient interface {
 	// ---- Module Sources ----
 	SaveModuleSource(context.Context, *connect.Request[admin.SaveModuleSourceRequest]) (*connect.Response[admin.SaveModuleSourceResponse], error)
 	ListModuleSources(context.Context, *connect.Request[admin.ListModuleSourcesRequest]) (*connect.Response[admin.ListModuleSourcesResponse], error)
+	DeleteModuleSource(context.Context, *connect.Request[admin.DeleteModuleSourceRequest]) (*connect.Response[admin.DeleteModuleSourceResponse], error)
 	// ---- Workspaces (infra-repo) ----
 	SaveWorkspace(context.Context, *connect.Request[admin.SaveWorkspaceRequest]) (*connect.Response[admin.SaveWorkspaceResponse], error)
+	GetWorkspace(context.Context, *connect.Request[admin.GetWorkspaceRequest]) (*connect.Response[admin.GetWorkspaceResponse], error)
 	// ---- Teams ----
 	CreateTeam(context.Context, *connect.Request[admin.CreateTeamRequest]) (*connect.Response[admin.CreateTeamResponse], error)
 	ListTeams(context.Context, *connect.Request[admin.ListTeamsRequest]) (*connect.Response[admin.ListTeamsResponse], error)
@@ -181,10 +189,22 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("ListModuleSources")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteModuleSource: connect.NewClient[admin.DeleteModuleSourceRequest, admin.DeleteModuleSourceResponse](
+			httpClient,
+			baseURL+AdminServiceDeleteModuleSourceProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("DeleteModuleSource")),
+			connect.WithClientOptions(opts...),
+		),
 		saveWorkspace: connect.NewClient[admin.SaveWorkspaceRequest, admin.SaveWorkspaceResponse](
 			httpClient,
 			baseURL+AdminServiceSaveWorkspaceProcedure,
 			connect.WithSchema(adminServiceMethods.ByName("SaveWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorkspace: connect.NewClient[admin.GetWorkspaceRequest, admin.GetWorkspaceResponse](
+			httpClient,
+			baseURL+AdminServiceGetWorkspaceProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetWorkspace")),
 			connect.WithClientOptions(opts...),
 		),
 		createTeam: connect.NewClient[admin.CreateTeamRequest, admin.CreateTeamResponse](
@@ -249,7 +269,9 @@ type adminServiceClient struct {
 	deleteStateBackend *connect.Client[admin.DeleteStateBackendRequest, admin.DeleteStateBackendResponse]
 	saveModuleSource   *connect.Client[admin.SaveModuleSourceRequest, admin.SaveModuleSourceResponse]
 	listModuleSources  *connect.Client[admin.ListModuleSourcesRequest, admin.ListModuleSourcesResponse]
+	deleteModuleSource *connect.Client[admin.DeleteModuleSourceRequest, admin.DeleteModuleSourceResponse]
 	saveWorkspace      *connect.Client[admin.SaveWorkspaceRequest, admin.SaveWorkspaceResponse]
+	getWorkspace       *connect.Client[admin.GetWorkspaceRequest, admin.GetWorkspaceResponse]
 	createTeam         *connect.Client[admin.CreateTeamRequest, admin.CreateTeamResponse]
 	listTeams          *connect.Client[admin.ListTeamsRequest, admin.ListTeamsResponse]
 	saveCloudAccount   *connect.Client[admin.SaveCloudAccountRequest, admin.SaveCloudAccountResponse]
@@ -305,9 +327,19 @@ func (c *adminServiceClient) ListModuleSources(ctx context.Context, req *connect
 	return c.listModuleSources.CallUnary(ctx, req)
 }
 
+// DeleteModuleSource calls aether.platform.v1.admin.AdminService.DeleteModuleSource.
+func (c *adminServiceClient) DeleteModuleSource(ctx context.Context, req *connect.Request[admin.DeleteModuleSourceRequest]) (*connect.Response[admin.DeleteModuleSourceResponse], error) {
+	return c.deleteModuleSource.CallUnary(ctx, req)
+}
+
 // SaveWorkspace calls aether.platform.v1.admin.AdminService.SaveWorkspace.
 func (c *adminServiceClient) SaveWorkspace(ctx context.Context, req *connect.Request[admin.SaveWorkspaceRequest]) (*connect.Response[admin.SaveWorkspaceResponse], error) {
 	return c.saveWorkspace.CallUnary(ctx, req)
+}
+
+// GetWorkspace calls aether.platform.v1.admin.AdminService.GetWorkspace.
+func (c *adminServiceClient) GetWorkspace(ctx context.Context, req *connect.Request[admin.GetWorkspaceRequest]) (*connect.Response[admin.GetWorkspaceResponse], error) {
+	return c.getWorkspace.CallUnary(ctx, req)
 }
 
 // CreateTeam calls aether.platform.v1.admin.AdminService.CreateTeam.
@@ -364,8 +396,10 @@ type AdminServiceHandler interface {
 	// ---- Module Sources ----
 	SaveModuleSource(context.Context, *connect.Request[admin.SaveModuleSourceRequest]) (*connect.Response[admin.SaveModuleSourceResponse], error)
 	ListModuleSources(context.Context, *connect.Request[admin.ListModuleSourcesRequest]) (*connect.Response[admin.ListModuleSourcesResponse], error)
+	DeleteModuleSource(context.Context, *connect.Request[admin.DeleteModuleSourceRequest]) (*connect.Response[admin.DeleteModuleSourceResponse], error)
 	// ---- Workspaces (infra-repo) ----
 	SaveWorkspace(context.Context, *connect.Request[admin.SaveWorkspaceRequest]) (*connect.Response[admin.SaveWorkspaceResponse], error)
+	GetWorkspace(context.Context, *connect.Request[admin.GetWorkspaceRequest]) (*connect.Response[admin.GetWorkspaceResponse], error)
 	// ---- Teams ----
 	CreateTeam(context.Context, *connect.Request[admin.CreateTeamRequest]) (*connect.Response[admin.CreateTeamResponse], error)
 	ListTeams(context.Context, *connect.Request[admin.ListTeamsRequest]) (*connect.Response[admin.ListTeamsResponse], error)
@@ -440,10 +474,22 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("ListModuleSources")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceDeleteModuleSourceHandler := connect.NewUnaryHandler(
+		AdminServiceDeleteModuleSourceProcedure,
+		svc.DeleteModuleSource,
+		connect.WithSchema(adminServiceMethods.ByName("DeleteModuleSource")),
+		connect.WithHandlerOptions(opts...),
+	)
 	adminServiceSaveWorkspaceHandler := connect.NewUnaryHandler(
 		AdminServiceSaveWorkspaceProcedure,
 		svc.SaveWorkspace,
 		connect.WithSchema(adminServiceMethods.ByName("SaveWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetWorkspaceHandler := connect.NewUnaryHandler(
+		AdminServiceGetWorkspaceProcedure,
+		svc.GetWorkspace,
+		connect.WithSchema(adminServiceMethods.ByName("GetWorkspace")),
 		connect.WithHandlerOptions(opts...),
 	)
 	adminServiceCreateTeamHandler := connect.NewUnaryHandler(
@@ -514,8 +560,12 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceSaveModuleSourceHandler.ServeHTTP(w, r)
 		case AdminServiceListModuleSourcesProcedure:
 			adminServiceListModuleSourcesHandler.ServeHTTP(w, r)
+		case AdminServiceDeleteModuleSourceProcedure:
+			adminServiceDeleteModuleSourceHandler.ServeHTTP(w, r)
 		case AdminServiceSaveWorkspaceProcedure:
 			adminServiceSaveWorkspaceHandler.ServeHTTP(w, r)
+		case AdminServiceGetWorkspaceProcedure:
+			adminServiceGetWorkspaceHandler.ServeHTTP(w, r)
 		case AdminServiceCreateTeamProcedure:
 			adminServiceCreateTeamHandler.ServeHTTP(w, r)
 		case AdminServiceListTeamsProcedure:
@@ -577,8 +627,16 @@ func (UnimplementedAdminServiceHandler) ListModuleSources(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.ListModuleSources is not implemented"))
 }
 
+func (UnimplementedAdminServiceHandler) DeleteModuleSource(context.Context, *connect.Request[admin.DeleteModuleSourceRequest]) (*connect.Response[admin.DeleteModuleSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.DeleteModuleSource is not implemented"))
+}
+
 func (UnimplementedAdminServiceHandler) SaveWorkspace(context.Context, *connect.Request[admin.SaveWorkspaceRequest]) (*connect.Response[admin.SaveWorkspaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.SaveWorkspace is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetWorkspace(context.Context, *connect.Request[admin.GetWorkspaceRequest]) (*connect.Response[admin.GetWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.admin.AdminService.GetWorkspace is not implemented"))
 }
 
 func (UnimplementedAdminServiceHandler) CreateTeam(context.Context, *connect.Request[admin.CreateTeamRequest]) (*connect.Response[admin.CreateTeamResponse], error) {

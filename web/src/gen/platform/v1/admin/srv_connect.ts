@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CreateCredentialRequest, CreateCredentialResponse, CreateTeamRequest, CreateTeamResponse, DeleteCloudAccountRequest, DeleteCloudAccountResponse, DeleteCredentialRequest, DeleteCredentialResponse, DeleteStateBackendRequest, DeleteStateBackendResponse, DeleteTeamGrantRequest, DeleteTeamGrantResponse, ListCloudAccountsRequest, ListCloudAccountsResponse, ListCredentialsRequest, ListCredentialsResponse, ListModuleSourcesRequest, ListModuleSourcesResponse, ListStateBackendsRequest, ListStateBackendsResponse, ListTeamGrantsRequest, ListTeamGrantsResponse, ListTeamsRequest, ListTeamsResponse, SaveCloudAccountRequest, SaveCloudAccountResponse, SaveModuleSourceRequest, SaveModuleSourceResponse, SaveStateBackendRequest, SaveStateBackendResponse, SaveTeamGrantRequest, SaveTeamGrantResponse, SaveWorkspaceRequest, SaveWorkspaceResponse, TestCredentialRequest, TestCredentialResponse } from "./dto_pbjs";
+import { CreateCredentialRequest, CreateCredentialResponse, CreateTeamRequest, CreateTeamResponse, DeleteCloudAccountRequest, DeleteCloudAccountResponse, DeleteCredentialRequest, DeleteCredentialResponse, DeleteModuleSourceRequest, DeleteModuleSourceResponse, DeleteStateBackendRequest, DeleteStateBackendResponse, DeleteTeamGrantRequest, DeleteTeamGrantResponse, GetWorkspaceRequest, GetWorkspaceResponse, ListCloudAccountsRequest, ListCloudAccountsResponse, ListCredentialsRequest, ListCredentialsResponse, ListModuleSourcesRequest, ListModuleSourcesResponse, ListStateBackendsRequest, ListStateBackendsResponse, ListTeamGrantsRequest, ListTeamGrantsResponse, ListTeamsRequest, ListTeamsResponse, SaveCloudAccountRequest, SaveCloudAccountResponse, SaveModuleSourceRequest, SaveModuleSourceResponse, SaveStateBackendRequest, SaveStateBackendResponse, SaveTeamGrantRequest, SaveTeamGrantResponse, SaveWorkspaceRequest, SaveWorkspaceResponse, TestCredentialRequest, TestCredentialResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -114,6 +114,15 @@ export const AdminService = {
       kind: MethodKind.Unary,
     },
     /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.DeleteModuleSource
+     */
+    deleteModuleSource: {
+      name: "DeleteModuleSource",
+      I: DeleteModuleSourceRequest,
+      O: DeleteModuleSourceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
      * ---- Workspaces (infra-repo) ----
      *
      * @generated from rpc aether.platform.v1.admin.AdminService.SaveWorkspace
@@ -122,6 +131,15 @@ export const AdminService = {
       name: "SaveWorkspace",
       I: SaveWorkspaceRequest,
       O: SaveWorkspaceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc aether.platform.v1.admin.AdminService.GetWorkspace
+     */
+    getWorkspace: {
+      name: "GetWorkspace",
+      I: GetWorkspaceRequest,
+      O: GetWorkspaceResponse,
       kind: MethodKind.Unary,
     },
     /**

@@ -524,6 +524,30 @@ func (h *AdminHandler) ListModuleSources(
 	return connect.NewResponse(&adminv1.ListModuleSourcesResponse{Items: out}), nil
 }
 
+// DeleteModuleSource removes a module source by id. The linked git credential
+// (if any) is left in place — ON DELETE SET NULL on the FK means the
+// credential row lingers; admin can clean it up via the credentials tab.
+func (h *AdminHandler) DeleteModuleSource(
+	ctx context.Context,
+	req *connect.Request[adminv1.DeleteModuleSourceRequest],
+) (*connect.Response[adminv1.DeleteModuleSourceResponse], error) {
+	if h.srcs == nil {
+		return nil, errInternal("module source repo not configured")
+	}
+	id, err := parseID(req.Msg.Id, "id")
+	if err != nil {
+		return nil, err
+	}
+	if err := h.srcs.Delete(ctx, id); err != nil {
+		if errors.Is(err, repo.ErrModuleSourceNotFound) {
+			return nil, notFound("module source %s not found", req.Msg.Id)
+		}
+		return nil, errInternal("delete module source: %v", err)
+	}
+	h.auditLog(ctx, "admin.sources.write", "delete module source id="+req.Msg.Id)
+	return connect.NewResponse(&adminv1.DeleteModuleSourceResponse{}), nil
+}
+
 // ============================================================
 // Workspaces (infra-repo) RPCs
 // ============================================================
@@ -586,6 +610,34 @@ func (h *AdminHandler) SaveWorkspace(
 	credName, _ := h.lookupCredentialName(ctx, row.CredentialID)
 	h.auditLog(ctx, "adminv1.workspace.write", "save workspace "+name)
 	return connect.NewResponse(&adminv1.SaveWorkspaceResponse{
+		Workspace: workspaceToProto(row, credName),
+	}), nil
+}
+
+// GetWorkspace loads the singleton workspace row (id=1) so the Admin UI can
+// populate the infra-repo form with the actually-persisted values instead of
+// hardcoded dev defaults. Returns empty if no workspace has been saved yet.
+func (h *AdminHandler) GetWorkspace(
+	ctx context.Context,
+	_ *connect.Request[adminv1.GetWorkspaceRequest],
+) (*connect.Response[adminv1.GetWorkspaceResponse], error) {
+	if h.pool == nil {
+		return nil, errInternal("db pool not configured")
+	}
+	var row workspaceRow
+	const q = `SELECT id, name, remote_url, default_branch, credential_id, created_at
+	           FROM workspaces WHERE id = 1`
+	err := h.pool.QueryRow(ctx, q).Scan(
+		&row.ID, &row.Name, &row.RemoteURL, &row.DefaultBranch, &row.CredentialID, &row.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// No workspace saved yet — return empty so the UI can show defaults.
+			return connect.NewResponse(&adminv1.GetWorkspaceResponse{}), nil
+		}
+		return nil, errInternal("get workspace: %v", err)
+	}
+	credName, _ := h.lookupCredentialName(ctx, row.CredentialID)
+	return connect.NewResponse(&adminv1.GetWorkspaceResponse{
 		Workspace: workspaceToProto(row, credName),
 	}), nil
 }

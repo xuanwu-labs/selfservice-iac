@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file platform/v1/admin/dto.proto.
  */
 export const file_platform_v1_admin_dto: GenFile = /*@__PURE__*/
-  fileDesc("ChtwbGF0Zm9ybS92MS9hZG1pbi9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5hZG1pbiLCAQoKQ3JlZGVudGlhbBIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSFwoPY3JlZGVudGlhbF90eXBlGAQgASgJEhMKC3RhcmdldF9ob3N0GAUgASgJEhAKCHVzZXJuYW1lGAYgASgJEhIKCmhhc19zZWNyZXQYByABKAgSDgoGc3RhdHVzGAggASgJEhQKDGxhc3RfdXNlZF9hdBgJIAEoCRISCgpjcmVhdGVkX2F0GAogASgJIoUBChdDcmVhdGVDcmVkZW50aWFsUmVxdWVzdBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPY3JlZGVudGlhbF90eXBlGAMgASgJEhMKC3RhcmdldF9ob3N0GAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEg4KBnNlY3JldBgGIAEoCSJUChhDcmVhdGVDcmVkZW50aWFsUmVzcG9uc2USOAoKY3JlZGVudGlhbBgBIAEoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiYKFkxpc3RDcmVkZW50aWFsc1JlcXVlc3QSDAoEa2luZBgBIAEoCSJOChdMaXN0Q3JlZGVudGlhbHNSZXNwb25zZRIzCgVpdGVtcxgBIAMoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiUKF0RlbGV0ZUNyZWRlbnRpYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUNyZWRlbnRpYWxSZXNwb25zZSIjChVUZXN0Q3JlZGVudGlhbFJlcXVlc3QSCgoCaWQYASABKAkiSQoWVGVzdENyZWRlbnRpYWxSZXNwb25zZRIKCgJvaxgBIAEoCBIPCgdtZXNzYWdlGAIgASgJEhIKCmxhdGVuY3lfbXMYAyABKAUi+wEKDFN0YXRlQmFja2VuZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGYnVja2V0GAQgASgJEg4KBnJlZ2lvbhgFIAEoCRIQCghlbmRwb2ludBgGIAEoCRIUCgxhY2Nlc3Nfc3R5bGUYByABKAkSFQoNY3JlZGVudGlhbF9pZBgIIAEoCRIXCg9jcmVkZW50aWFsX25hbWUYCSABKAkSEgoKaXNfZGVmYXVsdBgKIAEoCBIPCgdlbmNyeXB0GAsgASgIEhIKCmxvY2tfdGFibGUYDCABKAkSEgoKY3JlYXRlZF9hdBgNIAEoCSLZAQoXU2F2ZVN0YXRlQmFja2VuZFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg4KBmJ1Y2tldBgEIAEoCRIOCgZyZWdpb24YBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSFAoMYWNjZXNzX3N0eWxlGAcgASgJEhUKDWNyZWRlbnRpYWxfaWQYCCABKAkSEgoKaXNfZGVmYXVsdBgJIAEoCBIPCgdlbmNyeXB0GAogASgIEhIKCmxvY2tfdGFibGUYCyABKAkiWQoYU2F2ZVN0YXRlQmFja2VuZFJlc3BvbnNlEj0KDXN0YXRlX2JhY2tlbmQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uU3RhdGVCYWNrZW5kIhoKGExpc3RTdGF0ZUJhY2tlbmRzUmVxdWVzdCJSChlMaXN0U3RhdGVCYWNrZW5kc1Jlc3BvbnNlEjUKBWl0ZW1zGAEgAygLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlN0YXRlQmFja2VuZCInChlEZWxldGVTdGF0ZUJhY2tlbmRSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZVN0YXRlQmFja2VuZFJlc3BvbnNlIqkBCgxNb2R1bGVTb3VyY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmlzX2RlZmF1bHQYByABKAgSEgoKY3JlYXRlZF9hdBgIIAEoCSKuAQoXU2F2ZU1vZHVsZVNvdXJjZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSEgoKaXNfZGVmYXVsdBgGIAEoCBIWCg50b2tlbl91c2VybmFtZRgHIAEoCRINCgV0b2tlbhgIIAEoCSJZChhTYXZlTW9kdWxlU291cmNlUmVzcG9uc2USPQoNbW9kdWxlX3NvdXJjZRgBIAEoCzImLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5Nb2R1bGVTb3VyY2UiGgoYTGlzdE1vZHVsZVNvdXJjZXNSZXF1ZXN0IlIKGUxpc3RNb2R1bGVTb3VyY2VzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uTW9kdWxlU291cmNlIpUBCglXb3Jrc3BhY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpyZW1vdGVfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmNyZWF0ZWRfYXQYByABKAkijgEKFFNhdmVXb3Jrc3BhY2VSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKcmVtb3RlX3VybBgCIAEoCRIWCg5kZWZhdWx0X2JyYW5jaBgDIAEoCRIVCg1jcmVkZW50aWFsX2lkGAQgASgJEhYKDnRva2VuX3VzZXJuYW1lGAUgASgJEg0KBXRva2VuGAYgASgJIk8KFVNhdmVXb3Jrc3BhY2VSZXNwb25zZRI2Cgl3b3Jrc3BhY2UYASABKAsyIy5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uV29ya3NwYWNlIkwKBFRlYW0SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzbHVnGAMgASgJEgwKBGtpbmQYBCABKAkSDgoGc3RhdHVzGAUgASgJIj0KEUNyZWF0ZVRlYW1SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEc2x1ZxgCIAEoCRIMCgRraW5kGAMgASgJIkIKEkNyZWF0ZVRlYW1SZXNwb25zZRIsCgR0ZWFtGAEgASgLMh4uYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlRlYW0iEgoQTGlzdFRlYW1zUmVxdWVzdCJCChFMaXN0VGVhbXNSZXNwb25zZRItCgVpdGVtcxgBIAMoCzIeLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5UZWFtIooCCgxDbG91ZEFjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSEgoKYWNjb3VudF9pZBgDIAEoCRIMCgRuYW1lGAQgASgJEg0KBWFsaWFzGAUgASgJEhQKDGRpc3BsYXlfbmFtZRgGIAEoCRIWCg5kZWZhdWx0X3JlZ2lvbhgHIAEoCRIOCgZzdGF0dXMYCCABKAkSIAoYaGFzX2Jvb3RzdHJhcF9jcmVkZW50aWFsGAkgASgIEhgKEGJvb3RzdHJhcF9zdGF0dXMYCiABKAkSHQoVb2lkY190cnVzdF9jb25maWd1cmVkGAsgASgIEhIKCmNyZWF0ZWRfYXQYDCABKAki0gEKF1NhdmVDbG91ZEFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkSDAoEbmFtZRgEIAEoCRINCgVhbGlhcxgFIAEoCRIUCgxkaXNwbGF5X25hbWUYBiABKAkSFgoOZGVmYXVsdF9yZWdpb24YByABKAkSHAoUYm9vdHN0cmFwX2FjY2Vzc19rZXkYCCABKAkSHAoUYm9vdHN0cmFwX3NlY3JldF9rZXkYCSABKAkiWQoYU2F2ZUNsb3VkQWNjb3VudFJlc3BvbnNlEj0KDWNsb3VkX2FjY291bnQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uQ2xvdWRBY2NvdW50IisKGExpc3RDbG91ZEFjY291bnRzUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJIlIKGUxpc3RDbG91ZEFjY291bnRzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uQ2xvdWRBY2NvdW50IicKGURlbGV0ZUNsb3VkQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlQ2xvdWRBY2NvdW50UmVzcG9uc2Ui2gEKDlRlYW1DbG91ZEdyYW50EgoKAmlkGAEgASgJEg8KB3RlYW1faWQYAiABKAkSEQoJdGVhbV9uYW1lGAMgASgJEhgKEGNsb3VkX2FjY291bnRfaWQYBCABKAkSGgoSY2xvdWRfYWNjb3VudF9uYW1lGAUgASgJEhYKDmFsbG93ZWRfbGF5ZXJzGAYgAygJEhEKCWVudl9zY29wZRgHIAMoCRIPCgdlbmFibGVkGAggASgIEhIKCmdyYW50ZWRfYnkYCSABKAkSEgoKY3JlYXRlZF9hdBgKIAEoCSKJAQoUU2F2ZVRlYW1HcmFudFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdGVhbV9pZBgCIAEoCRIYChBjbG91ZF9hY2NvdW50X2lkGAMgASgJEhYKDmFsbG93ZWRfbGF5ZXJzGAQgAygJEhEKCWVudl9zY29wZRgFIAMoCRIPCgdlbmFibGVkGAYgASgIIlAKFVNhdmVUZWFtR3JhbnRSZXNwb25zZRI3CgVncmFudBgBIAEoCzIoLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5UZWFtQ2xvdWRHcmFudCJCChVMaXN0VGVhbUdyYW50c1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCRIYChBjbG91ZF9hY2NvdW50X2lkGAIgASgJIlEKFkxpc3RUZWFtR3JhbnRzUmVzcG9uc2USNwoFaXRlbXMYASADKAsyKC5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uVGVhbUNsb3VkR3JhbnQiJAoWRGVsZXRlVGVhbUdyYW50UmVxdWVzdBIKCgJpZBgBIAEoCSIZChdEZWxldGVUZWFtR3JhbnRSZXNwb25zZUJYWlZnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvYWRtaW47YWRtaW52MWIGcHJvdG8z");
+  fileDesc("ChtwbGF0Zm9ybS92MS9hZG1pbi9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5hZG1pbiLCAQoKQ3JlZGVudGlhbBIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSFwoPY3JlZGVudGlhbF90eXBlGAQgASgJEhMKC3RhcmdldF9ob3N0GAUgASgJEhAKCHVzZXJuYW1lGAYgASgJEhIKCmhhc19zZWNyZXQYByABKAgSDgoGc3RhdHVzGAggASgJEhQKDGxhc3RfdXNlZF9hdBgJIAEoCRISCgpjcmVhdGVkX2F0GAogASgJIoUBChdDcmVhdGVDcmVkZW50aWFsUmVxdWVzdBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPY3JlZGVudGlhbF90eXBlGAMgASgJEhMKC3RhcmdldF9ob3N0GAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEg4KBnNlY3JldBgGIAEoCSJUChhDcmVhdGVDcmVkZW50aWFsUmVzcG9uc2USOAoKY3JlZGVudGlhbBgBIAEoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiYKFkxpc3RDcmVkZW50aWFsc1JlcXVlc3QSDAoEa2luZBgBIAEoCSJOChdMaXN0Q3JlZGVudGlhbHNSZXNwb25zZRIzCgVpdGVtcxgBIAMoCzIkLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5DcmVkZW50aWFsIiUKF0RlbGV0ZUNyZWRlbnRpYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhoKGERlbGV0ZUNyZWRlbnRpYWxSZXNwb25zZSIjChVUZXN0Q3JlZGVudGlhbFJlcXVlc3QSCgoCaWQYASABKAkiSQoWVGVzdENyZWRlbnRpYWxSZXNwb25zZRIKCgJvaxgBIAEoCBIPCgdtZXNzYWdlGAIgASgJEhIKCmxhdGVuY3lfbXMYAyABKAUi+wEKDFN0YXRlQmFja2VuZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGYnVja2V0GAQgASgJEg4KBnJlZ2lvbhgFIAEoCRIQCghlbmRwb2ludBgGIAEoCRIUCgxhY2Nlc3Nfc3R5bGUYByABKAkSFQoNY3JlZGVudGlhbF9pZBgIIAEoCRIXCg9jcmVkZW50aWFsX25hbWUYCSABKAkSEgoKaXNfZGVmYXVsdBgKIAEoCBIPCgdlbmNyeXB0GAsgASgIEhIKCmxvY2tfdGFibGUYDCABKAkSEgoKY3JlYXRlZF9hdBgNIAEoCSLZAQoXU2F2ZVN0YXRlQmFja2VuZFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg4KBmJ1Y2tldBgEIAEoCRIOCgZyZWdpb24YBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSFAoMYWNjZXNzX3N0eWxlGAcgASgJEhUKDWNyZWRlbnRpYWxfaWQYCCABKAkSEgoKaXNfZGVmYXVsdBgJIAEoCBIPCgdlbmNyeXB0GAogASgIEhIKCmxvY2tfdGFibGUYCyABKAkiWQoYU2F2ZVN0YXRlQmFja2VuZFJlc3BvbnNlEj0KDXN0YXRlX2JhY2tlbmQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uU3RhdGVCYWNrZW5kIhoKGExpc3RTdGF0ZUJhY2tlbmRzUmVxdWVzdCJSChlMaXN0U3RhdGVCYWNrZW5kc1Jlc3BvbnNlEjUKBWl0ZW1zGAEgAygLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlN0YXRlQmFja2VuZCInChlEZWxldGVTdGF0ZUJhY2tlbmRSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZVN0YXRlQmFja2VuZFJlc3BvbnNlIqkBCgxNb2R1bGVTb3VyY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSFwoPY3JlZGVudGlhbF9uYW1lGAYgASgJEhIKCmlzX2RlZmF1bHQYByABKAgSEgoKY3JlYXRlZF9hdBgIIAEoCSKuAQoXU2F2ZU1vZHVsZVNvdXJjZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdnaXRfdXJsGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWNyZWRlbnRpYWxfaWQYBSABKAkSEgoKaXNfZGVmYXVsdBgGIAEoCBIWCg50b2tlbl91c2VybmFtZRgHIAEoCRINCgV0b2tlbhgIIAEoCSJZChhTYXZlTW9kdWxlU291cmNlUmVzcG9uc2USPQoNbW9kdWxlX3NvdXJjZRgBIAEoCzImLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5Nb2R1bGVTb3VyY2UiGgoYTGlzdE1vZHVsZVNvdXJjZXNSZXF1ZXN0IlIKGUxpc3RNb2R1bGVTb3VyY2VzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uTW9kdWxlU291cmNlIicKGURlbGV0ZU1vZHVsZVNvdXJjZVJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlTW9kdWxlU291cmNlUmVzcG9uc2UilQEKCVdvcmtzcGFjZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnJlbW90ZV91cmwYAyABKAkSFgoOZGVmYXVsdF9icmFuY2gYBCABKAkSFQoNY3JlZGVudGlhbF9pZBgFIAEoCRIXCg9jcmVkZW50aWFsX25hbWUYBiABKAkSEgoKY3JlYXRlZF9hdBgHIAEoCSKOAQoUU2F2ZVdvcmtzcGFjZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRISCgpyZW1vdGVfdXJsGAIgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAMgASgJEhUKDWNyZWRlbnRpYWxfaWQYBCABKAkSFgoOdG9rZW5fdXNlcm5hbWUYBSABKAkSDQoFdG9rZW4YBiABKAkiTwoVU2F2ZVdvcmtzcGFjZVJlc3BvbnNlEjYKCXdvcmtzcGFjZRgBIAEoCzIjLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5Xb3Jrc3BhY2UiFQoTR2V0V29ya3NwYWNlUmVxdWVzdCJOChRHZXRXb3Jrc3BhY2VSZXNwb25zZRI2Cgl3b3Jrc3BhY2UYASABKAsyIy5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uV29ya3NwYWNlIkwKBFRlYW0SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzbHVnGAMgASgJEgwKBGtpbmQYBCABKAkSDgoGc3RhdHVzGAUgASgJIj0KEUNyZWF0ZVRlYW1SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEc2x1ZxgCIAEoCRIMCgRraW5kGAMgASgJIkIKEkNyZWF0ZVRlYW1SZXNwb25zZRIsCgR0ZWFtGAEgASgLMh4uYWV0aGVyLnBsYXRmb3JtLnYxLmFkbWluLlRlYW0iEgoQTGlzdFRlYW1zUmVxdWVzdCJCChFMaXN0VGVhbXNSZXNwb25zZRItCgVpdGVtcxgBIAMoCzIeLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5UZWFtIooCCgxDbG91ZEFjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSEgoKYWNjb3VudF9pZBgDIAEoCRIMCgRuYW1lGAQgASgJEg0KBWFsaWFzGAUgASgJEhQKDGRpc3BsYXlfbmFtZRgGIAEoCRIWCg5kZWZhdWx0X3JlZ2lvbhgHIAEoCRIOCgZzdGF0dXMYCCABKAkSIAoYaGFzX2Jvb3RzdHJhcF9jcmVkZW50aWFsGAkgASgIEhgKEGJvb3RzdHJhcF9zdGF0dXMYCiABKAkSHQoVb2lkY190cnVzdF9jb25maWd1cmVkGAsgASgIEhIKCmNyZWF0ZWRfYXQYDCABKAki0gEKF1NhdmVDbG91ZEFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkSDAoEbmFtZRgEIAEoCRINCgVhbGlhcxgFIAEoCRIUCgxkaXNwbGF5X25hbWUYBiABKAkSFgoOZGVmYXVsdF9yZWdpb24YByABKAkSHAoUYm9vdHN0cmFwX2FjY2Vzc19rZXkYCCABKAkSHAoUYm9vdHN0cmFwX3NlY3JldF9rZXkYCSABKAkiWQoYU2F2ZUNsb3VkQWNjb3VudFJlc3BvbnNlEj0KDWNsb3VkX2FjY291bnQYASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uQ2xvdWRBY2NvdW50IisKGExpc3RDbG91ZEFjY291bnRzUmVxdWVzdBIPCgd0ZWFtX2lkGAEgASgJIlIKGUxpc3RDbG91ZEFjY291bnRzUmVzcG9uc2USNQoFaXRlbXMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uQ2xvdWRBY2NvdW50IicKGURlbGV0ZUNsb3VkQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlQ2xvdWRBY2NvdW50UmVzcG9uc2Ui2gEKDlRlYW1DbG91ZEdyYW50EgoKAmlkGAEgASgJEg8KB3RlYW1faWQYAiABKAkSEQoJdGVhbV9uYW1lGAMgASgJEhgKEGNsb3VkX2FjY291bnRfaWQYBCABKAkSGgoSY2xvdWRfYWNjb3VudF9uYW1lGAUgASgJEhYKDmFsbG93ZWRfbGF5ZXJzGAYgAygJEhEKCWVudl9zY29wZRgHIAMoCRIPCgdlbmFibGVkGAggASgIEhIKCmdyYW50ZWRfYnkYCSABKAkSEgoKY3JlYXRlZF9hdBgKIAEoCSKJAQoUU2F2ZVRlYW1HcmFudFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdGVhbV9pZBgCIAEoCRIYChBjbG91ZF9hY2NvdW50X2lkGAMgASgJEhYKDmFsbG93ZWRfbGF5ZXJzGAQgAygJEhEKCWVudl9zY29wZRgFIAMoCRIPCgdlbmFibGVkGAYgASgIIlAKFVNhdmVUZWFtR3JhbnRSZXNwb25zZRI3CgVncmFudBgBIAEoCzIoLmFldGhlci5wbGF0Zm9ybS52MS5hZG1pbi5UZWFtQ2xvdWRHcmFudCJCChVMaXN0VGVhbUdyYW50c1JlcXVlc3QSDwoHdGVhbV9pZBgBIAEoCRIYChBjbG91ZF9hY2NvdW50X2lkGAIgASgJIlEKFkxpc3RUZWFtR3JhbnRzUmVzcG9uc2USNwoFaXRlbXMYASADKAsyKC5hZXRoZXIucGxhdGZvcm0udjEuYWRtaW4uVGVhbUNsb3VkR3JhbnQiJAoWRGVsZXRlVGVhbUdyYW50UmVxdWVzdBIKCgJpZBgBIAEoCSIZChdEZWxldGVUZWFtR3JhbnRSZXNwb25zZUJYWlZnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvYWRtaW47YWRtaW52MWIGcHJvdG8z");
 
 /**
  * Credential is the safe (plaintext-free) view of a credentials row.
@@ -669,6 +669,36 @@ export const ListModuleSourcesResponseSchema: GenMessage<ListModuleSourcesRespon
   messageDesc(file_platform_v1_admin_dto, 20);
 
 /**
+ * @generated from message aether.platform.v1.admin.DeleteModuleSourceRequest
+ */
+export type DeleteModuleSourceRequest = Message<"aether.platform.v1.admin.DeleteModuleSourceRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.DeleteModuleSourceRequest.
+ * Use `create(DeleteModuleSourceRequestSchema)` to create a new message.
+ */
+export const DeleteModuleSourceRequestSchema: GenMessage<DeleteModuleSourceRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 21);
+
+/**
+ * @generated from message aether.platform.v1.admin.DeleteModuleSourceResponse
+ */
+export type DeleteModuleSourceResponse = Message<"aether.platform.v1.admin.DeleteModuleSourceResponse"> & {
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.DeleteModuleSourceResponse.
+ * Use `create(DeleteModuleSourceResponseSchema)` to create a new message.
+ */
+export const DeleteModuleSourceResponseSchema: GenMessage<DeleteModuleSourceResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 22);
+
+/**
  * @generated from message aether.platform.v1.admin.Workspace
  */
 export type Workspace = Message<"aether.platform.v1.admin.Workspace"> & {
@@ -713,7 +743,7 @@ export type Workspace = Message<"aether.platform.v1.admin.Workspace"> & {
  * Use `create(WorkspaceSchema)` to create a new message.
  */
 export const WorkspaceSchema: GenMessage<Workspace> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 21);
+  messageDesc(file_platform_v1_admin_dto, 23);
 
 /**
  * @generated from message aether.platform.v1.admin.SaveWorkspaceRequest
@@ -767,7 +797,7 @@ export type SaveWorkspaceRequest = Message<"aether.platform.v1.admin.SaveWorkspa
  * Use `create(SaveWorkspaceRequestSchema)` to create a new message.
  */
 export const SaveWorkspaceRequestSchema: GenMessage<SaveWorkspaceRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 22);
+  messageDesc(file_platform_v1_admin_dto, 24);
 
 /**
  * @generated from message aether.platform.v1.admin.SaveWorkspaceResponse
@@ -784,7 +814,37 @@ export type SaveWorkspaceResponse = Message<"aether.platform.v1.admin.SaveWorksp
  * Use `create(SaveWorkspaceResponseSchema)` to create a new message.
  */
 export const SaveWorkspaceResponseSchema: GenMessage<SaveWorkspaceResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 23);
+  messageDesc(file_platform_v1_admin_dto, 25);
+
+/**
+ * @generated from message aether.platform.v1.admin.GetWorkspaceRequest
+ */
+export type GetWorkspaceRequest = Message<"aether.platform.v1.admin.GetWorkspaceRequest"> & {
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.GetWorkspaceRequest.
+ * Use `create(GetWorkspaceRequestSchema)` to create a new message.
+ */
+export const GetWorkspaceRequestSchema: GenMessage<GetWorkspaceRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 26);
+
+/**
+ * @generated from message aether.platform.v1.admin.GetWorkspaceResponse
+ */
+export type GetWorkspaceResponse = Message<"aether.platform.v1.admin.GetWorkspaceResponse"> & {
+  /**
+   * @generated from field: aether.platform.v1.admin.Workspace workspace = 1;
+   */
+  workspace?: Workspace | undefined;
+};
+
+/**
+ * Describes the message aether.platform.v1.admin.GetWorkspaceResponse.
+ * Use `create(GetWorkspaceResponseSchema)` to create a new message.
+ */
+export const GetWorkspaceResponseSchema: GenMessage<GetWorkspaceResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_admin_dto, 27);
 
 /**
  * @generated from message aether.platform.v1.admin.Team
@@ -823,7 +883,7 @@ export type Team = Message<"aether.platform.v1.admin.Team"> & {
  * Use `create(TeamSchema)` to create a new message.
  */
 export const TeamSchema: GenMessage<Team> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 24);
+  messageDesc(file_platform_v1_admin_dto, 28);
 
 /**
  * @generated from message aether.platform.v1.admin.CreateTeamRequest
@@ -852,7 +912,7 @@ export type CreateTeamRequest = Message<"aether.platform.v1.admin.CreateTeamRequ
  * Use `create(CreateTeamRequestSchema)` to create a new message.
  */
 export const CreateTeamRequestSchema: GenMessage<CreateTeamRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 25);
+  messageDesc(file_platform_v1_admin_dto, 29);
 
 /**
  * @generated from message aether.platform.v1.admin.CreateTeamResponse
@@ -869,7 +929,7 @@ export type CreateTeamResponse = Message<"aether.platform.v1.admin.CreateTeamRes
  * Use `create(CreateTeamResponseSchema)` to create a new message.
  */
 export const CreateTeamResponseSchema: GenMessage<CreateTeamResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 26);
+  messageDesc(file_platform_v1_admin_dto, 30);
 
 /**
  * @generated from message aether.platform.v1.admin.ListTeamsRequest
@@ -882,7 +942,7 @@ export type ListTeamsRequest = Message<"aether.platform.v1.admin.ListTeamsReques
  * Use `create(ListTeamsRequestSchema)` to create a new message.
  */
 export const ListTeamsRequestSchema: GenMessage<ListTeamsRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 27);
+  messageDesc(file_platform_v1_admin_dto, 31);
 
 /**
  * @generated from message aether.platform.v1.admin.ListTeamsResponse
@@ -899,7 +959,7 @@ export type ListTeamsResponse = Message<"aether.platform.v1.admin.ListTeamsRespo
  * Use `create(ListTeamsResponseSchema)` to create a new message.
  */
 export const ListTeamsResponseSchema: GenMessage<ListTeamsResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 28);
+  messageDesc(file_platform_v1_admin_dto, 32);
 
 /**
  * CloudAccount is the safe (plaintext-free) view of a cloud_accounts row. The
@@ -983,7 +1043,7 @@ export type CloudAccount = Message<"aether.platform.v1.admin.CloudAccount"> & {
  * Use `create(CloudAccountSchema)` to create a new message.
  */
 export const CloudAccountSchema: GenMessage<CloudAccount> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 29);
+  messageDesc(file_platform_v1_admin_dto, 33);
 
 /**
  * @generated from message aether.platform.v1.admin.SaveCloudAccountRequest
@@ -1051,7 +1111,7 @@ export type SaveCloudAccountRequest = Message<"aether.platform.v1.admin.SaveClou
  * Use `create(SaveCloudAccountRequestSchema)` to create a new message.
  */
 export const SaveCloudAccountRequestSchema: GenMessage<SaveCloudAccountRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 30);
+  messageDesc(file_platform_v1_admin_dto, 34);
 
 /**
  * @generated from message aether.platform.v1.admin.SaveCloudAccountResponse
@@ -1068,7 +1128,7 @@ export type SaveCloudAccountResponse = Message<"aether.platform.v1.admin.SaveClo
  * Use `create(SaveCloudAccountResponseSchema)` to create a new message.
  */
 export const SaveCloudAccountResponseSchema: GenMessage<SaveCloudAccountResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 31);
+  messageDesc(file_platform_v1_admin_dto, 35);
 
 /**
  * @generated from message aether.platform.v1.admin.ListCloudAccountsRequest
@@ -1087,7 +1147,7 @@ export type ListCloudAccountsRequest = Message<"aether.platform.v1.admin.ListClo
  * Use `create(ListCloudAccountsRequestSchema)` to create a new message.
  */
 export const ListCloudAccountsRequestSchema: GenMessage<ListCloudAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 32);
+  messageDesc(file_platform_v1_admin_dto, 36);
 
 /**
  * @generated from message aether.platform.v1.admin.ListCloudAccountsResponse
@@ -1104,7 +1164,7 @@ export type ListCloudAccountsResponse = Message<"aether.platform.v1.admin.ListCl
  * Use `create(ListCloudAccountsResponseSchema)` to create a new message.
  */
 export const ListCloudAccountsResponseSchema: GenMessage<ListCloudAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 33);
+  messageDesc(file_platform_v1_admin_dto, 37);
 
 /**
  * @generated from message aether.platform.v1.admin.DeleteCloudAccountRequest
@@ -1121,7 +1181,7 @@ export type DeleteCloudAccountRequest = Message<"aether.platform.v1.admin.Delete
  * Use `create(DeleteCloudAccountRequestSchema)` to create a new message.
  */
 export const DeleteCloudAccountRequestSchema: GenMessage<DeleteCloudAccountRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 34);
+  messageDesc(file_platform_v1_admin_dto, 38);
 
 /**
  * @generated from message aether.platform.v1.admin.DeleteCloudAccountResponse
@@ -1134,7 +1194,7 @@ export type DeleteCloudAccountResponse = Message<"aether.platform.v1.admin.Delet
  * Use `create(DeleteCloudAccountResponseSchema)` to create a new message.
  */
 export const DeleteCloudAccountResponseSchema: GenMessage<DeleteCloudAccountResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 35);
+  messageDesc(file_platform_v1_admin_dto, 39);
 
 /**
  * @generated from message aether.platform.v1.admin.TeamCloudGrant
@@ -1204,7 +1264,7 @@ export type TeamCloudGrant = Message<"aether.platform.v1.admin.TeamCloudGrant"> 
  * Use `create(TeamCloudGrantSchema)` to create a new message.
  */
 export const TeamCloudGrantSchema: GenMessage<TeamCloudGrant> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 36);
+  messageDesc(file_platform_v1_admin_dto, 40);
 
 /**
  * @generated from message aether.platform.v1.admin.SaveTeamGrantRequest
@@ -1252,7 +1312,7 @@ export type SaveTeamGrantRequest = Message<"aether.platform.v1.admin.SaveTeamGra
  * Use `create(SaveTeamGrantRequestSchema)` to create a new message.
  */
 export const SaveTeamGrantRequestSchema: GenMessage<SaveTeamGrantRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 37);
+  messageDesc(file_platform_v1_admin_dto, 41);
 
 /**
  * @generated from message aether.platform.v1.admin.SaveTeamGrantResponse
@@ -1269,7 +1329,7 @@ export type SaveTeamGrantResponse = Message<"aether.platform.v1.admin.SaveTeamGr
  * Use `create(SaveTeamGrantResponseSchema)` to create a new message.
  */
 export const SaveTeamGrantResponseSchema: GenMessage<SaveTeamGrantResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 38);
+  messageDesc(file_platform_v1_admin_dto, 42);
 
 /**
  * @generated from message aether.platform.v1.admin.ListTeamGrantsRequest
@@ -1295,7 +1355,7 @@ export type ListTeamGrantsRequest = Message<"aether.platform.v1.admin.ListTeamGr
  * Use `create(ListTeamGrantsRequestSchema)` to create a new message.
  */
 export const ListTeamGrantsRequestSchema: GenMessage<ListTeamGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 39);
+  messageDesc(file_platform_v1_admin_dto, 43);
 
 /**
  * @generated from message aether.platform.v1.admin.ListTeamGrantsResponse
@@ -1312,7 +1372,7 @@ export type ListTeamGrantsResponse = Message<"aether.platform.v1.admin.ListTeamG
  * Use `create(ListTeamGrantsResponseSchema)` to create a new message.
  */
 export const ListTeamGrantsResponseSchema: GenMessage<ListTeamGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 40);
+  messageDesc(file_platform_v1_admin_dto, 44);
 
 /**
  * @generated from message aether.platform.v1.admin.DeleteTeamGrantRequest
@@ -1329,7 +1389,7 @@ export type DeleteTeamGrantRequest = Message<"aether.platform.v1.admin.DeleteTea
  * Use `create(DeleteTeamGrantRequestSchema)` to create a new message.
  */
 export const DeleteTeamGrantRequestSchema: GenMessage<DeleteTeamGrantRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 41);
+  messageDesc(file_platform_v1_admin_dto, 45);
 
 /**
  * @generated from message aether.platform.v1.admin.DeleteTeamGrantResponse
@@ -1342,5 +1402,5 @@ export type DeleteTeamGrantResponse = Message<"aether.platform.v1.admin.DeleteTe
  * Use `create(DeleteTeamGrantResponseSchema)` to create a new message.
  */
 export const DeleteTeamGrantResponseSchema: GenMessage<DeleteTeamGrantResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_admin_dto, 42);
+  messageDesc(file_platform_v1_admin_dto, 46);
 

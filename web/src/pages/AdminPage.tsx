@@ -55,6 +55,8 @@ import {
   saveStateBackend,
   saveTeamGrant,
   saveWorkspace,
+  getWorkspace,
+  deleteModuleSource,
   testCredential,
 } from '../api'
 
@@ -159,11 +161,24 @@ function GitReposTab() {
     {
       title: '操作',
       key: 'action',
-      width: 80,
+      width: 120,
       render: (_, r) => (
-        <Button type="link" size="small" onClick={() => openEdit(r)}>
-          编辑
-        </Button>
+        <Space size={0}>
+          <Button type="link" size="small" onClick={() => openEdit(r)}>
+            编辑
+          </Button>
+          <Popconfirm
+            title="删除该 Git 仓库？"
+            description="关联的凭据不会被删除（可到后端 State 凭据清理）。"
+            onConfirm={() => deleteModuleSource(r.id).then(refresh).catch((err) => message.error(`删除失败：${err?.message ?? err}`))}
+            okText="删除"
+            cancelText="取消"
+          >
+            <Button type="link" size="small" danger>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
       ),
     },
   ]
@@ -833,14 +848,37 @@ function InfraRepoSection() {
 
   useEffect(() => {
     setLoading(true)
-    form.setFieldsValue({
-      name: 'infra',
-      remoteUrl: 'http://<intranet-host>:3180/aether/aether-infra.git',
-      defaultBranch: 'main',
-      accessMode: 'public',
-      tokenUsername: 'oauth2',
-    })
-    setLoading(false)
+    // W7 fix: load the persisted workspace from the backend instead of
+    // hardcoding dev defaults (which would silently overwrite the real config
+    // on a careless save). Fall back to sensible defaults only when no
+    // workspace has been saved yet.
+    getWorkspace()
+      .then((saved) => {
+        if (saved) {
+          setWs(saved)
+          form.setFieldsValue({
+            name: saved.name,
+            remoteUrl: saved.remoteUrl,
+            defaultBranch: saved.defaultBranch,
+            accessMode: saved.credentialId ? 'private' : 'public',
+            tokenUsername: 'oauth2',
+          })
+        } else {
+          // No workspace saved yet — show placeholder defaults (operator fills real values).
+          form.setFieldsValue({
+            name: 'infra',
+            remoteUrl: '',
+            defaultBranch: 'main',
+            accessMode: 'public',
+            tokenUsername: 'oauth2',
+          })
+        }
+      })
+      .catch(() => {
+        // Best-effort: if load fails, show empty form so operator can still save.
+        form.setFieldsValue({ name: 'infra', defaultBranch: 'main', accessMode: 'public', tokenUsername: 'oauth2' })
+      })
+      .finally(() => setLoading(false))
   }, [form])
 
   const handleSave = async () => {

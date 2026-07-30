@@ -409,6 +409,10 @@ export async function listModuleSources(): Promise<ModuleSource[]> {
   return (resp.items || []).map(mapModuleSource)
 }
 
+export async function deleteModuleSource(id: string): Promise<void> {
+  await adminClient.deleteModuleSource({ id })
+}
+
 // --- Workspaces (infra-repo) ---
 
 export interface Workspace {
@@ -439,6 +443,13 @@ export async function saveWorkspace(input: {
     credentialId: input.credentialId ?? '',
   })
   return mapWorkspace(resp.workspace)
+}
+
+// getWorkspace loads the persisted infra-repo config so the Admin UI can
+// populate the form with real values instead of hardcoded dev defaults.
+export async function getWorkspace(): Promise<Workspace | null> {
+  const resp = await adminClient.getWorkspace({})
+  return resp.workspace ? mapWorkspace(resp.workspace) : null
 }
 
 // --- Teams ---

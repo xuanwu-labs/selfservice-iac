@@ -1337,6 +1337,86 @@ func (x *ListModuleSourcesResponse) GetItems() []*ModuleSource {
 	return nil
 }
 
+type DeleteModuleSourceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteModuleSourceRequest) Reset() {
+	*x = DeleteModuleSourceRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteModuleSourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteModuleSourceRequest) ProtoMessage() {}
+
+func (x *DeleteModuleSourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteModuleSourceRequest.ProtoReflect.Descriptor instead.
+func (*DeleteModuleSourceRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *DeleteModuleSourceRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteModuleSourceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteModuleSourceResponse) Reset() {
+	*x = DeleteModuleSourceResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteModuleSourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteModuleSourceResponse) ProtoMessage() {}
+
+func (x *DeleteModuleSourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteModuleSourceResponse.ProtoReflect.Descriptor instead.
+func (*DeleteModuleSourceResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{22}
+}
+
 type Workspace struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1352,7 +1432,7 @@ type Workspace struct {
 
 func (x *Workspace) Reset() {
 	*x = Workspace{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[21]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1364,7 +1444,7 @@ func (x *Workspace) String() string {
 func (*Workspace) ProtoMessage() {}
 
 func (x *Workspace) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[21]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1377,7 +1457,7 @@ func (x *Workspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Workspace.ProtoReflect.Descriptor instead.
 func (*Workspace) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{21}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Workspace) GetId() string {
@@ -1444,7 +1524,7 @@ type SaveWorkspaceRequest struct {
 
 func (x *SaveWorkspaceRequest) Reset() {
 	*x = SaveWorkspaceRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[22]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1456,7 +1536,7 @@ func (x *SaveWorkspaceRequest) String() string {
 func (*SaveWorkspaceRequest) ProtoMessage() {}
 
 func (x *SaveWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[22]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1469,7 +1549,7 @@ func (x *SaveWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*SaveWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{22}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SaveWorkspaceRequest) GetName() string {
@@ -1523,7 +1603,7 @@ type SaveWorkspaceResponse struct {
 
 func (x *SaveWorkspaceResponse) Reset() {
 	*x = SaveWorkspaceResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[23]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1535,7 +1615,7 @@ func (x *SaveWorkspaceResponse) String() string {
 func (*SaveWorkspaceResponse) ProtoMessage() {}
 
 func (x *SaveWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[23]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1548,10 +1628,90 @@ func (x *SaveWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*SaveWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{23}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SaveWorkspaceResponse) GetWorkspace() *Workspace {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+type GetWorkspaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceRequest) Reset() {
+	*x = GetWorkspaceRequest{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceRequest) ProtoMessage() {}
+
+func (x *GetWorkspaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceRequest.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{26}
+}
+
+type GetWorkspaceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workspace     *Workspace             `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceResponse) Reset() {
+	*x = GetWorkspaceResponse{}
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceResponse) ProtoMessage() {}
+
+func (x *GetWorkspaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceResponse.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GetWorkspaceResponse) GetWorkspace() *Workspace {
 	if x != nil {
 		return x.Workspace
 	}
@@ -1571,7 +1731,7 @@ type Team struct {
 
 func (x *Team) Reset() {
 	*x = Team{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[24]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1583,7 +1743,7 @@ func (x *Team) String() string {
 func (*Team) ProtoMessage() {}
 
 func (x *Team) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[24]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1596,7 +1756,7 @@ func (x *Team) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Team.ProtoReflect.Descriptor instead.
 func (*Team) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{24}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *Team) GetId() string {
@@ -1645,7 +1805,7 @@ type CreateTeamRequest struct {
 
 func (x *CreateTeamRequest) Reset() {
 	*x = CreateTeamRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[25]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1817,7 @@ func (x *CreateTeamRequest) String() string {
 func (*CreateTeamRequest) ProtoMessage() {}
 
 func (x *CreateTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[25]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1830,7 @@ func (x *CreateTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTeamRequest.ProtoReflect.Descriptor instead.
 func (*CreateTeamRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{25}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateTeamRequest) GetName() string {
@@ -1703,7 +1863,7 @@ type CreateTeamResponse struct {
 
 func (x *CreateTeamResponse) Reset() {
 	*x = CreateTeamResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[26]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1715,7 +1875,7 @@ func (x *CreateTeamResponse) String() string {
 func (*CreateTeamResponse) ProtoMessage() {}
 
 func (x *CreateTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[26]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1728,7 +1888,7 @@ func (x *CreateTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTeamResponse.ProtoReflect.Descriptor instead.
 func (*CreateTeamResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{26}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateTeamResponse) GetTeam() *Team {
@@ -1746,7 +1906,7 @@ type ListTeamsRequest struct {
 
 func (x *ListTeamsRequest) Reset() {
 	*x = ListTeamsRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[27]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1758,7 +1918,7 @@ func (x *ListTeamsRequest) String() string {
 func (*ListTeamsRequest) ProtoMessage() {}
 
 func (x *ListTeamsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[27]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1771,7 +1931,7 @@ func (x *ListTeamsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamsRequest.ProtoReflect.Descriptor instead.
 func (*ListTeamsRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{27}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{31}
 }
 
 type ListTeamsResponse struct {
@@ -1783,7 +1943,7 @@ type ListTeamsResponse struct {
 
 func (x *ListTeamsResponse) Reset() {
 	*x = ListTeamsResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[28]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +1955,7 @@ func (x *ListTeamsResponse) String() string {
 func (*ListTeamsResponse) ProtoMessage() {}
 
 func (x *ListTeamsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[28]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +1968,7 @@ func (x *ListTeamsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamsResponse.ProtoReflect.Descriptor instead.
 func (*ListTeamsResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{28}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListTeamsResponse) GetItems() []*Team {
@@ -1841,7 +2001,7 @@ type CloudAccount struct {
 
 func (x *CloudAccount) Reset() {
 	*x = CloudAccount{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[29]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +2013,7 @@ func (x *CloudAccount) String() string {
 func (*CloudAccount) ProtoMessage() {}
 
 func (x *CloudAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[29]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1866,7 +2026,7 @@ func (x *CloudAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudAccount.ProtoReflect.Descriptor instead.
 func (*CloudAccount) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{29}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CloudAccount) GetId() string {
@@ -1974,7 +2134,7 @@ type SaveCloudAccountRequest struct {
 
 func (x *SaveCloudAccountRequest) Reset() {
 	*x = SaveCloudAccountRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[30]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1986,7 +2146,7 @@ func (x *SaveCloudAccountRequest) String() string {
 func (*SaveCloudAccountRequest) ProtoMessage() {}
 
 func (x *SaveCloudAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[30]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1999,7 +2159,7 @@ func (x *SaveCloudAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveCloudAccountRequest.ProtoReflect.Descriptor instead.
 func (*SaveCloudAccountRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{30}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SaveCloudAccountRequest) GetId() string {
@@ -2074,7 +2234,7 @@ type SaveCloudAccountResponse struct {
 
 func (x *SaveCloudAccountResponse) Reset() {
 	*x = SaveCloudAccountResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[31]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2086,7 +2246,7 @@ func (x *SaveCloudAccountResponse) String() string {
 func (*SaveCloudAccountResponse) ProtoMessage() {}
 
 func (x *SaveCloudAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[31]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2099,7 +2259,7 @@ func (x *SaveCloudAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveCloudAccountResponse.ProtoReflect.Descriptor instead.
 func (*SaveCloudAccountResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{31}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SaveCloudAccountResponse) GetCloudAccount() *CloudAccount {
@@ -2118,7 +2278,7 @@ type ListCloudAccountsRequest struct {
 
 func (x *ListCloudAccountsRequest) Reset() {
 	*x = ListCloudAccountsRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[32]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2130,7 +2290,7 @@ func (x *ListCloudAccountsRequest) String() string {
 func (*ListCloudAccountsRequest) ProtoMessage() {}
 
 func (x *ListCloudAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[32]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2143,7 +2303,7 @@ func (x *ListCloudAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCloudAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListCloudAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{32}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListCloudAccountsRequest) GetTeamId() string {
@@ -2162,7 +2322,7 @@ type ListCloudAccountsResponse struct {
 
 func (x *ListCloudAccountsResponse) Reset() {
 	*x = ListCloudAccountsResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[33]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2174,7 +2334,7 @@ func (x *ListCloudAccountsResponse) String() string {
 func (*ListCloudAccountsResponse) ProtoMessage() {}
 
 func (x *ListCloudAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[33]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2187,7 +2347,7 @@ func (x *ListCloudAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCloudAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListCloudAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{33}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListCloudAccountsResponse) GetItems() []*CloudAccount {
@@ -2206,7 +2366,7 @@ type DeleteCloudAccountRequest struct {
 
 func (x *DeleteCloudAccountRequest) Reset() {
 	*x = DeleteCloudAccountRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[34]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2218,7 +2378,7 @@ func (x *DeleteCloudAccountRequest) String() string {
 func (*DeleteCloudAccountRequest) ProtoMessage() {}
 
 func (x *DeleteCloudAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[34]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2231,7 +2391,7 @@ func (x *DeleteCloudAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCloudAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCloudAccountRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{34}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DeleteCloudAccountRequest) GetId() string {
@@ -2249,7 +2409,7 @@ type DeleteCloudAccountResponse struct {
 
 func (x *DeleteCloudAccountResponse) Reset() {
 	*x = DeleteCloudAccountResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[35]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2261,7 +2421,7 @@ func (x *DeleteCloudAccountResponse) String() string {
 func (*DeleteCloudAccountResponse) ProtoMessage() {}
 
 func (x *DeleteCloudAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[35]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2274,7 +2434,7 @@ func (x *DeleteCloudAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCloudAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCloudAccountResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{35}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{39}
 }
 
 type TeamCloudGrant struct {
@@ -2295,7 +2455,7 @@ type TeamCloudGrant struct {
 
 func (x *TeamCloudGrant) Reset() {
 	*x = TeamCloudGrant{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[36]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2307,7 +2467,7 @@ func (x *TeamCloudGrant) String() string {
 func (*TeamCloudGrant) ProtoMessage() {}
 
 func (x *TeamCloudGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[36]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2320,7 +2480,7 @@ func (x *TeamCloudGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamCloudGrant.ProtoReflect.Descriptor instead.
 func (*TeamCloudGrant) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{36}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *TeamCloudGrant) GetId() string {
@@ -2407,7 +2567,7 @@ type SaveTeamGrantRequest struct {
 
 func (x *SaveTeamGrantRequest) Reset() {
 	*x = SaveTeamGrantRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[37]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2419,7 +2579,7 @@ func (x *SaveTeamGrantRequest) String() string {
 func (*SaveTeamGrantRequest) ProtoMessage() {}
 
 func (x *SaveTeamGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[37]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2432,7 +2592,7 @@ func (x *SaveTeamGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveTeamGrantRequest.ProtoReflect.Descriptor instead.
 func (*SaveTeamGrantRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{37}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SaveTeamGrantRequest) GetId() string {
@@ -2486,7 +2646,7 @@ type SaveTeamGrantResponse struct {
 
 func (x *SaveTeamGrantResponse) Reset() {
 	*x = SaveTeamGrantResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[38]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2498,7 +2658,7 @@ func (x *SaveTeamGrantResponse) String() string {
 func (*SaveTeamGrantResponse) ProtoMessage() {}
 
 func (x *SaveTeamGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[38]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2511,7 +2671,7 @@ func (x *SaveTeamGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveTeamGrantResponse.ProtoReflect.Descriptor instead.
 func (*SaveTeamGrantResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{38}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SaveTeamGrantResponse) GetGrant() *TeamCloudGrant {
@@ -2531,7 +2691,7 @@ type ListTeamGrantsRequest struct {
 
 func (x *ListTeamGrantsRequest) Reset() {
 	*x = ListTeamGrantsRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[39]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2543,7 +2703,7 @@ func (x *ListTeamGrantsRequest) String() string {
 func (*ListTeamGrantsRequest) ProtoMessage() {}
 
 func (x *ListTeamGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[39]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2556,7 +2716,7 @@ func (x *ListTeamGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamGrantsRequest.ProtoReflect.Descriptor instead.
 func (*ListTeamGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{39}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListTeamGrantsRequest) GetTeamId() string {
@@ -2582,7 +2742,7 @@ type ListTeamGrantsResponse struct {
 
 func (x *ListTeamGrantsResponse) Reset() {
 	*x = ListTeamGrantsResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[40]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2594,7 +2754,7 @@ func (x *ListTeamGrantsResponse) String() string {
 func (*ListTeamGrantsResponse) ProtoMessage() {}
 
 func (x *ListTeamGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[40]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2607,7 +2767,7 @@ func (x *ListTeamGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamGrantsResponse.ProtoReflect.Descriptor instead.
 func (*ListTeamGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{40}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListTeamGrantsResponse) GetItems() []*TeamCloudGrant {
@@ -2626,7 +2786,7 @@ type DeleteTeamGrantRequest struct {
 
 func (x *DeleteTeamGrantRequest) Reset() {
 	*x = DeleteTeamGrantRequest{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[41]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2638,7 +2798,7 @@ func (x *DeleteTeamGrantRequest) String() string {
 func (*DeleteTeamGrantRequest) ProtoMessage() {}
 
 func (x *DeleteTeamGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[41]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2651,7 +2811,7 @@ func (x *DeleteTeamGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTeamGrantRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTeamGrantRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{41}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DeleteTeamGrantRequest) GetId() string {
@@ -2669,7 +2829,7 @@ type DeleteTeamGrantResponse struct {
 
 func (x *DeleteTeamGrantResponse) Reset() {
 	*x = DeleteTeamGrantResponse{}
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[42]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +2841,7 @@ func (x *DeleteTeamGrantResponse) String() string {
 func (*DeleteTeamGrantResponse) ProtoMessage() {}
 
 func (x *DeleteTeamGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_admin_dto_proto_msgTypes[42]
+	mi := &file_platform_v1_admin_dto_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +2854,7 @@ func (x *DeleteTeamGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTeamGrantResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTeamGrantResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{42}
+	return file_platform_v1_admin_dto_proto_rawDescGZIP(), []int{46}
 }
 
 var File_platform_v1_admin_dto_proto protoreflect.FileDescriptor
@@ -2811,7 +2971,10 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\rmodule_source\x18\x01 \x01(\v2&.aether.platform.v1.admin.ModuleSourceR\fmoduleSource\"\x1a\n" +
 	"\x18ListModuleSourcesRequest\"Y\n" +
 	"\x19ListModuleSourcesResponse\x12<\n" +
-	"\x05items\x18\x01 \x03(\v2&.aether.platform.v1.admin.ModuleSourceR\x05items\"\xe2\x01\n" +
+	"\x05items\x18\x01 \x03(\v2&.aether.platform.v1.admin.ModuleSourceR\x05items\"+\n" +
+	"\x19DeleteModuleSourceRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
+	"\x1aDeleteModuleSourceResponse\"\xe2\x01\n" +
 	"\tWorkspace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -2831,6 +2994,9 @@ const file_platform_v1_admin_dto_proto_rawDesc = "" +
 	"\x0etoken_username\x18\x05 \x01(\tR\rtokenUsername\x12\x14\n" +
 	"\x05token\x18\x06 \x01(\tR\x05token\"Z\n" +
 	"\x15SaveWorkspaceResponse\x12A\n" +
+	"\tworkspace\x18\x01 \x01(\v2#.aether.platform.v1.admin.WorkspaceR\tworkspace\"\x15\n" +
+	"\x13GetWorkspaceRequest\"Y\n" +
+	"\x14GetWorkspaceResponse\x12A\n" +
 	"\tworkspace\x18\x01 \x01(\v2#.aether.platform.v1.admin.WorkspaceR\tworkspace\"j\n" +
 	"\x04Team\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -2927,7 +3093,7 @@ func file_platform_v1_admin_dto_proto_rawDescGZIP() []byte {
 	return file_platform_v1_admin_dto_proto_rawDescData
 }
 
-var file_platform_v1_admin_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_platform_v1_admin_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_platform_v1_admin_dto_proto_goTypes = []any{
 	(*Credential)(nil),                 // 0: aether.platform.v1.admin.Credential
 	(*CreateCredentialRequest)(nil),    // 1: aether.platform.v1.admin.CreateCredentialRequest
@@ -2950,28 +3116,32 @@ var file_platform_v1_admin_dto_proto_goTypes = []any{
 	(*SaveModuleSourceResponse)(nil),   // 18: aether.platform.v1.admin.SaveModuleSourceResponse
 	(*ListModuleSourcesRequest)(nil),   // 19: aether.platform.v1.admin.ListModuleSourcesRequest
 	(*ListModuleSourcesResponse)(nil),  // 20: aether.platform.v1.admin.ListModuleSourcesResponse
-	(*Workspace)(nil),                  // 21: aether.platform.v1.admin.Workspace
-	(*SaveWorkspaceRequest)(nil),       // 22: aether.platform.v1.admin.SaveWorkspaceRequest
-	(*SaveWorkspaceResponse)(nil),      // 23: aether.platform.v1.admin.SaveWorkspaceResponse
-	(*Team)(nil),                       // 24: aether.platform.v1.admin.Team
-	(*CreateTeamRequest)(nil),          // 25: aether.platform.v1.admin.CreateTeamRequest
-	(*CreateTeamResponse)(nil),         // 26: aether.platform.v1.admin.CreateTeamResponse
-	(*ListTeamsRequest)(nil),           // 27: aether.platform.v1.admin.ListTeamsRequest
-	(*ListTeamsResponse)(nil),          // 28: aether.platform.v1.admin.ListTeamsResponse
-	(*CloudAccount)(nil),               // 29: aether.platform.v1.admin.CloudAccount
-	(*SaveCloudAccountRequest)(nil),    // 30: aether.platform.v1.admin.SaveCloudAccountRequest
-	(*SaveCloudAccountResponse)(nil),   // 31: aether.platform.v1.admin.SaveCloudAccountResponse
-	(*ListCloudAccountsRequest)(nil),   // 32: aether.platform.v1.admin.ListCloudAccountsRequest
-	(*ListCloudAccountsResponse)(nil),  // 33: aether.platform.v1.admin.ListCloudAccountsResponse
-	(*DeleteCloudAccountRequest)(nil),  // 34: aether.platform.v1.admin.DeleteCloudAccountRequest
-	(*DeleteCloudAccountResponse)(nil), // 35: aether.platform.v1.admin.DeleteCloudAccountResponse
-	(*TeamCloudGrant)(nil),             // 36: aether.platform.v1.admin.TeamCloudGrant
-	(*SaveTeamGrantRequest)(nil),       // 37: aether.platform.v1.admin.SaveTeamGrantRequest
-	(*SaveTeamGrantResponse)(nil),      // 38: aether.platform.v1.admin.SaveTeamGrantResponse
-	(*ListTeamGrantsRequest)(nil),      // 39: aether.platform.v1.admin.ListTeamGrantsRequest
-	(*ListTeamGrantsResponse)(nil),     // 40: aether.platform.v1.admin.ListTeamGrantsResponse
-	(*DeleteTeamGrantRequest)(nil),     // 41: aether.platform.v1.admin.DeleteTeamGrantRequest
-	(*DeleteTeamGrantResponse)(nil),    // 42: aether.platform.v1.admin.DeleteTeamGrantResponse
+	(*DeleteModuleSourceRequest)(nil),  // 21: aether.platform.v1.admin.DeleteModuleSourceRequest
+	(*DeleteModuleSourceResponse)(nil), // 22: aether.platform.v1.admin.DeleteModuleSourceResponse
+	(*Workspace)(nil),                  // 23: aether.platform.v1.admin.Workspace
+	(*SaveWorkspaceRequest)(nil),       // 24: aether.platform.v1.admin.SaveWorkspaceRequest
+	(*SaveWorkspaceResponse)(nil),      // 25: aether.platform.v1.admin.SaveWorkspaceResponse
+	(*GetWorkspaceRequest)(nil),        // 26: aether.platform.v1.admin.GetWorkspaceRequest
+	(*GetWorkspaceResponse)(nil),       // 27: aether.platform.v1.admin.GetWorkspaceResponse
+	(*Team)(nil),                       // 28: aether.platform.v1.admin.Team
+	(*CreateTeamRequest)(nil),          // 29: aether.platform.v1.admin.CreateTeamRequest
+	(*CreateTeamResponse)(nil),         // 30: aether.platform.v1.admin.CreateTeamResponse
+	(*ListTeamsRequest)(nil),           // 31: aether.platform.v1.admin.ListTeamsRequest
+	(*ListTeamsResponse)(nil),          // 32: aether.platform.v1.admin.ListTeamsResponse
+	(*CloudAccount)(nil),               // 33: aether.platform.v1.admin.CloudAccount
+	(*SaveCloudAccountRequest)(nil),    // 34: aether.platform.v1.admin.SaveCloudAccountRequest
+	(*SaveCloudAccountResponse)(nil),   // 35: aether.platform.v1.admin.SaveCloudAccountResponse
+	(*ListCloudAccountsRequest)(nil),   // 36: aether.platform.v1.admin.ListCloudAccountsRequest
+	(*ListCloudAccountsResponse)(nil),  // 37: aether.platform.v1.admin.ListCloudAccountsResponse
+	(*DeleteCloudAccountRequest)(nil),  // 38: aether.platform.v1.admin.DeleteCloudAccountRequest
+	(*DeleteCloudAccountResponse)(nil), // 39: aether.platform.v1.admin.DeleteCloudAccountResponse
+	(*TeamCloudGrant)(nil),             // 40: aether.platform.v1.admin.TeamCloudGrant
+	(*SaveTeamGrantRequest)(nil),       // 41: aether.platform.v1.admin.SaveTeamGrantRequest
+	(*SaveTeamGrantResponse)(nil),      // 42: aether.platform.v1.admin.SaveTeamGrantResponse
+	(*ListTeamGrantsRequest)(nil),      // 43: aether.platform.v1.admin.ListTeamGrantsRequest
+	(*ListTeamGrantsResponse)(nil),     // 44: aether.platform.v1.admin.ListTeamGrantsResponse
+	(*DeleteTeamGrantRequest)(nil),     // 45: aether.platform.v1.admin.DeleteTeamGrantRequest
+	(*DeleteTeamGrantResponse)(nil),    // 46: aether.platform.v1.admin.DeleteTeamGrantResponse
 }
 var file_platform_v1_admin_dto_proto_depIdxs = []int32{
 	0,  // 0: aether.platform.v1.admin.CreateCredentialResponse.credential:type_name -> aether.platform.v1.admin.Credential
@@ -2980,18 +3150,19 @@ var file_platform_v1_admin_dto_proto_depIdxs = []int32{
 	9,  // 3: aether.platform.v1.admin.ListStateBackendsResponse.items:type_name -> aether.platform.v1.admin.StateBackend
 	16, // 4: aether.platform.v1.admin.SaveModuleSourceResponse.module_source:type_name -> aether.platform.v1.admin.ModuleSource
 	16, // 5: aether.platform.v1.admin.ListModuleSourcesResponse.items:type_name -> aether.platform.v1.admin.ModuleSource
-	21, // 6: aether.platform.v1.admin.SaveWorkspaceResponse.workspace:type_name -> aether.platform.v1.admin.Workspace
-	24, // 7: aether.platform.v1.admin.CreateTeamResponse.team:type_name -> aether.platform.v1.admin.Team
-	24, // 8: aether.platform.v1.admin.ListTeamsResponse.items:type_name -> aether.platform.v1.admin.Team
-	29, // 9: aether.platform.v1.admin.SaveCloudAccountResponse.cloud_account:type_name -> aether.platform.v1.admin.CloudAccount
-	29, // 10: aether.platform.v1.admin.ListCloudAccountsResponse.items:type_name -> aether.platform.v1.admin.CloudAccount
-	36, // 11: aether.platform.v1.admin.SaveTeamGrantResponse.grant:type_name -> aether.platform.v1.admin.TeamCloudGrant
-	36, // 12: aether.platform.v1.admin.ListTeamGrantsResponse.items:type_name -> aether.platform.v1.admin.TeamCloudGrant
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	23, // 6: aether.platform.v1.admin.SaveWorkspaceResponse.workspace:type_name -> aether.platform.v1.admin.Workspace
+	23, // 7: aether.platform.v1.admin.GetWorkspaceResponse.workspace:type_name -> aether.platform.v1.admin.Workspace
+	28, // 8: aether.platform.v1.admin.CreateTeamResponse.team:type_name -> aether.platform.v1.admin.Team
+	28, // 9: aether.platform.v1.admin.ListTeamsResponse.items:type_name -> aether.platform.v1.admin.Team
+	33, // 10: aether.platform.v1.admin.SaveCloudAccountResponse.cloud_account:type_name -> aether.platform.v1.admin.CloudAccount
+	33, // 11: aether.platform.v1.admin.ListCloudAccountsResponse.items:type_name -> aether.platform.v1.admin.CloudAccount
+	40, // 12: aether.platform.v1.admin.SaveTeamGrantResponse.grant:type_name -> aether.platform.v1.admin.TeamCloudGrant
+	40, // 13: aether.platform.v1.admin.ListTeamGrantsResponse.items:type_name -> aether.platform.v1.admin.TeamCloudGrant
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_admin_dto_proto_init() }
@@ -3005,7 +3176,7 @@ func file_platform_v1_admin_dto_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_admin_dto_proto_rawDesc), len(file_platform_v1_admin_dto_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   43,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

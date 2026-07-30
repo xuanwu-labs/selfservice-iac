@@ -24,7 +24,7 @@ var File_platform_v1_admin_srv_proto protoreflect.FileDescriptor
 
 const file_platform_v1_admin_srv_proto_rawDesc = "" +
 	"\n" +
-	"\x1bplatform/v1/admin/srv.proto\x12\x18aether.platform.v1.admin\x1a\x1bplatform/v1/admin/dto.proto2\xfe\x10\n" +
+	"\x1bplatform/v1/admin/srv.proto\x12\x18aether.platform.v1.admin\x1a\x1bplatform/v1/admin/dto.proto2\xee\x12\n" +
 	"\fAdminService\x12y\n" +
 	"\x10CreateCredential\x121.aether.platform.v1.admin.CreateCredentialRequest\x1a2.aether.platform.v1.admin.CreateCredentialResponse\x12v\n" +
 	"\x0fListCredentials\x120.aether.platform.v1.admin.ListCredentialsRequest\x1a1.aether.platform.v1.admin.ListCredentialsResponse\x12y\n" +
@@ -34,8 +34,10 @@ const file_platform_v1_admin_srv_proto_rawDesc = "" +
 	"\x11ListStateBackends\x122.aether.platform.v1.admin.ListStateBackendsRequest\x1a3.aether.platform.v1.admin.ListStateBackendsResponse\x12\x7f\n" +
 	"\x12DeleteStateBackend\x123.aether.platform.v1.admin.DeleteStateBackendRequest\x1a4.aether.platform.v1.admin.DeleteStateBackendResponse\x12y\n" +
 	"\x10SaveModuleSource\x121.aether.platform.v1.admin.SaveModuleSourceRequest\x1a2.aether.platform.v1.admin.SaveModuleSourceResponse\x12|\n" +
-	"\x11ListModuleSources\x122.aether.platform.v1.admin.ListModuleSourcesRequest\x1a3.aether.platform.v1.admin.ListModuleSourcesResponse\x12p\n" +
-	"\rSaveWorkspace\x12..aether.platform.v1.admin.SaveWorkspaceRequest\x1a/.aether.platform.v1.admin.SaveWorkspaceResponse\x12g\n" +
+	"\x11ListModuleSources\x122.aether.platform.v1.admin.ListModuleSourcesRequest\x1a3.aether.platform.v1.admin.ListModuleSourcesResponse\x12\x7f\n" +
+	"\x12DeleteModuleSource\x123.aether.platform.v1.admin.DeleteModuleSourceRequest\x1a4.aether.platform.v1.admin.DeleteModuleSourceResponse\x12p\n" +
+	"\rSaveWorkspace\x12..aether.platform.v1.admin.SaveWorkspaceRequest\x1a/.aether.platform.v1.admin.SaveWorkspaceResponse\x12m\n" +
+	"\fGetWorkspace\x12-.aether.platform.v1.admin.GetWorkspaceRequest\x1a..aether.platform.v1.admin.GetWorkspaceResponse\x12g\n" +
 	"\n" +
 	"CreateTeam\x12+.aether.platform.v1.admin.CreateTeamRequest\x1a,.aether.platform.v1.admin.CreateTeamResponse\x12d\n" +
 	"\tListTeams\x12*.aether.platform.v1.admin.ListTeamsRequest\x1a+.aether.platform.v1.admin.ListTeamsResponse\x12y\n" +
@@ -56,33 +58,37 @@ var file_platform_v1_admin_srv_proto_goTypes = []any{
 	(*DeleteStateBackendRequest)(nil),  // 6: aether.platform.v1.admin.DeleteStateBackendRequest
 	(*SaveModuleSourceRequest)(nil),    // 7: aether.platform.v1.admin.SaveModuleSourceRequest
 	(*ListModuleSourcesRequest)(nil),   // 8: aether.platform.v1.admin.ListModuleSourcesRequest
-	(*SaveWorkspaceRequest)(nil),       // 9: aether.platform.v1.admin.SaveWorkspaceRequest
-	(*CreateTeamRequest)(nil),          // 10: aether.platform.v1.admin.CreateTeamRequest
-	(*ListTeamsRequest)(nil),           // 11: aether.platform.v1.admin.ListTeamsRequest
-	(*SaveCloudAccountRequest)(nil),    // 12: aether.platform.v1.admin.SaveCloudAccountRequest
-	(*ListCloudAccountsRequest)(nil),   // 13: aether.platform.v1.admin.ListCloudAccountsRequest
-	(*DeleteCloudAccountRequest)(nil),  // 14: aether.platform.v1.admin.DeleteCloudAccountRequest
-	(*SaveTeamGrantRequest)(nil),       // 15: aether.platform.v1.admin.SaveTeamGrantRequest
-	(*ListTeamGrantsRequest)(nil),      // 16: aether.platform.v1.admin.ListTeamGrantsRequest
-	(*DeleteTeamGrantRequest)(nil),     // 17: aether.platform.v1.admin.DeleteTeamGrantRequest
-	(*CreateCredentialResponse)(nil),   // 18: aether.platform.v1.admin.CreateCredentialResponse
-	(*ListCredentialsResponse)(nil),    // 19: aether.platform.v1.admin.ListCredentialsResponse
-	(*DeleteCredentialResponse)(nil),   // 20: aether.platform.v1.admin.DeleteCredentialResponse
-	(*TestCredentialResponse)(nil),     // 21: aether.platform.v1.admin.TestCredentialResponse
-	(*SaveStateBackendResponse)(nil),   // 22: aether.platform.v1.admin.SaveStateBackendResponse
-	(*ListStateBackendsResponse)(nil),  // 23: aether.platform.v1.admin.ListStateBackendsResponse
-	(*DeleteStateBackendResponse)(nil), // 24: aether.platform.v1.admin.DeleteStateBackendResponse
-	(*SaveModuleSourceResponse)(nil),   // 25: aether.platform.v1.admin.SaveModuleSourceResponse
-	(*ListModuleSourcesResponse)(nil),  // 26: aether.platform.v1.admin.ListModuleSourcesResponse
-	(*SaveWorkspaceResponse)(nil),      // 27: aether.platform.v1.admin.SaveWorkspaceResponse
-	(*CreateTeamResponse)(nil),         // 28: aether.platform.v1.admin.CreateTeamResponse
-	(*ListTeamsResponse)(nil),          // 29: aether.platform.v1.admin.ListTeamsResponse
-	(*SaveCloudAccountResponse)(nil),   // 30: aether.platform.v1.admin.SaveCloudAccountResponse
-	(*ListCloudAccountsResponse)(nil),  // 31: aether.platform.v1.admin.ListCloudAccountsResponse
-	(*DeleteCloudAccountResponse)(nil), // 32: aether.platform.v1.admin.DeleteCloudAccountResponse
-	(*SaveTeamGrantResponse)(nil),      // 33: aether.platform.v1.admin.SaveTeamGrantResponse
-	(*ListTeamGrantsResponse)(nil),     // 34: aether.platform.v1.admin.ListTeamGrantsResponse
-	(*DeleteTeamGrantResponse)(nil),    // 35: aether.platform.v1.admin.DeleteTeamGrantResponse
+	(*DeleteModuleSourceRequest)(nil),  // 9: aether.platform.v1.admin.DeleteModuleSourceRequest
+	(*SaveWorkspaceRequest)(nil),       // 10: aether.platform.v1.admin.SaveWorkspaceRequest
+	(*GetWorkspaceRequest)(nil),        // 11: aether.platform.v1.admin.GetWorkspaceRequest
+	(*CreateTeamRequest)(nil),          // 12: aether.platform.v1.admin.CreateTeamRequest
+	(*ListTeamsRequest)(nil),           // 13: aether.platform.v1.admin.ListTeamsRequest
+	(*SaveCloudAccountRequest)(nil),    // 14: aether.platform.v1.admin.SaveCloudAccountRequest
+	(*ListCloudAccountsRequest)(nil),   // 15: aether.platform.v1.admin.ListCloudAccountsRequest
+	(*DeleteCloudAccountRequest)(nil),  // 16: aether.platform.v1.admin.DeleteCloudAccountRequest
+	(*SaveTeamGrantRequest)(nil),       // 17: aether.platform.v1.admin.SaveTeamGrantRequest
+	(*ListTeamGrantsRequest)(nil),      // 18: aether.platform.v1.admin.ListTeamGrantsRequest
+	(*DeleteTeamGrantRequest)(nil),     // 19: aether.platform.v1.admin.DeleteTeamGrantRequest
+	(*CreateCredentialResponse)(nil),   // 20: aether.platform.v1.admin.CreateCredentialResponse
+	(*ListCredentialsResponse)(nil),    // 21: aether.platform.v1.admin.ListCredentialsResponse
+	(*DeleteCredentialResponse)(nil),   // 22: aether.platform.v1.admin.DeleteCredentialResponse
+	(*TestCredentialResponse)(nil),     // 23: aether.platform.v1.admin.TestCredentialResponse
+	(*SaveStateBackendResponse)(nil),   // 24: aether.platform.v1.admin.SaveStateBackendResponse
+	(*ListStateBackendsResponse)(nil),  // 25: aether.platform.v1.admin.ListStateBackendsResponse
+	(*DeleteStateBackendResponse)(nil), // 26: aether.platform.v1.admin.DeleteStateBackendResponse
+	(*SaveModuleSourceResponse)(nil),   // 27: aether.platform.v1.admin.SaveModuleSourceResponse
+	(*ListModuleSourcesResponse)(nil),  // 28: aether.platform.v1.admin.ListModuleSourcesResponse
+	(*DeleteModuleSourceResponse)(nil), // 29: aether.platform.v1.admin.DeleteModuleSourceResponse
+	(*SaveWorkspaceResponse)(nil),      // 30: aether.platform.v1.admin.SaveWorkspaceResponse
+	(*GetWorkspaceResponse)(nil),       // 31: aether.platform.v1.admin.GetWorkspaceResponse
+	(*CreateTeamResponse)(nil),         // 32: aether.platform.v1.admin.CreateTeamResponse
+	(*ListTeamsResponse)(nil),          // 33: aether.platform.v1.admin.ListTeamsResponse
+	(*SaveCloudAccountResponse)(nil),   // 34: aether.platform.v1.admin.SaveCloudAccountResponse
+	(*ListCloudAccountsResponse)(nil),  // 35: aether.platform.v1.admin.ListCloudAccountsResponse
+	(*DeleteCloudAccountResponse)(nil), // 36: aether.platform.v1.admin.DeleteCloudAccountResponse
+	(*SaveTeamGrantResponse)(nil),      // 37: aether.platform.v1.admin.SaveTeamGrantResponse
+	(*ListTeamGrantsResponse)(nil),     // 38: aether.platform.v1.admin.ListTeamGrantsResponse
+	(*DeleteTeamGrantResponse)(nil),    // 39: aether.platform.v1.admin.DeleteTeamGrantResponse
 }
 var file_platform_v1_admin_srv_proto_depIdxs = []int32{
 	0,  // 0: aether.platform.v1.admin.AdminService.CreateCredential:input_type -> aether.platform.v1.admin.CreateCredentialRequest
@@ -94,35 +100,39 @@ var file_platform_v1_admin_srv_proto_depIdxs = []int32{
 	6,  // 6: aether.platform.v1.admin.AdminService.DeleteStateBackend:input_type -> aether.platform.v1.admin.DeleteStateBackendRequest
 	7,  // 7: aether.platform.v1.admin.AdminService.SaveModuleSource:input_type -> aether.platform.v1.admin.SaveModuleSourceRequest
 	8,  // 8: aether.platform.v1.admin.AdminService.ListModuleSources:input_type -> aether.platform.v1.admin.ListModuleSourcesRequest
-	9,  // 9: aether.platform.v1.admin.AdminService.SaveWorkspace:input_type -> aether.platform.v1.admin.SaveWorkspaceRequest
-	10, // 10: aether.platform.v1.admin.AdminService.CreateTeam:input_type -> aether.platform.v1.admin.CreateTeamRequest
-	11, // 11: aether.platform.v1.admin.AdminService.ListTeams:input_type -> aether.platform.v1.admin.ListTeamsRequest
-	12, // 12: aether.platform.v1.admin.AdminService.SaveCloudAccount:input_type -> aether.platform.v1.admin.SaveCloudAccountRequest
-	13, // 13: aether.platform.v1.admin.AdminService.ListCloudAccounts:input_type -> aether.platform.v1.admin.ListCloudAccountsRequest
-	14, // 14: aether.platform.v1.admin.AdminService.DeleteCloudAccount:input_type -> aether.platform.v1.admin.DeleteCloudAccountRequest
-	15, // 15: aether.platform.v1.admin.AdminService.SaveTeamGrant:input_type -> aether.platform.v1.admin.SaveTeamGrantRequest
-	16, // 16: aether.platform.v1.admin.AdminService.ListTeamGrants:input_type -> aether.platform.v1.admin.ListTeamGrantsRequest
-	17, // 17: aether.platform.v1.admin.AdminService.DeleteTeamGrant:input_type -> aether.platform.v1.admin.DeleteTeamGrantRequest
-	18, // 18: aether.platform.v1.admin.AdminService.CreateCredential:output_type -> aether.platform.v1.admin.CreateCredentialResponse
-	19, // 19: aether.platform.v1.admin.AdminService.ListCredentials:output_type -> aether.platform.v1.admin.ListCredentialsResponse
-	20, // 20: aether.platform.v1.admin.AdminService.DeleteCredential:output_type -> aether.platform.v1.admin.DeleteCredentialResponse
-	21, // 21: aether.platform.v1.admin.AdminService.TestCredential:output_type -> aether.platform.v1.admin.TestCredentialResponse
-	22, // 22: aether.platform.v1.admin.AdminService.SaveStateBackend:output_type -> aether.platform.v1.admin.SaveStateBackendResponse
-	23, // 23: aether.platform.v1.admin.AdminService.ListStateBackends:output_type -> aether.platform.v1.admin.ListStateBackendsResponse
-	24, // 24: aether.platform.v1.admin.AdminService.DeleteStateBackend:output_type -> aether.platform.v1.admin.DeleteStateBackendResponse
-	25, // 25: aether.platform.v1.admin.AdminService.SaveModuleSource:output_type -> aether.platform.v1.admin.SaveModuleSourceResponse
-	26, // 26: aether.platform.v1.admin.AdminService.ListModuleSources:output_type -> aether.platform.v1.admin.ListModuleSourcesResponse
-	27, // 27: aether.platform.v1.admin.AdminService.SaveWorkspace:output_type -> aether.platform.v1.admin.SaveWorkspaceResponse
-	28, // 28: aether.platform.v1.admin.AdminService.CreateTeam:output_type -> aether.platform.v1.admin.CreateTeamResponse
-	29, // 29: aether.platform.v1.admin.AdminService.ListTeams:output_type -> aether.platform.v1.admin.ListTeamsResponse
-	30, // 30: aether.platform.v1.admin.AdminService.SaveCloudAccount:output_type -> aether.platform.v1.admin.SaveCloudAccountResponse
-	31, // 31: aether.platform.v1.admin.AdminService.ListCloudAccounts:output_type -> aether.platform.v1.admin.ListCloudAccountsResponse
-	32, // 32: aether.platform.v1.admin.AdminService.DeleteCloudAccount:output_type -> aether.platform.v1.admin.DeleteCloudAccountResponse
-	33, // 33: aether.platform.v1.admin.AdminService.SaveTeamGrant:output_type -> aether.platform.v1.admin.SaveTeamGrantResponse
-	34, // 34: aether.platform.v1.admin.AdminService.ListTeamGrants:output_type -> aether.platform.v1.admin.ListTeamGrantsResponse
-	35, // 35: aether.platform.v1.admin.AdminService.DeleteTeamGrant:output_type -> aether.platform.v1.admin.DeleteTeamGrantResponse
-	18, // [18:36] is the sub-list for method output_type
-	0,  // [0:18] is the sub-list for method input_type
+	9,  // 9: aether.platform.v1.admin.AdminService.DeleteModuleSource:input_type -> aether.platform.v1.admin.DeleteModuleSourceRequest
+	10, // 10: aether.platform.v1.admin.AdminService.SaveWorkspace:input_type -> aether.platform.v1.admin.SaveWorkspaceRequest
+	11, // 11: aether.platform.v1.admin.AdminService.GetWorkspace:input_type -> aether.platform.v1.admin.GetWorkspaceRequest
+	12, // 12: aether.platform.v1.admin.AdminService.CreateTeam:input_type -> aether.platform.v1.admin.CreateTeamRequest
+	13, // 13: aether.platform.v1.admin.AdminService.ListTeams:input_type -> aether.platform.v1.admin.ListTeamsRequest
+	14, // 14: aether.platform.v1.admin.AdminService.SaveCloudAccount:input_type -> aether.platform.v1.admin.SaveCloudAccountRequest
+	15, // 15: aether.platform.v1.admin.AdminService.ListCloudAccounts:input_type -> aether.platform.v1.admin.ListCloudAccountsRequest
+	16, // 16: aether.platform.v1.admin.AdminService.DeleteCloudAccount:input_type -> aether.platform.v1.admin.DeleteCloudAccountRequest
+	17, // 17: aether.platform.v1.admin.AdminService.SaveTeamGrant:input_type -> aether.platform.v1.admin.SaveTeamGrantRequest
+	18, // 18: aether.platform.v1.admin.AdminService.ListTeamGrants:input_type -> aether.platform.v1.admin.ListTeamGrantsRequest
+	19, // 19: aether.platform.v1.admin.AdminService.DeleteTeamGrant:input_type -> aether.platform.v1.admin.DeleteTeamGrantRequest
+	20, // 20: aether.platform.v1.admin.AdminService.CreateCredential:output_type -> aether.platform.v1.admin.CreateCredentialResponse
+	21, // 21: aether.platform.v1.admin.AdminService.ListCredentials:output_type -> aether.platform.v1.admin.ListCredentialsResponse
+	22, // 22: aether.platform.v1.admin.AdminService.DeleteCredential:output_type -> aether.platform.v1.admin.DeleteCredentialResponse
+	23, // 23: aether.platform.v1.admin.AdminService.TestCredential:output_type -> aether.platform.v1.admin.TestCredentialResponse
+	24, // 24: aether.platform.v1.admin.AdminService.SaveStateBackend:output_type -> aether.platform.v1.admin.SaveStateBackendResponse
+	25, // 25: aether.platform.v1.admin.AdminService.ListStateBackends:output_type -> aether.platform.v1.admin.ListStateBackendsResponse
+	26, // 26: aether.platform.v1.admin.AdminService.DeleteStateBackend:output_type -> aether.platform.v1.admin.DeleteStateBackendResponse
+	27, // 27: aether.platform.v1.admin.AdminService.SaveModuleSource:output_type -> aether.platform.v1.admin.SaveModuleSourceResponse
+	28, // 28: aether.platform.v1.admin.AdminService.ListModuleSources:output_type -> aether.platform.v1.admin.ListModuleSourcesResponse
+	29, // 29: aether.platform.v1.admin.AdminService.DeleteModuleSource:output_type -> aether.platform.v1.admin.DeleteModuleSourceResponse
+	30, // 30: aether.platform.v1.admin.AdminService.SaveWorkspace:output_type -> aether.platform.v1.admin.SaveWorkspaceResponse
+	31, // 31: aether.platform.v1.admin.AdminService.GetWorkspace:output_type -> aether.platform.v1.admin.GetWorkspaceResponse
+	32, // 32: aether.platform.v1.admin.AdminService.CreateTeam:output_type -> aether.platform.v1.admin.CreateTeamResponse
+	33, // 33: aether.platform.v1.admin.AdminService.ListTeams:output_type -> aether.platform.v1.admin.ListTeamsResponse
+	34, // 34: aether.platform.v1.admin.AdminService.SaveCloudAccount:output_type -> aether.platform.v1.admin.SaveCloudAccountResponse
+	35, // 35: aether.platform.v1.admin.AdminService.ListCloudAccounts:output_type -> aether.platform.v1.admin.ListCloudAccountsResponse
+	36, // 36: aether.platform.v1.admin.AdminService.DeleteCloudAccount:output_type -> aether.platform.v1.admin.DeleteCloudAccountResponse
+	37, // 37: aether.platform.v1.admin.AdminService.SaveTeamGrant:output_type -> aether.platform.v1.admin.SaveTeamGrantResponse
+	38, // 38: aether.platform.v1.admin.AdminService.ListTeamGrants:output_type -> aether.platform.v1.admin.ListTeamGrantsResponse
+	39, // 39: aether.platform.v1.admin.AdminService.DeleteTeamGrant:output_type -> aether.platform.v1.admin.DeleteTeamGrantResponse
+	20, // [20:40] is the sub-list for method output_type
+	0,  // [0:20] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name

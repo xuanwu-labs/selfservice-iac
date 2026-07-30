@@ -34,9 +34,11 @@ service AdminService {
   // ---- Module Sources ----
   rpc SaveModuleSource(SaveModuleSourceRequest) returns (SaveModuleSourceResponse);
   rpc ListModuleSources(ListModuleSourcesRequest) returns (ListModuleSourcesResponse);
+  rpc DeleteModuleSource(DeleteModuleSourceRequest) returns (DeleteModuleSourceResponse);
 
   // ---- Workspaces (infra-repo) ----
   rpc SaveWorkspace(SaveWorkspaceRequest) returns (SaveWorkspaceResponse);
+  rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
 
   // ---- Teams ----
   rpc CreateTeam(CreateTeamRequest) returns (CreateTeamResponse);
