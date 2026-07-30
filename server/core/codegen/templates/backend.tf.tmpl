@@ -1,7 +1,48 @@
+{{- /* backend.tf.tmpl — multi-cloud state backend rendering.
+   Supports: s3 (AWS + MinIO), oss (Alibaba Cloud), cos (Tencent Cloud).
+   Per-industry best practices (HashiCorp docs + cloud provider guides):
+     - s3:   bucket + region + key + DynamoDB lock_table + endpoint (MinIO)
+     - oss:  bucket + region + key + prefix + TableStore lock (tablestore_endpoint/tablestore_table)
+     - cos:  bucket + region + key + prefix + encrypt
+   Credentials are NEVER rendered here — injected via env at runtime.
+*/ -}}
 terraform {
-  backend "{{.Backend.Kind}}" {
+  {{- if eq .Backend.Kind "s3"}}
+  backend "s3" {
     bucket = "{{.Backend.Bucket}}"
     region = "{{.Backend.Region}}"
     key    = "{{.StateKey}}"
+    {{- if .Backend.Endpoint}}
+    endpoint = "{{.Backend.Endpoint}}"
+    {{- end}}
+    encrypt = true
+    {{- if .Backend.LockTable}}
+    dynamodb_table = "{{.Backend.LockTable}}"
+    {{- end}}
   }
+  {{- else if eq .Backend.Kind "oss"}}
+  backend "oss" {
+    bucket = "{{.Backend.Bucket}}"
+    region = "{{.Backend.Region}}"
+    key    = "{{.StateKey}}"
+    encrypt = true
+    {{- if .Backend.LockTable}}
+    tablestore_endpoint = "{{.Backend.LockTable}}"
+    tablestore_table   = "terraform-locks"
+    {{- end}}
+  }
+  {{- else if eq .Backend.Kind "cos"}}
+  backend "cos" {
+    bucket = "{{.Backend.Bucket}}"
+    region = "{{.Backend.Region}}"
+    key    = "{{.StateKey}}"
+    encrypt = true
+    acl    = "private"
+  }
+  {{- else}}
+  {{- /* fallback: local backend for dev/testing */}}
+  backend "local" {
+    path = "{{.StateKey}}/terraform.tfstate"
+  }
+  {{- end}}
 }

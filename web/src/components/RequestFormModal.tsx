@@ -54,11 +54,23 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
   const [teams, setTeams] = useState<Team[]>([])
   const [cloudAccounts, setCloudAccounts] = useState<CloudAccount[]>([])
 
-  // Load teams + cloud accounts once.
+  // Load teams once.
   useEffect(() => {
     listTeams().then(setTeams).catch(() => {})
-    listCloudAccounts().then(setCloudAccounts).catch(() => {})
   }, [])
+
+  // W9-5: load cloud accounts FILTERED by the current user's team.
+  // When team is selected in the form, re-fetch only the granted accounts.
+  const watchTeamId = Form.useWatch('teamId', metaForm)
+  useEffect(() => {
+    if (watchTeamId) {
+      // ListCloudAccounts(team_id) returns only accounts the team is granted.
+      listCloudAccounts(watchTeamId).then(setCloudAccounts).catch(() => setCloudAccounts([]))
+    } else {
+      // No team selected yet — show all (or empty).
+      listCloudAccounts().then(setCloudAccounts).catch(() => setCloudAccounts([]))
+    }
+  }, [watchTeamId])
 
   // Load the catalog item detail (with form_schema_json) whenever the target
   // changes / the modal opens.

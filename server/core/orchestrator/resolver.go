@@ -96,10 +96,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	contract.RequiredCore = providersData.RequiredCore
 
 	// 3. state_backends → backend config (default row).
-	var backendKind, backendBucket, backendRegion string
+	var backendKind, backendBucket, backendRegion, backendEndpoint, backendLockTable string
 	_ = r.pool.QueryRow(ctx,
-		`SELECT kind, bucket, region FROM state_backends WHERE is_default = TRUE LIMIT 1`).
-		Scan(&backendKind, &backendBucket, &backendRegion)
+		`SELECT kind, bucket, region, endpoint, lock_table FROM state_backends WHERE is_default = TRUE LIMIT 1`).
+		Scan(&backendKind, &backendBucket, &backendRegion, &backendEndpoint, &backendLockTable)
 
 	// 4. form values.
 	var formValues map[string]any
@@ -144,9 +144,11 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		ModuleSource:  moduleSource,
 		ComponentName: componentSlug,
 		Backend: codegen.BackendConfig{
-			Kind:   backendKind,
-			Bucket: backendBucket,
-			Region: backendRegion,
+			Kind:      backendKind,
+			Bucket:    backendBucket,
+			Region:    backendRegion,
+			Endpoint:  backendEndpoint,
+			LockTable: backendLockTable,
 		},
 		Region:      backendRegion,
 		Dependencies: deps,

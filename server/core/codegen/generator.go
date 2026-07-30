@@ -69,9 +69,11 @@ var tmplCache sync.Map // map[string]*template.Template
 // the state_backends table by the orchestrator (doc 09 §6, design D6) — codegen
 // never hardcodes a bucket name.
 type BackendConfig struct {
-	Kind   string // "s3" (MVP); future "oss", "gcs"
-	Bucket string // state_backends.bucket
-	Region string // state_backends.region
+	Kind      string // "s3" | "oss" | "cos" | "local"
+	Bucket    string // state_backends.bucket
+	Region    string // state_backends.region
+	Endpoint  string // state_backends.endpoint (MinIO/OSS custom endpoint)
+	LockTable string // state_backends.lock_table (DynamoDB / TableStore)
 }
 
 // DependencyRef is one cross-layer upstream dependency. Variables maps a

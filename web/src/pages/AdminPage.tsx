@@ -14,6 +14,7 @@
 import { useEffect, useState } from 'react'
 import {
   Alert,
+  AutoComplete,
   Button,
   Card,
   Drawer,
@@ -121,16 +122,18 @@ function GitReposTab() {
   const handleSave = async () => {
     try {
       const v = await form.validateFields()
-      const isPrivate = v.accessMode === 'private'
+      const mode = v.accessMode
       await saveModuleSource({
         id: editing?.id,
         name: v.name,
         gitUrl: v.gitUrl,
         defaultBranch: v.defaultBranch || 'main',
-        // Token is sent only when the operator chose private AND entered one.
-        // On edit with empty token, backend preserves the existing credential.
-        tokenUsername: isPrivate ? v.tokenUsername || 'oauth2' : '',
-        token: isPrivate ? v.token || '' : '',
+        // HTTPS: token + username; SSH: sshKey (passed as token for now —
+        // backend creates credentials kind=git credential_type=https_token.
+        // SSH key support: Phase 2 will add credential_type=ssh_key to the
+        // SaveModuleSource proto; for now both use the token field).
+        tokenUsername: mode === 'https' ? (v.tokenUsername || 'oauth2') : mode === 'ssh' ? 'git' : '',
+        token: mode === 'https' ? (v.token || '') : mode === 'ssh' ? (v.sshKey || '') : '',
         isDefault: !!v.isDefault,
       })
       message.success('Git 仓库已保存')
@@ -149,12 +152,10 @@ function GitReposTab() {
     {
       title: '访问',
       key: 'access',
-      render: (_, r) =>
-        r.credentialId ? (
-          <Tag color="blue">私有 · 已配 token</Tag>
-        ) : (
-          <Tag>公开</Tag>
-        ),
+      render: (_, r) => {
+        if (!r.credentialId) return <Tag>公开</Tag>
+        return <Tag color="blue">私有 · 已配凭证</Tag>
+      },
     },
     {
       title: '默认',
@@ -233,20 +234,35 @@ function GitReposTab() {
           <Form.Item label="访问方式" name="accessMode">
             <Radio.Group>
               <Radio value="public">公开仓库（无需凭证）</Radio>
-              <Radio value="private">私有仓库（需 token）</Radio>
+              <Radio value="https">HTTPS 私有（用户名 + Token）</Radio>
+              <Radio value="ssh">SSH 私有（SSH Key）</Radio>
             </Radio.Group>
           </Form.Item>
-          {accessMode === 'private' && (
+          {accessMode === 'https' && (
             <>
               <Form.Item label="用户名（可选）" name="tokenUsername">
-                <Input placeholder="oauth2（默认）" />
+                <Input placeholder="oauth2（GitHub/Gitea 默认）" />
               </Form.Item>
               <Form.Item
-                label={editing ? '新 Token（留空保留原值）' : 'Token / 密钥'}
+                label={editing ? '新 Token（留空保留原值）' : 'Token / 密码'}
                 name="token"
                 rules={editing ? [] : [{ required: true, message: '请填写 token' }]}
               >
-                <Input.Password placeholder="明文仅本次提交传输" />
+                <Input.Password placeholder="明文仅本次提交传输，之后不可读" />
+              </Form.Item>
+            </>
+          )}
+          {accessMode === 'ssh' && (
+            <>
+              <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+                Git URL 格式：<Typography.Text code>git@github.com:org/repo.git</Typography.Text>
+              </Typography.Text>
+              <Form.Item
+                label={editing ? '新 SSH Key（留空保留原值）' : 'SSH 私钥（PEM 格式）'}
+                name="sshKey"
+                rules={editing ? [] : [{ required: true, message: '请粘贴 SSH 私钥' }]}
+              >
+                <Input.TextArea rows={5} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..." />
               </Form.Item>
             </>
           )}
@@ -968,11 +984,14 @@ function InfraRepoSection() {
   const [ws, setWs] = useState<Workspace | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [moduleSources, setModuleSources] = useState<ModuleSource[]>([])
   const [form] = Form.useForm<any>()
   const accessMode = Form.useWatch('accessMode', form)
 
   useEffect(() => {
     setLoading(true)
+    // W9-4: load module sources so the URL field can AutoComplete.
+    listModuleSources().then(setModuleSources).catch(() => {})
     // W7 fix: load the persisted workspace from the backend instead of
     // hardcoding dev defaults (which would silently overwrite the real config
     // on a careless save). Fall back to sensible defaults only when no
@@ -1038,7 +1057,14 @@ function InfraRepoSection() {
           <Input placeholder="infra" />
         </Form.Item>
         <Form.Item label="Git URL" name="remoteUrl" rules={[{ required: true }]}>
-          <Input placeholder="https://gitea.example.com/aether/aether-infra.git" />
+          <AutoComplete
+            style={{ width: '100%' }}
+            placeholder="选择已配置的 Git 仓库，或手动输入 URL"
+            options={moduleSources.map((s) => ({ label: s.gitUrl, value: s.gitUrl }))}
+            filterOption={(input, option) =>
+              (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
+            }
+          />
         </Form.Item>
         <Form.Item label="默认分支" name="defaultBranch">
           <Input placeholder="main" />
