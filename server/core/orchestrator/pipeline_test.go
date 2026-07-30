@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 )
 
 // --- Fakes ----------------------------------------------------------------
@@ -45,23 +46,29 @@ type fakeTerramateRunner struct {
 	mu          sync.Mutex
 	planCalls   int
 	applyCalls  int
-	planResult  PlanResult
+	planResult  *terramate.PlanArtifact
 	planErr     error
-	applyResult ApplyResult
+	applyResult *terramate.ApplyOutput
 	applyErr    error
 }
 
-func (f *fakeTerramateRunner) RunPlan(_ context.Context, _ string, _ []string) (PlanResult, error) {
+func (f *fakeTerramateRunner) RunPlan(_ context.Context, _ string, _ *terramate.PlanCtx) (*terramate.PlanArtifact, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.planCalls++
+	if f.planResult == nil {
+		f.planResult = &terramate.PlanArtifact{PlanFile: "plan.tfplan", PlanHash: "abc"}
+	}
 	return f.planResult, f.planErr
 }
 
-func (f *fakeTerramateRunner) RunApplySavedPlan(_ context.Context, _ string, _ string) (ApplyResult, error) {
+func (f *fakeTerramateRunner) RunApply(_ context.Context, _ string, _ string, _ *terramate.PlanCtx) (*terramate.ApplyOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.applyCalls++
+	if f.applyResult == nil {
+		f.applyResult = &terramate.ApplyOutput{ExitCode: 0}
+	}
 	return f.applyResult, f.applyErr
 }
 
@@ -83,6 +90,10 @@ func (f *fakeWorkspaceManager) WriteFiles(_ context.Context, _ int64, files code
 		return "", f.err
 	}
 	return f.commitSHA, nil
+}
+
+func (f *fakeWorkspaceManager) CheckoutCommit(_ context.Context, _ int64, _ string) (string, error) {
+	return "/tmp/fake-workdir", nil
 }
 
 // fakeDecisionRecorder captures approval decisions made by ApprovalService.
@@ -141,6 +152,16 @@ func (s *memRequestStore) UpdateStatus(_ context.Context, _ int64, status string
 	return nil
 }
 
+func (s *memRequestStore) UpdatePinnedCommit(_ context.Context, _ int64, commitSHA string, version int32) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.req.Version != version {
+		return errors.New("optimistic lock mismatch")
+	}
+	s.req.PinnedCommit = &commitSHA
+	return nil
+}
+
 // newTestPipeline assembles a Pipeline with fakes and returns the fakes alongside
 // so a test can assert on their state after Execute runs.
 func newTestPipeline(initialStatus string) (*Pipeline, *fakeCodeGenerator, *fakeTerramateRunner, *fakeWorkspaceManager, *memRequestStore, *MemEventRecorder) {
@@ -150,7 +171,7 @@ func newTestPipeline(initialStatus string) (*Pipeline, *fakeCodeGenerator, *fake
 	store := &memRequestStore{req: Request{ID: 1, Status: initialStatus, Version: 1}}
 	rec := &MemEventRecorder{}
 	logger := NewEventLogger(rec)
-	p := NewPipeline(cg, tr, ws, store, logger)
+	p := NewPipeline(cg, tr, ws, store, logger, nil, nil, nil)
 	return p, cg, tr, ws, store, rec
 }
 
@@ -180,7 +201,7 @@ func TestPipeline_SubmittedToPlanReady(t *testing.T) {
 		t.Errorf("terramate.RunPlan called %d times, want 1", tr.planCalls)
 	}
 	if tr.applyCalls != 0 {
-		t.Errorf("terramate.RunApplySavedPlan called %d times, want 0 (no approval yet)", tr.applyCalls)
+		t.Errorf("terramate.RunApply called %d times, want 0 (no approval yet)", tr.applyCalls)
 	}
 	// 4 transitions: submit, gen_done, plan_done, request_approval.
 	if got := rec.Count(); got != 4 {
@@ -201,7 +222,7 @@ func TestPipeline_ApplyAfterApproval(t *testing.T) {
 		t.Errorf("final status = %q, want %q", got, StatusSucceeded)
 	}
 	if tr.applyCalls != 1 {
-		t.Errorf("terramate.RunApplySavedPlan called %d times, want 1", tr.applyCalls)
+		t.Errorf("terramate.RunApply called %d times, want 1", tr.applyCalls)
 	}
 	// 2 transitions: apply_done, reconcile_done.
 	if got := rec.Count(); got != 2 {
@@ -270,7 +291,7 @@ func TestPipeline_PlanFails(t *testing.T) {
 // transitions to failed_retryable (transient, retryable).
 func TestPipeline_ApplyTransientFail(t *testing.T) {
 	p, _, tr, _, store, _ := newTestPipeline(StatusApplying)
-	tr.applyResult = ApplyResult{ExitCode: 1, Stderr: "rate limited"}
+	tr.applyResult = &terramate.ApplyOutput{ExitCode: 1, Stderr: "rate limited"}
 	tr.applyErr = errors.New("exit status 1")
 
 	if err := p.Execute(context.Background(), 1); err == nil {

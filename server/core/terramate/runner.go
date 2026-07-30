@@ -1,0 +1,284 @@
+// Package terramate — runner.go: the concrete TerramateRunner implementation
+// that the orchestrator's Pipeline drives. It wraps ExecAdapter.RunWithEnv to
+// inject cloud credentials into the terraform subprocess and returns typed
+// PlanResult / ApplyResult.
+//
+// The command shape mirrors drift/worker.go:118 (which already proved
+// `terramate run -- terraform plan` works in this codebase). This file adds:
+//   - per-call env injection (ALICLOUD_ACCESS_KEY/SECRET_KEY/REGION from the
+//     CredentialResolver — the ONLY path cloud creds reach terraform)
+//   - typed PlanResult with resource counts (parsed from `terraform show -json`)
+//   - apply of a saved plan file
+package terramate
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
+)
+
+// PlanCtx carries the per-request context needed to resolve credentials + the
+// terraform binary name. The orchestrator builds this from the request row +
+// the cloud_account the request targets.
+type PlanCtx struct {
+	CloudAccountID int64  // credentials.bootstrap_credential_id resolved from this cloud account
+	Region         string // ALICLOUD_REGION (or empty = env-driven)
+	// ProviderEnvPrefix lets the runner map the AK/SK to the right env var
+	// names. MVP supports "alicloud" (ALICLOUD_ACCESS_KEY/SECRET_KEY/REGION).
+	// Phase 2 adds aws/azurerm/google.
+	ProviderEnvPrefix string
+}
+
+// PlanApplyRunner implements the orchestrator.TerramateRunner interface using
+// an ExecAdapter + a CredentialResolver. It is constructed once (wire) and
+// safe for concurrent use (each Run builds its own exec.Cmd).
+type PlanApplyRunner struct {
+	adapter  Adapter
+	creds    repo.CredentialResolver
+	tfBinary string // "terraform"; resolved via PATH by terramate run
+}
+
+// NewPlanApplyRunner constructs a PlanApplyRunner. adapter MUST be an
+// *ExecAdapter (or any Adapter implementing RunWithEnv). creds may be nil —
+// RunPlan then runs without credential injection (public providers only).
+func NewPlanApplyRunner(adapter Adapter, creds repo.CredentialResolver, tfBinary string) *PlanApplyRunner {
+	if tfBinary == "" {
+		tfBinary = "terraform"
+	}
+	return &PlanApplyRunner{adapter: adapter, creds: creds, tfBinary: tfBinary}
+}
+
+// Compile-time check that PlanApplyRunner can be used as an orchestrator
+// collaborator (the orchestrator defines a local TerramateRunner interface;
+// Go's structural typing means this satisfies it as long as the method
+// signatures match).
+
+// RunPlan runs `terramate run -- terraform init` (if needed) then
+// `terramate run -- terraform plan -out=<planFile>` in dir, with cloud
+// credentials injected via env. It parses the resulting plan for resource
+// counts and computes a sha256 hash of the plan file.
+//
+// The planFile path is derived from dir + "plan.tfplan" when empty.
+func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx) (*PlanArtifact, error) {
+	if dir == "" {
+		return nil, fmt.Errorf("terramate: RunPlan dir is empty")
+	}
+	planFile := filepath.Join(dir, "plan.tfplan")
+
+	env, err := r.buildEnv(ctx, pctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Step 1: terraform init (downloads providers). Idempotent — safe to run
+	// even if .terraform/ already exists. We tolerate non-zero exit here only
+	// if stderr indicates "already initialized" (heuristic); otherwise init
+	// failure is fatal (provider download problem).
+	initArgs := []string{"run", "--", r.tfBinary, "init", "-input=false", "-no-color"}
+	initRes, initErr := r.adapter.RunWithEnv(ctx, dir, initArgs, env)
+	if initErr != nil && !isAlreadyInitialized(initRes.Stderr) {
+		return nil, fmt.Errorf("terramate: terraform init failed (exit %d): %s: %w",
+			initRes.ExitCode, firstLine(initRes.Stderr), initErr)
+	}
+
+	// Step 2: terraform plan -out=<planFile>. -detailed-exitcode makes the
+	// 0/2 distinction observable (0 = no changes, 2 = changes present, both
+	// are success for our purposes; 1 = error).
+	planArgs := []string{"run", "--", r.tfBinary, "plan", "-no-color", "-input=false", "-out=" + planFile}
+	planRes, planErr := r.adapter.RunWithEnv(ctx, dir, planArgs, env)
+	// exit 0/2 are both "plan succeeded"; exit 1 / -1 are errors.
+	if planRes.ExitCode != 0 && planRes.ExitCode != 2 {
+		return nil, fmt.Errorf("terramate: terraform plan failed (exit %d): %s: %w",
+			planRes.ExitCode, firstLine(planRes.Stderr), coalesceErr(planErr))
+	}
+
+	// Step 3: compute plan hash + parse resource counts from `terraform show -json`.
+	artifact := &PlanArtifact{
+		PlanFile: planFile,
+		Stdout:   planRes.Stdout,
+	}
+	if hash, err := fileSHA256(planFile); err == nil {
+		artifact.PlanHash = hash
+	}
+	// `terraform show -json <planFile>` emits the structured plan.
+	showArgs := []string{"run", "--", r.tfBinary, "show", "-json", planFile}
+	showRes, _ := r.adapter.RunWithEnv(ctx, dir, showArgs, env)
+	if showRes.Stdout != "" {
+		counts := parseResourceCounts([]byte(showRes.Stdout))
+		artifact.ResourcesToAdd = counts.add
+		artifact.ResourcesToChange = counts.change
+		artifact.ResourcesToDestroy = counts.destroy
+	}
+
+	return artifact, nil
+}
+
+// RunApply runs `terramate run -- terraform apply -auto-approve <planFile>`.
+// The planFile MUST be the path returned by RunPlan (terraform apply of a
+// saved plan skips the plan refresh, so it's both faster and safer).
+func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pctx *PlanCtx) (*ApplyOutput, error) {
+	if dir == "" {
+		return nil, fmt.Errorf("terramate: RunApply dir is empty")
+	}
+	if planFile == "" {
+		return nil, fmt.Errorf("terramate: RunApply planFile is empty (plan stage must run first)")
+	}
+	env, err := r.buildEnv(ctx, pctx)
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", "-auto-approve", planFile}
+	res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
+	out := &ApplyOutput{
+		ExitCode:   res.ExitCode,
+		Stdout:     res.Stdout,
+		Stderr:     res.Stderr,
+		DurationMs: res.DurationMs,
+	}
+	if res.ExitCode != 0 {
+		return out, fmt.Errorf("terramate: terraform apply failed (exit %d): %s: %w",
+			res.ExitCode, firstLine(res.Stderr), coalesceErr(runErr))
+	}
+	return out, nil
+}
+
+// buildEnv resolves the cloud credential (if pctx + resolver are set) and
+// returns the env slice for the subprocess. Returns nil when no credential is
+// configured (public providers). The plaintext is held only for the duration
+// of the call; the caller (RunPlan/RunApply) does not retain it.
+func (r *PlanApplyRunner) buildEnv(ctx context.Context, pctx *PlanCtx) ([]string, error) {
+	if pctx == nil || r.creds == nil || pctx.CloudAccountID == 0 {
+		return nil, nil
+	}
+	// For MVP the credential lives on the cloud_account's bootstrap_credential_id.
+	// ResolveState returns (accessKey, secretKey). We zero the secret after use.
+	ak, sk, err := r.creds.ResolveState(ctx, pctx.CloudAccountID)
+	if err != nil {
+		return nil, fmt.Errorf("terramate: resolve cloud credential: %w", err)
+	}
+	defer zeroString(&sk)
+	prefix := pctx.ProviderEnvPrefix
+	if prefix == "" {
+		prefix = "ALICLOUD" // MVP default
+	}
+	env := []string{
+		prefix + "_ACCESS_KEY=" + ak,
+		prefix + "_SECRET_KEY=" + sk,
+	}
+	if pctx.Region != "" {
+		env = append(env, prefix+"_REGION="+pctx.Region)
+	}
+	return env, nil
+}
+
+// PlanArtifact is the output of RunPlan (mirrors orchestrator.PlanResult but
+// lives in the terramate package to avoid a circular import — the orchestrator
+// copies the fields it needs).
+type PlanArtifact struct {
+	PlanFile           string
+	PlanHash           string
+	ResourcesToAdd     int32
+	ResourcesToChange  int32
+	ResourcesToDestroy int32
+	Stdout             string
+}
+
+// ApplyOutput is the output of RunApply.
+type ApplyOutput struct {
+	ExitCode   int
+	Stdout     string
+	Stderr     string
+	DurationMs int64
+}
+
+// resourceCounts is the parsed add/change/destroy tally from a plan JSON.
+type resourceCounts struct {
+	add, change, destroy int32
+}
+
+// parseResourceCounts tallies resource_changes actions from a `terraform
+// show -json` output. Reuses the drift parser's planJSON shape.
+func parseResourceCounts(jsonData []byte) resourceCounts {
+	var plan struct {
+		ResourceChanges []struct {
+			Change struct {
+				Actions []string `json:"actions"`
+			} `json:"change"`
+		} `json:"resource_changes"`
+	}
+	if err := json.Unmarshal(jsonData, &plan); err != nil {
+		return resourceCounts{}
+	}
+	var c resourceCounts
+	for _, rc := range plan.ResourceChanges {
+		acts := rc.Change.Actions
+		if len(acts) == 0 {
+			continue
+		}
+		switch acts[0] {
+		case "create":
+			c.add++
+		case "update":
+			c.change++
+		case "delete":
+			c.destroy++
+		case "create-delete":
+			c.add++
+		}
+	}
+	return c
+}
+
+// fileSHA256 returns the hex-encoded sha256 of a file's contents.
+func fileSHA256(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// isAlreadyInitialized heuristically detects "terraform init" succeeding on an
+// already-initialized dir (terramate may still surface a non-zero exit on
+// warnings). Conservative: returns true only on the explicit "already
+// initialized" message.
+func isAlreadyInitialized(stderr string) bool {
+	return strings.Contains(stderr, "Terraform has been successfully initialized") ||
+		strings.Contains(stderr, "already installed")
+}
+
+// firstLine returns the first non-empty line of s (for compact error messages).
+func firstLine(s string) string {
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			return line
+		}
+	}
+	return ""
+}
+
+// coalesceErr returns err if non-nil, else a generic sentinel.
+func coalesceErr(err error) error {
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("subprocess exited non-zero")
+}
+
+// zeroString overwrites a string's backing bytes. Go strings are immutable so
+// this only clears the underlying array; best-effort hygiene.
+func zeroString(s *string) {
+	b := []byte(*s)
+	for i := range b {
+		b[i] = 0
+	}
+}

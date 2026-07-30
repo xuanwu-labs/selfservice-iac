@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -25,9 +26,23 @@ func NewExecAdapter(binaryPath string) *ExecAdapter {
 }
 
 // Run executes the terramate binary with the given args in dir.
+// It inherits the process environment (no extra env injection). Equivalent to
+// RunWithEnv(ctx, dir, args, nil).
 func (a *ExecAdapter) Run(ctx context.Context, dir string, args []string) (RunResult, error) {
+	return a.RunWithEnv(ctx, dir, args, nil)
+}
+
+// RunWithEnv executes the terramate binary with the given args + extra env in dir.
+// env is appended to os.Environ() so the child inherits PATH etc. plus the
+// injected credentials (ALICLOUD_ACCESS_KEY/SECRET_KEY/REGION). This is the
+// ONLY path through which cloud credentials reach a terraform subprocess —
+// they MUST NOT be rendered into HCL or committed to git (doc 06 §5).
+func (a *ExecAdapter) RunWithEnv(ctx context.Context, dir string, args []string, env []string) (RunResult, error) {
 	cmd := exec.CommandContext(ctx, a.binaryPath, args...)
 	cmd.Dir = dir // D29: run in stack directory
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

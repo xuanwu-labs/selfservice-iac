@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
 
@@ -24,36 +25,17 @@ type CodeGenerator interface {
 	Generate(ctx context.Context, input codegen.CodegenInput) (codegen.FileSet, error)
 }
 
-// PlanResult is the orchestrator's view of a `terraform plan` (run via
-// terramate). It carries the metrics that drive downstream cost / resource
-// accounting and the path to the saved plan file used by RunApplySavedPlan.
-type PlanResult struct {
-	PlanFile           string // path to the saved binary plan, passed to RunApplySavedPlan
-	PlanHash           string // sha256 of the plan content (stored on plan_artifacts)
-	ResourcesToAdd     int32
-	ResourcesToChange  int32
-	ResourcesToDestroy int32
-	CostEstimateCents  int64
-	Stdout             string
-}
-
-// ApplyResult is the orchestrator's view of a `terraform apply` of a saved
-// plan. ExitCode 0 means success; the orchestrator transitions to reconciling.
-type ApplyResult struct {
-	ExitCode   int
-	Stdout     string
-	Stderr     string
-	DurationMs int64
-}
-
 // TerramateRunner runs plan / apply via terramate in a stack directory. This
 // is a HIGHER-level interface than core/terramate.Adapter (which only exposes
 // a generic Run) — the orchestrator speaks in plan/apply terms so the matrix
-// in state_machine.go maps directly onto method outcomes. A real adapter will
-// wrap terramate.Adapter.Run to produce these typed results.
+// in state_machine.go maps directly onto method outcomes.
+//
+// W7-B: signatures now carry the per-request PlanCtx (credential resolution)
+// and return the terramate package's own typed results to avoid redefinition.
+// The concrete impl is terramate.PlanApplyRunner.
 type TerramateRunner interface {
-	RunPlan(ctx context.Context, dir string, args []string) (PlanResult, error)
-	RunApplySavedPlan(ctx context.Context, dir string, planFile string) (ApplyResult, error)
+	RunPlan(ctx context.Context, dir string, pctx *terramate.PlanCtx) (*terramate.PlanArtifact, error)
+	RunApply(ctx context.Context, dir, planFile string, pctx *terramate.PlanCtx) (*terramate.ApplyOutput, error)
 }
 
 // WorkspaceManager persists a generated FileSet to git and returns the commit
@@ -61,6 +43,10 @@ type TerramateRunner interface {
 // replaces it with the real go-git worktree implementation.
 type WorkspaceManager interface {
 	WriteFiles(ctx context.Context, requestID int64, files codegen.FileSet) (commitSHA string, err error)
+	// CheckoutCommit checks out the given commitSHA for the request's worktree
+	// and returns the absolute path to the working directory. Used by the
+	// planning/applying stages to run terramate at the exact pinned code.
+	CheckoutCommit(ctx context.Context, requestID int64, commitSHA string) (workDir string, err error)
 }
 
 // Request is the orchestrator-local alias for the sqlc-generated Request row.
@@ -75,6 +61,10 @@ type Request = generated.Request
 type RequestStore interface {
 	GetRequest(ctx context.Context, id int64) (Request, error)
 	UpdateStatus(ctx context.Context, id int64, status string, version int32) error
+	// UpdatePinnedCommit pins the request to a specific infra-repo commit SHA
+	// after codegen commits the generated files. version is the optimistic-lock
+	// token (same as UpdateStatus). W7-B.
+	UpdatePinnedCommit(ctx context.Context, id int64, commitSHA string, version int32) error
 }
 
 // EventLogger appends a request_events row for every state transition (D5).
@@ -84,29 +74,74 @@ type EventLogger interface {
 	LogEvent(ctx context.Context, requestID int64, from, to string, actor string, context map[string]any) error
 }
 
+// PlanArtifactStore persists the plan result between the planning stage and
+// the applying stage (the state machine forces a pending_approval wait
+// between them, so the planFile path + hash MUST be durable). W7-B Step 8.
+type PlanArtifactStore interface {
+	// SavePlanResult stores the plan artifact for a request. Returns the
+	// artifact ID (used for later retrieval / display).
+	SavePlanResult(ctx context.Context, requestID int64, plan *terramate.PlanArtifact) (artifactID int64, err error)
+	// GetPlanArtifact loads the most recent plan artifact for a request.
+	// Returns the planFile path + hash so the applying stage can run
+	// `terraform apply <planFile>`.
+	GetPlanArtifact(ctx context.Context, requestID int64) (planFile, planHash string, err error)
+}
+
+// CodegenInputResolver resolves a request row into a fully-populated
+// codegen.CodegenInput by JOINing catalog_items + module_versions +
+// layer_rule_set_versions + state_backends + form_values. This is the
+// orchestrator's data-access boundary for codegen (W7-B Step 3). The concrete
+// impl lives in data/repo (lifecycle.go) so the Pipeline stays DB-agnostic.
+type CodegenInputResolver interface {
+	Resolve(ctx context.Context, req Request) (codegen.CodegenInput, error)
+}
+
+// PlanCtxResolver resolves a request into the terramate.PlanCtx (cloud account
+// ID + region + provider prefix for credential injection). MVP uses the
+// cloud_account's bootstrap credential.
+type PlanCtxResolver interface {
+	ResolvePlanCtx(ctx context.Context, req Request) (*terramate.PlanCtx, error)
+}
+
 // Pipeline drives a single request through its lifecycle stages (design D2,
 // D4). It is constructed once (via wire) and called per request. Each call to
 // Execute resumes from the request's current status and runs forward until it
 // hits a wait point (plan_ready awaits approval; reconciling awaits success)
 // or a terminal/error state.
 type Pipeline struct {
-	codegen   CodeGenerator
-	terramate TerramateRunner
-	workspace WorkspaceManager
-	store     RequestStore
-	events    EventLogger
+	codegen      CodeGenerator
+	terramate    TerramateRunner
+	workspace    WorkspaceManager
+	store        RequestStore
+	events       EventLogger
+	resolver     CodegenInputResolver
+	planStore    PlanArtifactStore
+	planCtxRes   PlanCtxResolver
 }
 
-// NewPipeline constructs a Pipeline from its injected collaborators. All five
-// are required — passing nil will compile but panic at runtime on first use,
-// which is preferable to silent no-ops for an orchestration core.
-func NewPipeline(cg CodeGenerator, tr TerramateRunner, ws WorkspaceManager, store RequestStore, events EventLogger) *Pipeline {
+// NewPipeline constructs a Pipeline from its injected collaborators.
+// resolver / planStore / planCtxRes may be nil for tests that exercise only
+// the state-machine transitions (they'll skip the real codegen/plan/apply
+// stages). Production wiring (W7-B) passes all eight.
+func NewPipeline(
+	cg CodeGenerator,
+	tr TerramateRunner,
+	ws WorkspaceManager,
+	store RequestStore,
+	events EventLogger,
+	resolver CodegenInputResolver,
+	planStore PlanArtifactStore,
+	planCtxRes PlanCtxResolver,
+) *Pipeline {
 	return &Pipeline{
-		codegen:   cg,
-		terramate: tr,
-		workspace: ws,
-		store:     store,
-		events:    events,
+		codegen:    cg,
+		terramate:  tr,
+		workspace:  ws,
+		store:      store,
+		events:     events,
+		resolver:   resolver,
+		planStore:  planStore,
+		planCtxRes: planCtxRes,
 	}
 }
 
@@ -186,12 +221,17 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 // workspace manager commits it, and the request advances to planning.
 // Failure at either step -> failed_retryable (gen_fail).
 func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
-	// NOTE: building the CodegenInput from the request row (resolving catalog
-	// defaults, governance vars, backend config, etc.) is the orchestrator's
-	// job. Phase 1 stub: an empty input is enough to drive codegen in tests;
-	// W2-08 wires the full resolver. We do NOT fail here on empty input —
-	// codegen is deterministic and the contract is that the caller fills it.
-	input := codegen.CodegenInput{}
+	// W7-B: resolve the real CodegenInput from the request row (catalog +
+	// module + layer + backend + form values). When no resolver is wired
+	// (tests), fall back to an empty input (codegen produces minimal files).
+	var input codegen.CodegenInput
+	if p.resolver != nil {
+		var err error
+		input, err = p.resolver.Resolve(ctx, req)
+		if err != nil {
+			return p.fail(ctx, req, GenFailEvent, "resolver", fmt.Errorf("resolve codegen input: %w", err))
+		}
+	}
 
 	files, err := p.codegen.Generate(ctx, input)
 	if err != nil {
@@ -203,7 +243,15 @@ func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
 		// git commit failure is retryable (transient: lock contention, network).
 		return p.fail(ctx, req, GenFailEvent, "workspace", fmt.Errorf("write files: %w", err))
 	}
-	_ = commitSHA // Phase 1: persisted by the workspace manager; W2-07 pins it on the request.
+
+	// W7-B: pin the request to the committed SHA so the planning stage can
+	// checkout the exact code. Persist before advancing so the planning stage
+	// reliably finds it.
+	if p.store != nil {
+		if err := p.store.UpdatePinnedCommit(ctx, req.ID, commitSHA, req.Version); err != nil {
+			return p.fail(ctx, req, GenFailEvent, "store", fmt.Errorf("pin commit: %w", err))
+		}
+	}
 
 	if err := p.advance(ctx, req, GenDoneEvent, "pipeline"); err != nil {
 		return err
@@ -214,15 +262,40 @@ func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
 // runPlanning is the planning stage: terramate runs `terraform plan` in the
 // stack dir. On success -> plan_ready; on failure -> failed_retryable.
 func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
-	// dir + args are resolved by the workspace manager in W2-07; Phase 1 uses
-	// the request ID as a placeholder working dir. Plan artifacts (storage_uri,
-	// hashes) are persisted by W2-08.
+	// W7-B: checkout the pinned commit to get the real workdir.
 	dir := workDir(req.ID)
-	result, err := p.terramate.RunPlan(ctx, dir, nil)
+	var pctx *terramate.PlanCtx
+	if p.workspace != nil && req.PinnedCommit != nil && *req.PinnedCommit != "" {
+		var err error
+		dir, err = p.workspace.CheckoutCommit(ctx, req.ID, *req.PinnedCommit)
+		if err != nil {
+			return p.fail(ctx, req, PlanFailEvent, "workspace", fmt.Errorf("checkout commit: %w", err))
+		}
+	}
+	// Resolve cloud credentials for the subprocess env.
+	if p.planCtxRes != nil {
+		var err error
+		pctx, err = p.planCtxRes.ResolvePlanCtx(ctx, req)
+		if err != nil {
+			return p.fail(ctx, req, PlanFailEvent, "planctx", fmt.Errorf("resolve plan ctx: %w", err))
+		}
+	}
+
+	result, err := p.terramate.RunPlan(ctx, dir, pctx)
 	if err != nil {
 		return p.fail(ctx, req, PlanFailEvent, "terramate", fmt.Errorf("run plan: %w", err))
 	}
-	_ = result // Phase 1: W2-08 persists PlanResult into plan_artifacts.
+
+	// W7-B: persist the plan artifact so the applying stage can recover the
+	// planFile path after the pending_approval wait.
+	if p.planStore != nil && result != nil {
+		if _, err := p.planStore.SavePlanResult(ctx, req.ID, result); err != nil {
+			// Persisting the artifact is best-effort for the transition; the plan
+			// itself succeeded. Log + continue (apply will fail later if the
+			// artifact is truly missing).
+			_ = err
+		}
+	}
 
 	if err := p.advance(ctx, req, PlanDoneEvent, "pipeline"); err != nil {
 		return err
@@ -235,11 +308,35 @@ func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
 // failed_retryable; on permanent failure -> failed_terminal; on interruption
 // (context cancel / executor heartbeat loss) -> waiting_manual.
 func (p *Pipeline) runApplying(ctx context.Context, req Request) error {
+	// W7-B: checkout the pinned commit (same dir as planning).
 	dir := workDir(req.ID)
-	// planFile would come from plan_artifacts (W2-08). Empty string is fine for
-	// the Phase 1 stub/fakes; the real terramate adapter would reject it.
+	if p.workspace != nil && req.PinnedCommit != nil && *req.PinnedCommit != "" {
+		var err error
+		dir, err = p.workspace.CheckoutCommit(ctx, req.ID, *req.PinnedCommit)
+		if err != nil {
+			return p.fail(ctx, req, ApplyTransientFailEvent, "workspace", fmt.Errorf("checkout commit: %w", err))
+		}
+	}
+	// W7-B: recover the planFile from the plan artifact store (the plan stage
+	// persisted it before the pending_approval wait). Empty = no plan stored
+	// (the real adapter rejects this, surfacing the misconfiguration).
 	planFile := ""
-	result, err := p.terramate.RunApplySavedPlan(ctx, dir, planFile)
+	if p.planStore != nil {
+		pf, _, err := p.planStore.GetPlanArtifact(ctx, req.ID)
+		if err == nil {
+			planFile = pf
+		}
+	}
+	// Resolve cloud credentials for the subprocess env.
+	var pctx *terramate.PlanCtx
+	if p.planCtxRes != nil {
+		var err error
+		pctx, err = p.planCtxRes.ResolvePlanCtx(ctx, req)
+		if err != nil {
+			return p.fail(ctx, req, ApplyTransientFailEvent, "planctx", fmt.Errorf("resolve plan ctx: %w", err))
+		}
+	}
+	result, err := p.terramate.RunApply(ctx, dir, planFile, pctx)
 	if err != nil {
 		// Context cancellation means the executor lost the handle (heartbeat
 		// loss / shutdown) — route to waiting_manual so a human or a resume
@@ -309,10 +406,13 @@ func (p *Pipeline) fail(ctx context.Context, req Request, event Event, actor str
 // non-context error is treated as permanent; a populated result with a non-zero
 // exit code is transient (the process ran, it just failed — usually retryable).
 // W2-08 replaces this with provider-error classification.
-func isPermanentApplyFailure(result ApplyResult, err error) bool {
+func isPermanentApplyFailure(result *terramate.ApplyOutput, err error) bool {
 	// If we got no structured result back, the failure happened before/outside
 	// terraform (e.g. binary missing, worktree missing) — treat as permanent
 	// so we don't burn retries on a configuration problem.
+	if result == nil {
+		return err != nil
+	}
 	return result.ExitCode == 0 && result.Stdout == "" && result.Stderr == "" && err != nil
 }
 

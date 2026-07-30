@@ -19,6 +19,10 @@ type Adapter interface {
 	// Run executes a terramate command (e.g. "run --tags env:prod -- terraform plan")
 	// in the given working directory (the stack dir or project root).
 	Run(ctx context.Context, dir string, args []string) (RunResult, error)
+	// RunWithEnv is Run with additional environment variables injected into the
+	// subprocess (e.g. ALICLOUD_ACCESS_KEY/SECRET_KEY for terraform). env is
+	// appended to os.Environ(); nil = same as Run.
+	RunWithEnv(ctx context.Context, dir string, args []string, env []string) (RunResult, error)
 	// Version returns the terramate CLI version string.
 	Version(ctx context.Context) (string, error)
 }
