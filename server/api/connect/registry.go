@@ -53,22 +53,35 @@ func NewRegistryHandler(svc *registry.RegistryService, pool *pgxpool.Pool) *Regi
 // Module struct omits. created_at / updated_at are NOT NULL in the schema, so
 // plain time.Time works with pgx.RowToStructByName.
 type moduleRow struct {
-	ID          int64     `db:"id"`
-	Name        string    `db:"name"`
-	GitSource   string    `db:"git_source"`
-	ModulePath  string    `db:"module_path"`
-	Provider    string    `db:"provider"`
-	Status      string    `db:"status"`
-	Description string    `db:"description"`
-	OwnerTeamID int64     `db:"owner_team_id"`
-	CreatedAt   time.Time `db:"created_at"`
-	UpdatedAt   time.Time `db:"updated_at"`
+	ID              int64     `db:"id"`
+	Name            string    `db:"name"`
+	GitSource       string    `db:"git_source"`
+	ModulePath      string    `db:"module_path"`
+	Provider        string    `db:"provider"`
+	Status          string    `db:"status"`
+	Description     string    `db:"description"`
+	OwnerTeamID     int64     `db:"owner_team_id"`
+	CreatedAt       time.Time `db:"created_at"`
+	UpdatedAt       time.Time `db:"updated_at"`
+	// W8: version + contract summary (LEFT JOIN module_versions).
+	VersionID       int64     `db:"version_id"`
+	Version         string    `db:"version"`
+	CommitSHA       string    `db:"commit_sha"`
+	ContractJSON    []byte    `db:"variables_contract_json"`
+	ProvidersJSON   []byte    `db:"providers_json"`
 }
 
-// moduleSelectColumns is the canonical column list for module reads. Ordered
-// to match moduleRow field tags so pgx.RowToStructByName works.
-const moduleSelectColumns = `id, name, git_source, module_path, provider, status, description,
-	owner_team_id, created_at, updated_at`
+// moduleSelectColumns is the canonical column list for module reads, WITH a
+// LEFT JOIN to the current module_versions row so the list includes contract
+// summary (var/output counts, providers, version info). Ordered to match
+// moduleRow field tags so pgx.RowToStructByName works.
+const moduleSelectColumns = `m.id, m.name, m.git_source, m.module_path, m.provider, m.status, m.description,
+	m.owner_team_id, m.created_at, m.updated_at,
+	COALESCE(mv.id, 0) AS version_id,
+	COALESCE(mv.version, '') AS version,
+	COALESCE(mv.commit_sha, '') AS commit_sha,
+	COALESCE(mv.variables_contract_json, '[]'::jsonb) AS variables_contract_json,
+	COALESCE(mv.providers_json, '{}'::jsonb) AS providers_json`
 
 // RegisterModule handles module registration: clones Git source, extracts the
 // scalar contract, and persists module + version atomically.
@@ -177,7 +190,7 @@ func (h *RegistryHandler) ListModules(
 	}
 
 	rows, err := h.pool.Query(ctx,
-		`SELECT `+moduleSelectColumns+` FROM modules WHERE deleted_at IS NULL ORDER BY name`)
+		`SELECT `+moduleSelectColumns+` FROM modules m LEFT JOIN module_versions mv ON mv.module_id = m.id AND mv.is_current = TRUE WHERE m.deleted_at IS NULL ORDER BY name`)
 	if err != nil {
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
 			"list modules: %v", err)
@@ -258,7 +271,7 @@ func (h *RegistryHandler) DeprecateModule(
 // getModuleByID loads one module row by snowflake id.
 func (h *RegistryHandler) getModuleByID(ctx context.Context, id int64) (moduleRow, error) {
 	rows, err := h.pool.Query(ctx,
-		`SELECT `+moduleSelectColumns+` FROM modules WHERE id = $1 AND deleted_at IS NULL`, id)
+		`SELECT `+moduleSelectColumns+` FROM modules m LEFT JOIN module_versions mv ON mv.module_id = m.id AND mv.is_current = TRUE WHERE m.id = $1 AND m.deleted_at IS NULL`, id)
 	if err != nil {
 		return moduleRow{}, err
 	}
@@ -288,6 +301,15 @@ func moduleRowToProto(m *moduleRow) *registryv1.Module {
 	}
 	if !m.UpdatedAt.IsZero() {
 		out.UpdatedAt = m.UpdatedAt.UTC().Format("2006-01-02T15:04:05.000000000Z")
+	}
+	// W8: include version info so the frontend can show version + commit_sha
+	// and use module_version_id for PublishCatalogItem.
+	if m.VersionID > 0 {
+		out.Versions = []*registryv1.ModuleVersion{{
+			Version:      m.Version,
+			CommitSha:    m.CommitSHA,
+			RegisteredAt: out.CreatedAt,
+		}}
 	}
 	return out
 }

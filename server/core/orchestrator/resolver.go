@@ -67,7 +67,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		commitSHA, gitSource, modulePath string
 	)
 	err = r.pool.QueryRow(ctx,
-		`SELECT mv.variables_contract_json, mv.required_providers_json, mv.commit_sha,
+		`SELECT mv.variables_contract_json, mv.providers_json, mv.commit_sha,
 		        m.git_source, m.module_path
 		 FROM module_versions mv
 		 JOIN modules m ON m.id = mv.module_id

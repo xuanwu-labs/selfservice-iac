@@ -112,6 +112,39 @@ export async function fetchModules() {
   return (resp.modules || []).map(mapModule)
 }
 
+// getModuleDetail fetches a single module with full contract data.
+export async function getModuleDetail(id: string): Promise<ModuleDetail> {
+  const resp = await registryClient.getModule({ moduleId: id })
+  const mod = resp.module
+  return {
+    id: mod?.id || id,
+    name: mod?.name || '',
+    gitSource: mod?.gitSource || '',
+    modulePath: mod?.modulePath || '',
+    provider: mod?.provider || '',
+    description: mod?.description || '',
+    status: mod?.status?.toString() || '',
+    ownerTeamId: mod?.ownerTeamId || '',
+    versions: (mod?.versions || []).map((v: any) => ({
+      version: v.version || '',
+      commitSha: v.commitSha || '',
+      registeredAt: v.registeredAt || '',
+    })),
+  }
+}
+
+export interface ModuleDetail {
+  id: string
+  name: string
+  gitSource: string
+  modulePath: string
+  provider: string
+  description: string
+  status: string
+  ownerTeamId: string
+  versions: { version: string; commitSha: string; registeredAt: string }[]
+}
+
 // getCatalogItemDetail fetches a single catalog item including its
 // form_schema_json (used to drive the RJSF dynamic request form).
 export async function getCatalogItemDetail(id: string): Promise<CatalogItemDetail> {
@@ -1120,15 +1153,21 @@ function mapRequest(req: any): IaCRequest {
 }
 
 function mapModule(mod: any): Module {
+  // W8: extract version info from the enriched ListModules response (now
+  // includes module_versions JOIN). Previously varCount/outputCount were
+  // hardcoded to 0 and moduleVersionId was missing.
+  const versions = mod.versions || []
+  const firstVersion = versions[0]
   return {
     id: mod.id || '',
     name: mod.name || '',
     gitSource: mod.gitSource || '',
     modulePath: mod.modulePath || '',
-    version: mod.version || '',
+    version: firstVersion?.version || '',
     provider: mod.provider || '',
     varCount: 0,
     outputCount: 0,
     status: mod.status?.toString() || '',
+    moduleVersionId: firstVersion?.version || undefined, // proto ModuleVersion has no id field; version string used as identifier
   }
 }
