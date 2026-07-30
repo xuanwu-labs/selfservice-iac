@@ -287,6 +287,12 @@ func (h *AdminHandler) SaveStateBackend(
 	}
 	if err != nil {
 		if isUniqueViolation(err) {
+			// 23505 fires for: (a) duplicate name (no unique index on name
+			// today, but defensive), or (b) concurrent "set default" race
+			// caught by uq_state_backends_single_default.
+			if in.IsDefault {
+				return nil, alreadyExists("another state backend was set as default concurrently; retry")
+			}
 			return nil, alreadyExists("state backend name %q already exists", in.Name)
 		}
 		return nil, errInternal("save state backend: %v", err)
@@ -411,6 +417,14 @@ func (h *AdminHandler) SaveModuleSource(
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
+			// 23505 fires for two cases: (a) duplicate git_url, or (b) a
+			// concurrent "set default" call that raced ours at the partial
+			// unique index uq_module_sources_single_default. Distinguish by
+			// IsDefault — if we were trying to set default, the race is the
+			// more likely cause.
+			if in.IsDefault {
+				return nil, alreadyExists("another module source was set as default concurrently; retry")
+			}
 			return nil, alreadyExists("module source git_url %q already exists", in.GitUrl)
 		}
 		if errors.Is(err, repo.ErrModuleSourceNotFound) {

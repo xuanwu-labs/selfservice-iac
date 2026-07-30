@@ -60,10 +60,15 @@ type CredentialsRepo struct {
 	store *secrets.SecretStore
 }
 
-// NewCredentialsRepo constructs a CredentialsRepo. store MUST be non-nil; a
-// nil store panics on first Create/Resolve (fail-loud — misconfiguration is a
-// startup bug, not a runtime error to handle).
+// NewCredentialsRepo constructs a CredentialsRepo. store MUST be non-nil — a
+// nil store is a startup misconfiguration that we surface immediately (the
+// alternative is a per-request panic on the first Create/Resolve call, which
+// is worse). Tests that don't exercise Create/Resolve may pass nil directly
+// to &CredentialsRepo{...}.
 func NewCredentialsRepo(pool *pgxpool.Pool, store *secrets.SecretStore) *CredentialsRepo {
+	if store == nil {
+		panic("credentials: NewCredentialsRepo called with nil SecretStore — wire misconfiguration")
+	}
 	return &CredentialsRepo{pool: pool, store: store}
 }
 
@@ -83,7 +88,7 @@ type CreateParams struct {
 // caller should map that to AlreadyExists.
 func (r *CredentialsRepo) Create(ctx context.Context, p CreateParams) (Credential, error) {
 	if r.store == nil {
-		panic("credentials: nil SecretStore — wire misconfiguration")
+		return Credential{}, ErrStoreMissing
 	}
 	aad := secrets.MakeAAD(p.Kind, p.Name)
 	blob, err := r.store.Encrypt(p.Secret, aad)
@@ -151,6 +156,12 @@ func (r *CredentialsRepo) FindByHost(ctx context.Context, kind, host string) (Cr
 // ErrCredentialNotFound is returned by Get/FindByHost/Resolve when no row matches.
 var ErrCredentialNotFound = errors.New("credentials: not found")
 
+// ErrStoreMissing is returned when the repo was constructed without a
+// SecretStore. The constructor panics on nil store, so this only fires for
+// callers that built the struct literal directly (tests). Returning a typed
+// error here is safer than panicking on a per-request code path.
+var ErrStoreMissing = errors.New("credentials: SecretStore not configured")
+
 // ResolvedSecret is the (username, plaintext-secret) pair returned to an
 // injection caller (git clone, state backend init). The caller MUST zero the
 // Secret field after use (defer secrets.ZeroBytes([]byte(res.Secret))).
@@ -165,7 +176,7 @@ type ResolvedSecret struct {
 // that returns to the API layer.
 func (r *CredentialsRepo) Resolve(ctx context.Context, id int64) (ResolvedSecret, error) {
 	if r.store == nil {
-		panic("credentials: nil SecretStore")
+		return ResolvedSecret{}, ErrStoreMissing
 	}
 	var (
 		username, blob, kind, name, status string

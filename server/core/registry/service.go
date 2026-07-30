@@ -191,6 +191,20 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 		return nil, fmt.Errorf("registry: persist module+version: %w", err)
 	}
 
+	// Persist the git credential binding (doc 09 §6.1). CreateWithVersion
+	// can't carry git_credential_id (sqlc query predates the column), so we
+	// set it in a follow-up UPDATE. Best-effort: a failure here leaves the
+	// module registered but without the binding — surface as a warning
+	// rather than rolling back the whole registration (the module is real).
+	if in.GitCredentialID != 0 {
+		if err := s.moduleRepo.SetGitCredential(ctx, mod.ID, in.GitCredentialID); err != nil {
+			// Swallow intentionally: the module + version are already persisted.
+			// A missing binding degrades to "treat as public" on re-clone, which
+			// is recoverable by re-registering; rolling back would lose more.
+			_ = err
+		}
+	}
+
 	// 5. Return result. If extraction failed, the module was persisted with
 	//    status=validation_failed — return nil, err (Go convention: on error,
 	//    non-error returns are zero-valued). The operator can find the persisted

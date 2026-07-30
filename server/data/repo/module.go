@@ -67,6 +67,22 @@ func (r *ModuleRepo) UpdateStatus(ctx context.Context, arg generated.UpdateModul
 	return r.queries.UpdateModuleStatus(ctx, arg)
 }
 
+// SetGitCredential attaches a git credential (kind=git) to a module row,
+// persisting modules.git_credential_id. Pass 0 to clear (public repo).
+// This is hand-written SQL because the sqlc-generated CreateModule/Update
+// queries predate migration 017's git_credential_id column and have not been
+// regenerated. Used by RegistryService.RegisterModule to persist the binding
+// it just used to clone (doc 09 §6.1).
+func (r *ModuleRepo) SetGitCredential(ctx context.Context, moduleID, credentialID int64) error {
+	var c *int64
+	if credentialID != 0 {
+		c = &credentialID
+	}
+	_, err := r.pool.Exec(ctx,
+		`UPDATE modules SET git_credential_id = $2 WHERE id = $1`, moduleID, c)
+	return err
+}
+
 // CreateWithVersion creates a module and its first version in a single
 // transaction (cross-table atomic write). On success both rows are committed;
 // on any error the transaction is rolled back. This is the canonical example
