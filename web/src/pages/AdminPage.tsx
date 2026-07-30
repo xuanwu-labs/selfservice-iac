@@ -823,7 +823,7 @@ function StateBackendSection() {
   const openAdd = () => {
     setEditing(null)
     form.resetFields()
-    form.setFieldsValue({ kind: 's3', accessStyle: 'oidc', encrypt: true, isDefault: false })
+    form.setFieldsValue({ kind: 's3', accessStyle: 'aksk', encrypt: true, isDefault: false })
     setDrawerOpen(true)
   }
   const openEdit = (r: StateBackend) => {
@@ -842,7 +842,7 @@ function StateBackendSection() {
         bucket: v.bucket,
         region: v.region ?? '',
         endpoint: v.endpoint ?? '',
-        accessStyle: v.accessStyle ?? 'oidc',
+        accessStyle: v.accessStyle ?? 'aksk',
         credentialId: v.accessStyle === 'aksk' ? v.credentialId : '',
         isDefault: !!v.isDefault,
         encrypt: v.encrypt ?? true,
@@ -906,6 +906,10 @@ function StateBackendSection() {
   ]
 
   const accessStyle = Form.useWatch('accessStyle', form)
+  const backendKind = Form.useWatch('kind', form)
+  // Lock table is only meaningful for S3 (DynamoDB) and OSS (TableStore).
+  // COS uses object tags (no field needed). MinIO/Local don't support locking.
+  const needsLockTable = backendKind === 's3' || backendKind === 'oss'
 
   return (
     <Card
@@ -965,10 +969,19 @@ function StateBackendSection() {
             tooltip="MinIO 或自建对象存储的地址。AWS/OSS/COS 原生可留空。">
             <Input placeholder="http://<intranet-host>:9900（MinIO/自建可填）" />
           </Form.Item>
-          <Form.Item label="锁表 / Lock Table" name="lockTable"
-            tooltip="并发写入锁。S3→DynamoDB表名 | OSS→TableStore端点 | COS→不需要 | MinIO→可空">
-            <Input placeholder="terraform-locks（S3/OSS 填，COS/MinIO 可空）" />
-          </Form.Item>
+          {needsLockTable && (
+            <Form.Item
+              label={backendKind === 'oss' ? '锁表 / TableStore 端点' : '锁表 / DynamoDB 表名'}
+              name="lockTable"
+              tooltip={backendKind === 'oss'
+                ? '阿里云 OSS 用 TableStore (OTS) 做 state locking。填 OTS 实例的 endpoint URL，如 https://my-ots.cn-hangzhou.ots.aliyuncs.com'
+                : 'AWS S3 用 DynamoDB 做 state locking。填 DynamoDB 表名，如 terraform-locks'}
+            >
+              <Input placeholder={backendKind === 'oss'
+                ? 'https://my-ots.cn-hangzhou.ots.aliyuncs.com'
+                : 'terraform-locks'} />
+            </Form.Item>
+          )}
           <Form.Item label="认证方式" name="accessStyle"
             tooltip="如何访问对象存储。AK/SK 适用于 MinIO/OSS/COS/S3。
 OIDC 是 2025 业界推荐的零长期凭据方式（Phase 2）。

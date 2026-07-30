@@ -36,14 +36,13 @@ type defaultsRule struct {
 // moduleDefaults is the MVP best-practice table. Keys are common Terraform
 // variable names; values are the recommended cloud-side defaults.
 //
-// RDS (Alicloud / AWS): a small but production-sane MySQL/Postgres shape.
-// Redis: a single standard cache node.
-// Slb / ALB: a generic shared load balancer.
-// ECS / VM: a general-purpose compute shape.
+// W9: these are intentionally conservative SEED values for dev/testing.
+// In production, the operator should override via catalog_items.defaults_json
+// (set per-catalog-item in the Admin UI). The hardcoded table is a fallback
+// for modules that have no catalog-level defaults configured.
 //
-// These are deliberately conservative — they exist so a freshly published
-// catalog item is immediately requestable without the operator having to
-// hand-author a defaults blob. Operators override via catalog_items.Update.
+// Phase 2: this table moves to a DB-backed per-module defaults config,
+// configurable from the Admin UI (AdminService.SaveCatalogItemDefaults).
 var moduleDefaults = []defaultsRule{
 	{
 		match: "rds",
