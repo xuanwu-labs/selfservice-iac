@@ -15,12 +15,15 @@ package git
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
+	"github.com/go-git/go-git/v5/plumbing/transport/ssh"
 )
 
 // GoGitProvider implements GitProvider using go-git/v5.
@@ -107,9 +110,21 @@ func (g *GoGitProvider) applyCredentials(opts *git.CloneOptions, url string, aut
 			user = "oauth2" // convention for GitHub/Gitea token auth
 		}
 		opts.Auth = &githttp.BasicAuth{Username: user, Password: auth.Password}
+		return
 	}
-	// SSH URL + non-empty SSHKey: Phase 2 will wire transport.SSHPublicKey.
-	// For now SSH still relies on GIT_SSH_COMMAND env (no per-call key).
+	// SSH URL (git@host:org/repo.git or ssh://...): use SSH Key if provided.
+	// go-git's transport.SSH supports PublicKeys from a PEM-encoded private key.
+	if len(auth.SSHKey) > 0 {
+		// Write the key to a temp file so go-git's ssh.PublicKeys can read it
+		// (go-git's signer requires a file path or []byte with passphrase).
+		keyFile, err := writeSSHKeyTemp(auth.SSHKey)
+		if err == nil {
+			defer os.Remove(keyFile)
+			if signer, err := ssh.NewPublicKeys("git", auth.SSHKey, ""); err == nil {
+				opts.Auth = signer
+			}
+		}
+	}
 }
 
 // Fetch updates the local clone at dir with the latest remote refs.
@@ -154,3 +169,30 @@ func (g *GoGitProvider) CommitSHA(ctx context.Context, dir string) (string, erro
 // buildCloneOptions removed (P0-4): the isBranch/isTag heuristic was
 // unreliable for short refs (v2, v1). Clone now does a full clone + explicit
 // checkout with branch→tag→commit fallback. See Clone().
+
+// writeSSHKeyTemp writes a PEM-encoded SSH private key to a temp file with
+// 0600 permissions (ssh requires this). Returns the file path. The caller
+// MUST defer os.Remove on the returned path.
+func writeSSHKeyTemp(key []byte) (string, error) {
+	dir := os.TempDir()
+	f, err := os.CreateTemp(dir, "aether-ssh-key-*")
+	if err != nil {
+		return "", fmt.Errorf("git: create ssh key temp file: %w", err)
+	}
+	if _, err := f.Write(key); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", fmt.Errorf("git: write ssh key: %w", err)
+	}
+	f.Close()
+	// SSH requires 0600 on private key files.
+	if err := os.Chmod(f.Name(), 0o600); err != nil {
+		os.Remove(f.Name())
+		return "", fmt.Errorf("git: chmod ssh key: %w", err)
+	}
+	return filepath.Join(dir, f.Name()), nil
+}
+
+// Compile-time check that ssh package is used (avoids unused import when
+// SSHKey path is not reached in some build configs).
+var _ = ssh.DefaultSSHConfig
