@@ -100,6 +100,19 @@ func (h *RegistryHandler) RegisterModule(
 		}
 	}
 
+	// W7-C: map proto dependencies to service-level input.
+	deps := make([]registry.ModuleDependencyInput, 0, len(in.Dependencies))
+	for _, d := range in.Dependencies {
+		deps = append(deps, registry.ModuleDependencyInput{
+			VariableName:    d.VariableName,
+			DependsOnLayer:  d.DependsOnLayer,
+			DependsOnModule: d.DependsOnModule,
+			OutputKey:       d.OutputKey,
+			Required:        d.Required,
+			Description:     d.Description,
+		})
+	}
+
 	result, err := h.svc.RegisterModule(ctx, registry.RegisterModuleInput{
 		GitSource:       in.GitSource,
 		ModulePath:      in.ModulePath,
@@ -110,6 +123,7 @@ func (h *RegistryHandler) RegisterModule(
 		OwnerTeamID:     ownerTeamID,
 		GitCredentialID: gitCredentialID,
 		Layer:           "", // Layer inferred from module_path or set via separate call; MVP leaves empty (catalog_items.layer_logical_id is authoritative).
+		Dependencies:    deps,
 	})
 	if err != nil {
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,

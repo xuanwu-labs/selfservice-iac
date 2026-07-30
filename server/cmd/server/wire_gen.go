@@ -99,7 +99,8 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	// the credential selected at registration time (doc 06 §4a Path A).
 	gitProvider := git.NewGoGitProvider()
 	contractExtractor := registry.NewContractExtractor()
-	registryService := registry.NewRegistryService(moduleRepo, gitProvider, contractExtractor, credentialResolver)
+	moduleDepRepo := repo.NewModuleDependencyRepo(pool)
+	registryService := registry.NewRegistryService(moduleRepo, moduleDepRepo, gitProvider, contractExtractor, credentialResolver)
 	registryHandler := connect.NewRegistryHandler(registryService, pool)
 
 	// W7-B: real Pipeline wiring. Resolves TD-001 (workspace.NewManager wire

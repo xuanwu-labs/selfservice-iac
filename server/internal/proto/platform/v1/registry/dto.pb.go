@@ -332,7 +332,11 @@ type RegisterModuleRequest struct {
 	Description string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
 	// owner_team_id: team that owns this module (DB NOT NULL). The caller
 	// must be a member of this team or an admin.
-	OwnerTeamId   string `protobuf:"bytes,7,opt,name=owner_team_id,json=ownerTeamId,proto3" json:"owner_team_id,omitempty"`
+	OwnerTeamId string `protobuf:"bytes,7,opt,name=owner_team_id,json=ownerTeamId,proto3" json:"owner_team_id,omitempty"`
+	// dependencies: cross-module deps declared at registration time (W7-C).
+	// Each entry says "this module's variable X needs upstream module Y's output Z".
+	// The platform uses these at codegen time to render terraform_remote_state blocks.
+	Dependencies  []*ModuleDependency `protobuf:"bytes,8,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -414,6 +418,13 @@ func (x *RegisterModuleRequest) GetOwnerTeamId() string {
 		return x.OwnerTeamId
 	}
 	return ""
+}
+
+func (x *RegisterModuleRequest) GetDependencies() []*ModuleDependency {
+	if x != nil {
+		return x.Dependencies
+	}
+	return nil
 }
 
 type RegisterModuleResponse struct {
@@ -812,7 +823,7 @@ const file_platform_v1_registry_dto_proto_rawDesc = "" +
 	"\x11depends_on_module\x18\x04 \x01(\tR\x0fdependsOnModule\x12\x1d\n" +
 	"\n" +
 	"output_key\x18\x05 \x01(\tR\toutputKey\x12\x1a\n" +
-	"\brequired\x18\x06 \x01(\bR\brequired\"\xe7\x01\n" +
+	"\brequired\x18\x06 \x01(\bR\brequired\"\xba\x02\n" +
 	"\x15RegisterModuleRequest\x12\x1d\n" +
 	"\n" +
 	"git_source\x18\x01 \x01(\tR\tgitSource\x12\x1f\n" +
@@ -822,7 +833,8 @@ const file_platform_v1_registry_dto_proto_rawDesc = "" +
 	"\bprovider\x18\x04 \x01(\tR\bprovider\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x06 \x01(\tR\vdescription\x12\"\n" +
-	"\rowner_team_id\x18\a \x01(\tR\vownerTeamId\"\x81\x01\n" +
+	"\rowner_team_id\x18\a \x01(\tR\vownerTeamId\x12Q\n" +
+	"\fdependencies\x18\b \x03(\v2-.aether.platform.v1.registry.ModuleDependencyR\fdependencies\"\x81\x01\n" +
 	"\x16RegisterModuleResponse\x12;\n" +
 	"\x06module\x18\x01 \x01(\v2#.aether.platform.v1.registry.ModuleR\x06module\x12*\n" +
 	"\x11module_version_id\x18\x02 \x01(\tR\x0fmoduleVersionId\"\xd3\x01\n" +
@@ -881,18 +893,19 @@ var file_platform_v1_registry_dto_proto_depIdxs = []int32{
 	11, // 0: aether.platform.v1.registry.Module.status:type_name -> aether.platform.v1.common.ModuleStatus
 	1,  // 1: aether.platform.v1.registry.Module.versions:type_name -> aether.platform.v1.registry.ModuleVersion
 	2,  // 2: aether.platform.v1.registry.ModuleVersion.dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
-	0,  // 3: aether.platform.v1.registry.RegisterModuleResponse.module:type_name -> aether.platform.v1.registry.Module
-	12, // 4: aether.platform.v1.registry.ListModulesRequest.pagination:type_name -> aether.platform.v1.common.PageRequest
-	11, // 5: aether.platform.v1.registry.ListModulesRequest.status_filter:type_name -> aether.platform.v1.common.ModuleStatus
-	0,  // 6: aether.platform.v1.registry.ListModulesResponse.modules:type_name -> aether.platform.v1.registry.Module
-	13, // 7: aether.platform.v1.registry.ListModulesResponse.pagination:type_name -> aether.platform.v1.common.PageResponse
-	0,  // 8: aether.platform.v1.registry.GetModuleResponse.module:type_name -> aether.platform.v1.registry.Module
-	0,  // 9: aether.platform.v1.registry.DeprecateModuleResponse.module:type_name -> aether.platform.v1.registry.Module
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	2,  // 3: aether.platform.v1.registry.RegisterModuleRequest.dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
+	0,  // 4: aether.platform.v1.registry.RegisterModuleResponse.module:type_name -> aether.platform.v1.registry.Module
+	12, // 5: aether.platform.v1.registry.ListModulesRequest.pagination:type_name -> aether.platform.v1.common.PageRequest
+	11, // 6: aether.platform.v1.registry.ListModulesRequest.status_filter:type_name -> aether.platform.v1.common.ModuleStatus
+	0,  // 7: aether.platform.v1.registry.ListModulesResponse.modules:type_name -> aether.platform.v1.registry.Module
+	13, // 8: aether.platform.v1.registry.ListModulesResponse.pagination:type_name -> aether.platform.v1.common.PageResponse
+	0,  // 9: aether.platform.v1.registry.GetModuleResponse.module:type_name -> aether.platform.v1.registry.Module
+	0,  // 10: aether.platform.v1.registry.DeprecateModuleResponse.module:type_name -> aether.platform.v1.registry.Module
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_registry_dto_proto_init() }

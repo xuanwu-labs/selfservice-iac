@@ -86,7 +86,7 @@ func TestRegistryService_RegisterModule_MissingGitSource(t *testing.T) {
 	e := registry.NewContractExtractor()
 	// Construct service with nil repo — RegisterModule should error on input
 	// validation BEFORE touching the repo.
-	svc := registry.NewRegistryService(nil, gp, e, nil)
+	svc := registry.NewRegistryService(nil, nil, gp, e, nil)
 
 	_, err := svc.RegisterModule(context.Background(), registry.RegisterModuleInput{
 		GitSource: "", // empty → validation error
@@ -99,7 +99,7 @@ func TestRegistryService_RegisterModule_MissingGitSource(t *testing.T) {
 func TestRegistryService_RegisterModule_MissingVersion(t *testing.T) {
 	gp := &fakeGitProvider{sha: "x"}
 	e := registry.NewContractExtractor()
-	svc := registry.NewRegistryService(nil, gp, e, nil)
+	svc := registry.NewRegistryService(nil, nil, gp, e, nil)
 
 	_, err := svc.RegisterModule(context.Background(), registry.RegisterModuleInput{
 		GitSource: "git@x:y.git",

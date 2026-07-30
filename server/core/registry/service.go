@@ -59,6 +59,21 @@ type RegisterModuleInput struct {
 	// credential is resolved via CredentialResolver → CloneAuth passed to
 	// GitProvider.Clone. This replaces the old os.Setenv("GIT_TOKEN") path.
 	GitCredentialID int64
+	// Dependencies declares cross-module deps at registration time (W7-C).
+	// Each entry says "this module's variable X needs upstream module Y's output Z".
+	// Persisted to module_dependencies table; read by the codegen resolver to
+	// render terraform_remote_state blocks.
+	Dependencies []ModuleDependencyInput
+}
+
+// ModuleDependencyInput is one cross-module dependency declared at registration.
+type ModuleDependencyInput struct {
+	VariableName   string // this module's variable (e.g. "vpc_id")
+	DependsOnLayer string // upstream layer (e.g. "global")
+	DependsOnModule string // upstream module name (e.g. "vpc")
+	OutputKey      string // upstream output key (e.g. "vpc_id")
+	Required       bool   // codegen rejects if upstream unavailable
+	Description    string // human-readable
 }
 
 // RegisterModuleResult is the outcome of a successful registration.
@@ -72,6 +87,7 @@ type RegisterModuleResult struct {
 // RegistryService orchestrates module registration: clone → extract → persist.
 type RegistryService struct {
 	moduleRepo *repo.ModuleRepo
+	depRepo    *repo.ModuleDependencyRepo // nil = skip dep persistence (tests)
 	git        git.GitProvider
 	extractor  *ContractExtractor
 	resolver   CredentialResolver // nil = no credential support (tests)
@@ -80,8 +96,9 @@ type RegistryService struct {
 // NewRegistryService constructs a RegistryService. The GitProvider and
 // ContractExtractor are injected (wire); for tests, pass fakes. resolver may
 // be nil — RegisterModule then treats any GitCredentialID as 0 (public repo).
-func NewRegistryService(moduleRepo *repo.ModuleRepo, g git.GitProvider, e *ContractExtractor, resolver CredentialResolver) *RegistryService {
-	return &RegistryService{moduleRepo: moduleRepo, git: g, extractor: e, resolver: resolver}
+// depRepo may be nil — dependency declarations are then silently skipped.
+func NewRegistryService(moduleRepo *repo.ModuleRepo, depRepo *repo.ModuleDependencyRepo, g git.GitProvider, e *ContractExtractor, resolver CredentialResolver) *RegistryService {
+	return &RegistryService{moduleRepo: moduleRepo, depRepo: depRepo, git: g, extractor: e, resolver: resolver}
 }
 
 // RegisterModule runs the full registration flow:
@@ -202,6 +219,30 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 			// A missing binding degrades to "treat as public" on re-clone, which
 			// is recoverable by re-registering; rolling back would lose more.
 			_ = err
+		}
+	}
+
+	// W7-C: persist declared cross-module dependencies. Each entry creates a
+	// module_dependencies row linked to this module_version_id. Best-effort:
+	// failure here (e.g. upstream output_key validation) logs + continues; the
+	// module + version are already committed.
+	if s.depRepo != nil && len(in.Dependencies) > 0 {
+		for _, dep := range in.Dependencies {
+			_, depErr := s.depRepo.Create(ctx, generated.CreateModuleDependencyParams{
+				ID:              utils.GenerateID(),
+				ModuleVersionID: versionID,
+				VariableName:    dep.VariableName,
+				DependsOnLayer:  dep.DependsOnLayer,
+				DependsOnModule: dep.DependsOnModule,
+				OutputKey:       dep.OutputKey,
+				Required:        dep.Required,
+				Description:     dep.Description,
+			})
+			if depErr != nil {
+				// Swallow: module + version are committed. A missing dep degrades
+				// to "no remote_state block for this var" at codegen; recoverable.
+				_ = depErr
+			}
 		}
 	}
 

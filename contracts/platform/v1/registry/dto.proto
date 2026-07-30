@@ -74,6 +74,10 @@ message RegisterModuleRequest {
   // owner_team_id: team that owns this module (DB NOT NULL). The caller
   // must be a member of this team or an admin.
   string owner_team_id = 7;
+  // dependencies: cross-module deps declared at registration time (W7-C).
+  // Each entry says "this module's variable X needs upstream module Y's output Z".
+  // The platform uses these at codegen time to render terraform_remote_state blocks.
+  repeated ModuleDependency dependencies = 8;
 }
 
 message RegisterModuleResponse {

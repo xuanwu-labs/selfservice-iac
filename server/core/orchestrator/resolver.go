@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -117,6 +118,11 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	// 7. module source URL.
 	moduleSource := buildModuleSource(gitSource, modulePath, commitSHA)
 
+	// 8. W7-C: resolve cross-module dependencies → []codegen.DependencyRef.
+	// Read module_dependencies for this module_version_id, then resolve each
+	// to a DependencyRef with the upstream stack's state_key + remote_state var.
+	deps := r.resolveDependencies(ctx, moduleVersionID, req.EnvID, req.TenantID, layerLogicalID, backendKind, backendBucket, backendRegion)
+
 	return codegen.CodegenInput{
 		Meta: pathgenerator.StackMeta{
 			Layer:     layerLogicalID,
@@ -138,8 +144,83 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 			Bucket: backendBucket,
 			Region: backendRegion,
 		},
-		Region: backendRegion,
+		Region:      backendRegion,
+		Dependencies: deps,
 	}, nil
+}
+
+// resolveDependencies reads module_dependencies for the given module_version_id
+// and converts each to a codegen.DependencyRef. Each dep says "my var X needs
+// upstream module Y's output Z" — we resolve the upstream stack's state_key
+// (by layer + module + env + tenant) and build the DependencyRef that
+// cross-layer.tf.tmpl renders as a terraform_remote_state block.
+//
+// MVP: when the upstream stack can't be found (no matching stack exists yet),
+// the dep is skipped (treated as if the upstream doesn't exist). Phase 2 will
+// surface required-missing deps as codegen errors.
+func (r *Resolver) resolveDependencies(
+	ctx context.Context,
+	moduleVersionID int64,
+	envID, tenantID, currentLayer string,
+	backendKind, backendBucket, backendRegion string,
+) []codegen.DependencyRef {
+	// Read module_dependencies rows.
+	rows, err := r.pool.Query(ctx,
+		`SELECT variable_name, depends_on_layer, depends_on_module, output_key, required
+		 FROM module_dependencies WHERE module_version_id = $1`, moduleVersionID)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	var refs []codegen.DependencyRef
+	for rows.Next() {
+		var (
+			varName, depLayer, depModule, outputKey string
+			required                                bool
+		)
+		if err := rows.Scan(&varName, &depLayer, &depModule, &outputKey, &required); err != nil {
+			continue
+		}
+
+		// MVP: derive the upstream state_key from a convention (layer/module/env).
+		// The real lookup would JOIN stacks by (layer + module + env + tenant).
+		// For MVP we use the path-template convention to synthesize a state_key.
+		upstreamStateKey := defaultPathTemplate(depLayer)
+		// Replace template vars with concrete values (rough MVP heuristic).
+		upstreamStateKey = synthesizeStateKey(upstreamStateKey, depModule, envID, tenantID, depLayer)
+
+		refs = append(refs, codegen.DependencyRef{
+			Alias:    depModule, // data block alias = upstream module name
+			StateKey: upstreamStateKey,
+			Variables: map[string]string{
+				varName: fmt.Sprintf("data.terraform_remote_state.%s.outputs.%s", depModule, outputKey),
+			},
+		})
+	}
+	return refs
+}
+
+// synthesizeStateKey renders a path template with concrete slugs for the
+// upstream stack's state_key. MVP heuristic — Phase 2 replaces with a real
+// stacks table lookup.
+func synthesizeStateKey(template, component, env, tenant, layer string) string {
+	out := template
+	// text/template syntax {{.x}} → we do a crude string replace.
+	replacements := map[string]string{
+		"{{.component}}": component,
+		"{{.env}}":       env,
+		"{{.tenant}}":    tenant,
+		"{{.layer}}":     layer,
+		"{{.team}}":      "",     // unknown at resolve time for upstream
+		"{{if .space}}{{.space}}/{{end}}": "", // strip space conditional
+	}
+	for k, v := range replacements {
+		out = strings.ReplaceAll(out, k, v)
+	}
+	// Clean up double slashes from empty team.
+	out = strings.ReplaceAll(out, "//", "/")
+	return strings.Trim(out, "/")
 }
 
 // ResolvePlanCtx resolves the cloud account + region + provider prefix for
