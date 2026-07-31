@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CancelRequestRequest, CancelRequestResponse, CreateRequestRequest, CreateRequestResponse, DecideApprovalRequest, DecideApprovalResponse, EvaluateGateRequest, EvaluateGateResponse, GetApprovalRunRequest, GetApprovalRunResponse, GetArtifactRequest, GetArtifactResponse, GetRequestRequest, GetRequestResponse, ListPendingApprovalsRequest, ListPendingApprovalsResponse, ListRequestEventsRequest, ListRequestEventsResponse, ListRequestsRequest, ListRequestsResponse, ListStacksRequest, ListStacksResponse, StartApplyRequest, StartApplyResponse, StartPlanRequest, StartPlanResponse } from "./dto_pbjs";
+import { CancelRequestRequest, CancelRequestResponse, CreateRequestRequest, CreateRequestResponse, DecideApprovalRequest, DecideApprovalResponse, EvaluateGateRequest, EvaluateGateResponse, GetApprovalRunRequest, GetApprovalRunResponse, GetArtifactRequest, GetArtifactResponse, GetRequestRequest, GetRequestResponse, ListPendingApprovalsRequest, ListPendingApprovalsResponse, ListRequestEventsRequest, ListRequestEventsResponse, ListRequestsRequest, ListRequestsResponse, ListStacksRequest, ListStacksResponse, ListUpstreamStacksRequest, ListUpstreamStacksResponse, StartApplyRequest, StartApplyResponse, StartPlanRequest, StartPlanResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -145,6 +145,17 @@ export const LifecycleService = {
       name: "ListStacks",
       I: ListStacksRequest,
       O: ListStacksResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * --- Upstream stacks for dependency resolution (W11: Spacelift-style) ---
+     *
+     * @generated from rpc aether.platform.v1.lifecycle.LifecycleService.ListUpstreamStacks
+     */
+    listUpstreamStacks: {
+      name: "ListUpstreamStacks",
+      I: ListUpstreamStacksRequest,
+      O: ListUpstreamStacksResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -889,6 +889,101 @@ func (h *LifecycleHandler) ListStacks(
 }
 
 // ============================================================
+// Upstream stacks for dependency resolution (W11: Spacelift-style)
+// ============================================================
+
+// ListUpstreamStacks returns the module dependencies for a catalog item +
+// the available upstream stacks that can satisfy each dependency.
+// The frontend uses this to render a "select VPC" dropdown when multiple
+// upstream stacks exist.
+func (h *LifecycleHandler) ListUpstreamStacks(
+	ctx context.Context,
+	req *connect.Request[lifecyclev1.ListUpstreamStacksRequest],
+) (*connect.Response[lifecyclev1.ListUpstreamStacksResponse], error) {
+	if h.pool == nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal, "no db pool")
+	}
+	// 1. Get module_version_id from catalog_item.
+	catalogItemID, err := parseSnowflake("catalog_item_id", req.Msg.CatalogItemId)
+	if err != nil {
+		return nil, err
+	}
+	var moduleVersionID int64
+	err = h.pool.QueryRow(ctx,
+		`SELECT module_version_id FROM catalog_items WHERE id = $1`, catalogItemID).Scan(&moduleVersionID)
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_REQUEST_NOT_FOUND, connect.CodeNotFound,
+			"catalog item %s not found", req.Msg.CatalogItemId)
+	}
+
+	// 2. Read module_dependencies.
+	depRows, err := h.pool.Query(ctx,
+		`SELECT variable_name, depends_on_layer, depends_on_module, output_key, required
+		 FROM module_dependencies WHERE module_version_id = $1`, moduleVersionID)
+	if err != nil {
+		return connect.NewResponse(&lifecyclev1.ListUpstreamStacksResponse{}), nil
+	}
+	defer depRows.Close()
+
+	var deps []*lifecyclev1.UpstreamStackCandidate
+	for depRows.Next() {
+		var (
+			varName, depLayer, depModule, outputKey string
+			isRequired                              bool
+		)
+		if err := depRows.Scan(&varName, &depLayer, &depModule, &outputKey, &isRequired); err != nil {
+			continue
+		}
+
+		candidate := &lifecyclev1.UpstreamStackCandidate{
+			VariableName:    varName,
+			DependsOnLayer:  depLayer,
+			DependsOnModule: depModule,
+			OutputKey:       outputKey,
+			Required:        isRequired,
+		}
+
+		// 3. Query stacks matching (layer, component LIKE module, env).
+		envFilter := req.Msg.Env
+		stackQ := `SELECT id, stack_id, layer, component, env, tenant_id, repo_path, state_key
+		           FROM stacks WHERE layer = $1 AND component LIKE $2`
+		stackArgs := []any{depLayer, "%" + depModule + "%"}
+		if envFilter != "" {
+			stackQ += ` AND env = $3`
+			stackArgs = append(stackArgs, envFilter)
+		}
+		stackQ += ` ORDER BY updated_at DESC`
+
+		stackRows, sErr := h.pool.Query(ctx, stackQ, stackArgs...)
+		if sErr == nil {
+			for stackRows.Next() {
+				var (
+					sID, sStackID, sLayer, sComponent, sEnv, sTenant, sRepoPath, sStateKey string
+				)
+				if err := stackRows.Scan(&sID, &sStackID, &sLayer, &sComponent, &sEnv, &sTenant, &sRepoPath, &sStateKey); err != nil {
+					continue
+				}
+				candidate.Candidates = append(candidate.Candidates, &lifecyclev1.Stack{
+					Id:       sID,
+					StackId:  sStackID,
+					Layer:    sLayer,
+					Component: sComponent,
+					Env:      sEnv,
+					TenantId: sTenant,
+					RepoPath: sRepoPath,
+					StateKey: sStateKey,
+				})
+			}
+			stackRows.Close()
+		}
+
+		deps = append(deps, candidate)
+	}
+
+	return connect.NewResponse(&lifecyclev1.ListUpstreamStacksResponse{Dependencies: deps}), nil
+}
+
+// ============================================================
 // Helpers: persistence
 // ============================================================
 

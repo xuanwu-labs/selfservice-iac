@@ -24,7 +24,7 @@ var File_platform_v1_lifecycle_srv_proto protoreflect.FileDescriptor
 
 const file_platform_v1_lifecycle_srv_proto_rawDesc = "" +
 	"\n" +
-	"\x1fplatform/v1/lifecycle/srv.proto\x12\x1caether.platform.v1.lifecycle\x1a\x1fplatform/v1/lifecycle/dto.proto2\xd4\f\n" +
+	"\x1fplatform/v1/lifecycle/srv.proto\x12\x1caether.platform.v1.lifecycle\x1a\x1fplatform/v1/lifecycle/dto.proto2\xe0\r\n" +
 	"\x10LifecycleService\x12z\n" +
 	"\rCreateRequest\x122.aether.platform.v1.lifecycle.CreateRequestRequest\x1a3.aether.platform.v1.lifecycle.CreateRequestResponse\"\x00\x12q\n" +
 	"\n" +
@@ -41,7 +41,8 @@ const file_platform_v1_lifecycle_srv_proto_rawDesc = "" +
 	"\n" +
 	"StartApply\x12/.aether.platform.v1.lifecycle.StartApplyRequest\x1a0.aether.platform.v1.lifecycle.StartApplyResponse\"\x00\x12q\n" +
 	"\n" +
-	"ListStacks\x12/.aether.platform.v1.lifecycle.ListStacksRequest\x1a0.aether.platform.v1.lifecycle.ListStacksResponse\"\x00B`Z^github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle;lifecyclev1b\x06proto3"
+	"ListStacks\x12/.aether.platform.v1.lifecycle.ListStacksRequest\x1a0.aether.platform.v1.lifecycle.ListStacksResponse\"\x00\x12\x89\x01\n" +
+	"\x12ListUpstreamStacks\x127.aether.platform.v1.lifecycle.ListUpstreamStacksRequest\x1a8.aether.platform.v1.lifecycle.ListUpstreamStacksResponse\"\x00B`Z^github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle;lifecyclev1b\x06proto3"
 
 var file_platform_v1_lifecycle_srv_proto_goTypes = []any{
 	(*CreateRequestRequest)(nil),         // 0: aether.platform.v1.lifecycle.CreateRequestRequest
@@ -57,19 +58,21 @@ var file_platform_v1_lifecycle_srv_proto_goTypes = []any{
 	(*DecideApprovalRequest)(nil),        // 10: aether.platform.v1.lifecycle.DecideApprovalRequest
 	(*StartApplyRequest)(nil),            // 11: aether.platform.v1.lifecycle.StartApplyRequest
 	(*ListStacksRequest)(nil),            // 12: aether.platform.v1.lifecycle.ListStacksRequest
-	(*CreateRequestResponse)(nil),        // 13: aether.platform.v1.lifecycle.CreateRequestResponse
-	(*GetRequestResponse)(nil),           // 14: aether.platform.v1.lifecycle.GetRequestResponse
-	(*ListRequestsResponse)(nil),         // 15: aether.platform.v1.lifecycle.ListRequestsResponse
-	(*ListRequestEventsResponse)(nil),    // 16: aether.platform.v1.lifecycle.ListRequestEventsResponse
-	(*CancelRequestResponse)(nil),        // 17: aether.platform.v1.lifecycle.CancelRequestResponse
-	(*StartPlanResponse)(nil),            // 18: aether.platform.v1.lifecycle.StartPlanResponse
-	(*GetArtifactResponse)(nil),          // 19: aether.platform.v1.lifecycle.GetArtifactResponse
-	(*EvaluateGateResponse)(nil),         // 20: aether.platform.v1.lifecycle.EvaluateGateResponse
-	(*ListPendingApprovalsResponse)(nil), // 21: aether.platform.v1.lifecycle.ListPendingApprovalsResponse
-	(*GetApprovalRunResponse)(nil),       // 22: aether.platform.v1.lifecycle.GetApprovalRunResponse
-	(*DecideApprovalResponse)(nil),       // 23: aether.platform.v1.lifecycle.DecideApprovalResponse
-	(*StartApplyResponse)(nil),           // 24: aether.platform.v1.lifecycle.StartApplyResponse
-	(*ListStacksResponse)(nil),           // 25: aether.platform.v1.lifecycle.ListStacksResponse
+	(*ListUpstreamStacksRequest)(nil),    // 13: aether.platform.v1.lifecycle.ListUpstreamStacksRequest
+	(*CreateRequestResponse)(nil),        // 14: aether.platform.v1.lifecycle.CreateRequestResponse
+	(*GetRequestResponse)(nil),           // 15: aether.platform.v1.lifecycle.GetRequestResponse
+	(*ListRequestsResponse)(nil),         // 16: aether.platform.v1.lifecycle.ListRequestsResponse
+	(*ListRequestEventsResponse)(nil),    // 17: aether.platform.v1.lifecycle.ListRequestEventsResponse
+	(*CancelRequestResponse)(nil),        // 18: aether.platform.v1.lifecycle.CancelRequestResponse
+	(*StartPlanResponse)(nil),            // 19: aether.platform.v1.lifecycle.StartPlanResponse
+	(*GetArtifactResponse)(nil),          // 20: aether.platform.v1.lifecycle.GetArtifactResponse
+	(*EvaluateGateResponse)(nil),         // 21: aether.platform.v1.lifecycle.EvaluateGateResponse
+	(*ListPendingApprovalsResponse)(nil), // 22: aether.platform.v1.lifecycle.ListPendingApprovalsResponse
+	(*GetApprovalRunResponse)(nil),       // 23: aether.platform.v1.lifecycle.GetApprovalRunResponse
+	(*DecideApprovalResponse)(nil),       // 24: aether.platform.v1.lifecycle.DecideApprovalResponse
+	(*StartApplyResponse)(nil),           // 25: aether.platform.v1.lifecycle.StartApplyResponse
+	(*ListStacksResponse)(nil),           // 26: aether.platform.v1.lifecycle.ListStacksResponse
+	(*ListUpstreamStacksResponse)(nil),   // 27: aether.platform.v1.lifecycle.ListUpstreamStacksResponse
 }
 var file_platform_v1_lifecycle_srv_proto_depIdxs = []int32{
 	0,  // 0: aether.platform.v1.lifecycle.LifecycleService.CreateRequest:input_type -> aether.platform.v1.lifecycle.CreateRequestRequest
@@ -85,21 +88,23 @@ var file_platform_v1_lifecycle_srv_proto_depIdxs = []int32{
 	10, // 10: aether.platform.v1.lifecycle.LifecycleService.DecideApproval:input_type -> aether.platform.v1.lifecycle.DecideApprovalRequest
 	11, // 11: aether.platform.v1.lifecycle.LifecycleService.StartApply:input_type -> aether.platform.v1.lifecycle.StartApplyRequest
 	12, // 12: aether.platform.v1.lifecycle.LifecycleService.ListStacks:input_type -> aether.platform.v1.lifecycle.ListStacksRequest
-	13, // 13: aether.platform.v1.lifecycle.LifecycleService.CreateRequest:output_type -> aether.platform.v1.lifecycle.CreateRequestResponse
-	14, // 14: aether.platform.v1.lifecycle.LifecycleService.GetRequest:output_type -> aether.platform.v1.lifecycle.GetRequestResponse
-	15, // 15: aether.platform.v1.lifecycle.LifecycleService.ListRequests:output_type -> aether.platform.v1.lifecycle.ListRequestsResponse
-	16, // 16: aether.platform.v1.lifecycle.LifecycleService.ListRequestEvents:output_type -> aether.platform.v1.lifecycle.ListRequestEventsResponse
-	17, // 17: aether.platform.v1.lifecycle.LifecycleService.CancelRequest:output_type -> aether.platform.v1.lifecycle.CancelRequestResponse
-	18, // 18: aether.platform.v1.lifecycle.LifecycleService.StartPlan:output_type -> aether.platform.v1.lifecycle.StartPlanResponse
-	19, // 19: aether.platform.v1.lifecycle.LifecycleService.GetArtifact:output_type -> aether.platform.v1.lifecycle.GetArtifactResponse
-	20, // 20: aether.platform.v1.lifecycle.LifecycleService.EvaluateGate:output_type -> aether.platform.v1.lifecycle.EvaluateGateResponse
-	21, // 21: aether.platform.v1.lifecycle.LifecycleService.ListPendingApprovals:output_type -> aether.platform.v1.lifecycle.ListPendingApprovalsResponse
-	22, // 22: aether.platform.v1.lifecycle.LifecycleService.GetApprovalRun:output_type -> aether.platform.v1.lifecycle.GetApprovalRunResponse
-	23, // 23: aether.platform.v1.lifecycle.LifecycleService.DecideApproval:output_type -> aether.platform.v1.lifecycle.DecideApprovalResponse
-	24, // 24: aether.platform.v1.lifecycle.LifecycleService.StartApply:output_type -> aether.platform.v1.lifecycle.StartApplyResponse
-	25, // 25: aether.platform.v1.lifecycle.LifecycleService.ListStacks:output_type -> aether.platform.v1.lifecycle.ListStacksResponse
-	13, // [13:26] is the sub-list for method output_type
-	0,  // [0:13] is the sub-list for method input_type
+	13, // 13: aether.platform.v1.lifecycle.LifecycleService.ListUpstreamStacks:input_type -> aether.platform.v1.lifecycle.ListUpstreamStacksRequest
+	14, // 14: aether.platform.v1.lifecycle.LifecycleService.CreateRequest:output_type -> aether.platform.v1.lifecycle.CreateRequestResponse
+	15, // 15: aether.platform.v1.lifecycle.LifecycleService.GetRequest:output_type -> aether.platform.v1.lifecycle.GetRequestResponse
+	16, // 16: aether.platform.v1.lifecycle.LifecycleService.ListRequests:output_type -> aether.platform.v1.lifecycle.ListRequestsResponse
+	17, // 17: aether.platform.v1.lifecycle.LifecycleService.ListRequestEvents:output_type -> aether.platform.v1.lifecycle.ListRequestEventsResponse
+	18, // 18: aether.platform.v1.lifecycle.LifecycleService.CancelRequest:output_type -> aether.platform.v1.lifecycle.CancelRequestResponse
+	19, // 19: aether.platform.v1.lifecycle.LifecycleService.StartPlan:output_type -> aether.platform.v1.lifecycle.StartPlanResponse
+	20, // 20: aether.platform.v1.lifecycle.LifecycleService.GetArtifact:output_type -> aether.platform.v1.lifecycle.GetArtifactResponse
+	21, // 21: aether.platform.v1.lifecycle.LifecycleService.EvaluateGate:output_type -> aether.platform.v1.lifecycle.EvaluateGateResponse
+	22, // 22: aether.platform.v1.lifecycle.LifecycleService.ListPendingApprovals:output_type -> aether.platform.v1.lifecycle.ListPendingApprovalsResponse
+	23, // 23: aether.platform.v1.lifecycle.LifecycleService.GetApprovalRun:output_type -> aether.platform.v1.lifecycle.GetApprovalRunResponse
+	24, // 24: aether.platform.v1.lifecycle.LifecycleService.DecideApproval:output_type -> aether.platform.v1.lifecycle.DecideApprovalResponse
+	25, // 25: aether.platform.v1.lifecycle.LifecycleService.StartApply:output_type -> aether.platform.v1.lifecycle.StartApplyResponse
+	26, // 26: aether.platform.v1.lifecycle.LifecycleService.ListStacks:output_type -> aether.platform.v1.lifecycle.ListStacksResponse
+	27, // 27: aether.platform.v1.lifecycle.LifecycleService.ListUpstreamStacks:output_type -> aether.platform.v1.lifecycle.ListUpstreamStacksResponse
+	14, // [14:28] is the sub-list for method output_type
+	0,  // [0:14] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name

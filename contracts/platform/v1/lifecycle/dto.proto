@@ -157,6 +157,11 @@ message CreateRequestRequest {
   map<string, string> form_values = 6;
   aether.platform.v1.common.RequestSource source = 7;
   map<string, string> source_context = 8;
+  // W11: user-selected upstream stacks for dependency resolution.
+  // Keyed by module_dependencies.variable_name → stacks.id (snowflake).
+  // e.g. {"vswitch_id": "123456"} means "use VPC stack 123456's vswitch_id output".
+  // When empty, the resolver auto-selects if exactly one candidate exists.
+  map<string, string> selected_upstream_stacks = 9;
 }
 
 message CreateRequestResponse {
@@ -369,4 +374,24 @@ message ListStacksRequest {
 
 message ListStacksResponse {
   repeated Stack stacks = 1;
+}
+
+// --- W11: Upstream stacks for dependency resolution ---
+
+message UpstreamStackCandidate {
+  string variable_name = 1;     // downstream module's variable needing upstream output
+  string depends_on_layer = 2;  // upstream layer (e.g. "global")
+  string depends_on_module = 3; // upstream module name (e.g. "vpc")
+  string output_key = 4;        // upstream output key (e.g. "vswitch_id")
+  bool required = 5;            // if true, must select a stack
+  repeated Stack candidates = 6; // available upstream stacks matching (layer, module, env)
+}
+
+message ListUpstreamStacksRequest {
+  string catalog_item_id = 1;   // which catalog item's module dependencies to resolve
+  string env = 2;               // filter candidates by environment
+}
+
+message ListUpstreamStacksResponse {
+  repeated UpstreamStackCandidate dependencies = 1;
 }

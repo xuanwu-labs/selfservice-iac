@@ -343,6 +343,38 @@ export async function listStacks(filter?: { layer?: string; env?: string; teamId
   }))
 }
 
+// W11: Upstream stack candidates for dependency resolution (Spacelift-style).
+export interface UpstreamStackCandidate {
+  variableName: string
+  dependsOnLayer: string
+  dependsOnModule: string
+  outputKey: string
+  required: boolean
+  candidates: StackResource[]
+}
+
+export async function listUpstreamStacks(catalogItemId: string, env: string): Promise<UpstreamStackCandidate[]> {
+  const resp = await lifecycleClient.listUpstreamStacks({ catalogItemId, env })
+  return (resp.dependencies || []).map((d: any) => ({
+    variableName: d.variableName || '',
+    dependsOnLayer: d.dependsOnLayer || '',
+    dependsOnModule: d.dependsOnModule || '',
+    outputKey: d.outputKey || '',
+    required: !!d.required,
+    candidates: (d.candidates || []).map((s: any) => ({
+      id: s.id || '',
+      stackId: s.stackId || '',
+      layer: s.layer || '',
+      component: s.component || '',
+      env: s.env || '',
+      stateKey: s.stateKey || '',
+      repoPath: s.repoPath || '',
+      catalogItemId: '', ownerTeamId: '', tenantId: '',
+      pinnedCommit: '', migrationStatus: '',
+    })),
+  }))
+}
+
 // === Admin API (W5: Connect-RPC AdminService) ===
 // These replaced the old Phase-1 gin REST endpoints in /admin/* — the Connect
 // path runs through the full interceptor chain (Auth + RBAC + Audit +

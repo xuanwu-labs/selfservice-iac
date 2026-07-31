@@ -967,8 +967,13 @@ type CreateRequestRequest struct {
 	FormValues    map[string]string      `protobuf:"bytes,6,rep,name=form_values,json=formValues,proto3" json:"form_values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Source        common.RequestSource   `protobuf:"varint,7,opt,name=source,proto3,enum=aether.platform.v1.common.RequestSource" json:"source,omitempty"`
 	SourceContext map[string]string      `protobuf:"bytes,8,rep,name=source_context,json=sourceContext,proto3" json:"source_context,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// W11: user-selected upstream stacks for dependency resolution.
+	// Keyed by module_dependencies.variable_name → stacks.id (snowflake).
+	// e.g. {"vswitch_id": "123456"} means "use VPC stack 123456's vswitch_id output".
+	// When empty, the resolver auto-selects if exactly one candidate exists.
+	SelectedUpstreamStacks map[string]string `protobuf:"bytes,9,rep,name=selected_upstream_stacks,json=selectedUpstreamStacks,proto3" json:"selected_upstream_stacks,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *CreateRequestRequest) Reset() {
@@ -1053,6 +1058,13 @@ func (x *CreateRequestRequest) GetSource() common.RequestSource {
 func (x *CreateRequestRequest) GetSourceContext() map[string]string {
 	if x != nil {
 		return x.SourceContext
+	}
+	return nil
+}
+
+func (x *CreateRequestRequest) GetSelectedUpstreamStacks() map[string]string {
+	if x != nil {
+		return x.SelectedUpstreamStacks
 	}
 	return nil
 }
@@ -2736,6 +2748,186 @@ func (x *ListStacksResponse) GetStacks() []*Stack {
 	return nil
 }
 
+type UpstreamStackCandidate struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	VariableName    string                 `protobuf:"bytes,1,opt,name=variable_name,json=variableName,proto3" json:"variable_name,omitempty"`            // downstream module's variable needing upstream output
+	DependsOnLayer  string                 `protobuf:"bytes,2,opt,name=depends_on_layer,json=dependsOnLayer,proto3" json:"depends_on_layer,omitempty"`    // upstream layer (e.g. "global")
+	DependsOnModule string                 `protobuf:"bytes,3,opt,name=depends_on_module,json=dependsOnModule,proto3" json:"depends_on_module,omitempty"` // upstream module name (e.g. "vpc")
+	OutputKey       string                 `protobuf:"bytes,4,opt,name=output_key,json=outputKey,proto3" json:"output_key,omitempty"`                     // upstream output key (e.g. "vswitch_id")
+	Required        bool                   `protobuf:"varint,5,opt,name=required,proto3" json:"required,omitempty"`                                       // if true, must select a stack
+	Candidates      []*Stack               `protobuf:"bytes,6,rep,name=candidates,proto3" json:"candidates,omitempty"`                                    // available upstream stacks matching (layer, module, env)
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpstreamStackCandidate) Reset() {
+	*x = UpstreamStackCandidate{}
+	mi := &file_platform_v1_lifecycle_dto_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpstreamStackCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpstreamStackCandidate) ProtoMessage() {}
+
+func (x *UpstreamStackCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_lifecycle_dto_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpstreamStackCandidate.ProtoReflect.Descriptor instead.
+func (*UpstreamStackCandidate) Descriptor() ([]byte, []int) {
+	return file_platform_v1_lifecycle_dto_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *UpstreamStackCandidate) GetVariableName() string {
+	if x != nil {
+		return x.VariableName
+	}
+	return ""
+}
+
+func (x *UpstreamStackCandidate) GetDependsOnLayer() string {
+	if x != nil {
+		return x.DependsOnLayer
+	}
+	return ""
+}
+
+func (x *UpstreamStackCandidate) GetDependsOnModule() string {
+	if x != nil {
+		return x.DependsOnModule
+	}
+	return ""
+}
+
+func (x *UpstreamStackCandidate) GetOutputKey() string {
+	if x != nil {
+		return x.OutputKey
+	}
+	return ""
+}
+
+func (x *UpstreamStackCandidate) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
+func (x *UpstreamStackCandidate) GetCandidates() []*Stack {
+	if x != nil {
+		return x.Candidates
+	}
+	return nil
+}
+
+type ListUpstreamStacksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CatalogItemId string                 `protobuf:"bytes,1,opt,name=catalog_item_id,json=catalogItemId,proto3" json:"catalog_item_id,omitempty"` // which catalog item's module dependencies to resolve
+	Env           string                 `protobuf:"bytes,2,opt,name=env,proto3" json:"env,omitempty"`                                            // filter candidates by environment
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUpstreamStacksRequest) Reset() {
+	*x = ListUpstreamStacksRequest{}
+	mi := &file_platform_v1_lifecycle_dto_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUpstreamStacksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUpstreamStacksRequest) ProtoMessage() {}
+
+func (x *ListUpstreamStacksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_lifecycle_dto_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUpstreamStacksRequest.ProtoReflect.Descriptor instead.
+func (*ListUpstreamStacksRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_lifecycle_dto_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ListUpstreamStacksRequest) GetCatalogItemId() string {
+	if x != nil {
+		return x.CatalogItemId
+	}
+	return ""
+}
+
+func (x *ListUpstreamStacksRequest) GetEnv() string {
+	if x != nil {
+		return x.Env
+	}
+	return ""
+}
+
+type ListUpstreamStacksResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Dependencies  []*UpstreamStackCandidate `protobuf:"bytes,1,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUpstreamStacksResponse) Reset() {
+	*x = ListUpstreamStacksResponse{}
+	mi := &file_platform_v1_lifecycle_dto_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUpstreamStacksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUpstreamStacksResponse) ProtoMessage() {}
+
+func (x *ListUpstreamStacksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_lifecycle_dto_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUpstreamStacksResponse.ProtoReflect.Descriptor instead.
+func (*ListUpstreamStacksResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_lifecycle_dto_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ListUpstreamStacksResponse) GetDependencies() []*UpstreamStackCandidate {
+	if x != nil {
+		return x.Dependencies
+	}
+	return nil
+}
+
 var File_platform_v1_lifecycle_dto_proto protoreflect.FileDescriptor
 
 const file_platform_v1_lifecycle_dto_proto_rawDesc = "" +
@@ -2854,7 +3046,7 @@ const file_platform_v1_lifecycle_dto_proto_rawDesc = "" +
 	"\bdecision\x18\x02 \x01(\x0e2+.aether.platform.v1.common.ApprovalDecisionR\bdecision\x12\x18\n" +
 	"\acomment\x18\x03 \x01(\tR\acomment\x12\x1d\n" +
 	"\n" +
-	"decided_at\x18\x04 \x01(\tR\tdecidedAt\"\xbc\x04\n" +
+	"decided_at\x18\x04 \x01(\tR\tdecidedAt\"\x92\x06\n" +
 	"\x14CreateRequestRequest\x12&\n" +
 	"\x0fcatalog_item_id\x18\x01 \x01(\tR\rcatalogItemId\x12\x15\n" +
 	"\x06env_id\x18\x02 \x01(\tR\x05envId\x12\x17\n" +
@@ -2864,11 +3056,15 @@ const file_platform_v1_lifecycle_dto_proto_rawDesc = "" +
 	"\vform_values\x18\x06 \x03(\v2B.aether.platform.v1.lifecycle.CreateRequestRequest.FormValuesEntryR\n" +
 	"formValues\x12@\n" +
 	"\x06source\x18\a \x01(\x0e2(.aether.platform.v1.common.RequestSourceR\x06source\x12l\n" +
-	"\x0esource_context\x18\b \x03(\v2E.aether.platform.v1.lifecycle.CreateRequestRequest.SourceContextEntryR\rsourceContext\x1a=\n" +
+	"\x0esource_context\x18\b \x03(\v2E.aether.platform.v1.lifecycle.CreateRequestRequest.SourceContextEntryR\rsourceContext\x12\x88\x01\n" +
+	"\x18selected_upstream_stacks\x18\t \x03(\v2N.aether.platform.v1.lifecycle.CreateRequestRequest.SelectedUpstreamStacksEntryR\x16selectedUpstreamStacks\x1a=\n" +
 	"\x0fFormValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a@\n" +
 	"\x12SourceContextEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aI\n" +
+	"\x1bSelectedUpstreamStacksEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x88\x01\n" +
 	"\x15CreateRequestResponse\x12H\n" +
@@ -3001,7 +3197,22 @@ const file_platform_v1_lifecycle_dto_proto_rawDesc = "" +
 	"\x03env\x18\x02 \x01(\tR\x03env\x12\x17\n" +
 	"\ateam_id\x18\x03 \x01(\tR\x06teamId\"Q\n" +
 	"\x12ListStacksResponse\x12;\n" +
-	"\x06stacks\x18\x01 \x03(\v2#.aether.platform.v1.lifecycle.StackR\x06stacksB`Z^github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle;lifecyclev1b\x06proto3"
+	"\x06stacks\x18\x01 \x03(\v2#.aether.platform.v1.lifecycle.StackR\x06stacks\"\x93\x02\n" +
+	"\x16UpstreamStackCandidate\x12#\n" +
+	"\rvariable_name\x18\x01 \x01(\tR\fvariableName\x12(\n" +
+	"\x10depends_on_layer\x18\x02 \x01(\tR\x0edependsOnLayer\x12*\n" +
+	"\x11depends_on_module\x18\x03 \x01(\tR\x0fdependsOnModule\x12\x1d\n" +
+	"\n" +
+	"output_key\x18\x04 \x01(\tR\toutputKey\x12\x1a\n" +
+	"\brequired\x18\x05 \x01(\bR\brequired\x12C\n" +
+	"\n" +
+	"candidates\x18\x06 \x03(\v2#.aether.platform.v1.lifecycle.StackR\n" +
+	"candidates\"U\n" +
+	"\x19ListUpstreamStacksRequest\x12&\n" +
+	"\x0fcatalog_item_id\x18\x01 \x01(\tR\rcatalogItemId\x12\x10\n" +
+	"\x03env\x18\x02 \x01(\tR\x03env\"v\n" +
+	"\x1aListUpstreamStacksResponse\x12X\n" +
+	"\fdependencies\x18\x01 \x03(\v24.aether.platform.v1.lifecycle.UpstreamStackCandidateR\fdependenciesB`Z^github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle;lifecyclev1b\x06proto3"
 
 var (
 	file_platform_v1_lifecycle_dto_proto_rawDescOnce sync.Once
@@ -3015,7 +3226,7 @@ func file_platform_v1_lifecycle_dto_proto_rawDescGZIP() []byte {
 	return file_platform_v1_lifecycle_dto_proto_rawDescData
 }
 
-var file_platform_v1_lifecycle_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_platform_v1_lifecycle_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_platform_v1_lifecycle_dto_proto_goTypes = []any{
 	(*LifecycleRequest)(nil),             // 0: aether.platform.v1.lifecycle.LifecycleRequest
 	(*LifecycleEvent)(nil),               // 1: aether.platform.v1.lifecycle.LifecycleEvent
@@ -3053,62 +3264,69 @@ var file_platform_v1_lifecycle_dto_proto_goTypes = []any{
 	(*StackDependency)(nil),              // 33: aether.platform.v1.lifecycle.StackDependency
 	(*ListStacksRequest)(nil),            // 34: aether.platform.v1.lifecycle.ListStacksRequest
 	(*ListStacksResponse)(nil),           // 35: aether.platform.v1.lifecycle.ListStacksResponse
-	nil,                                  // 36: aether.platform.v1.lifecycle.LifecycleRequest.FormValuesEntry
-	nil,                                  // 37: aether.platform.v1.lifecycle.CreateRequestRequest.FormValuesEntry
-	nil,                                  // 38: aether.platform.v1.lifecycle.CreateRequestRequest.SourceContextEntry
-	(common.RequestStatus)(0),            // 39: aether.platform.v1.common.RequestStatus
-	(common.RequestSource)(0),            // 40: aether.platform.v1.common.RequestSource
-	(*common.Actor)(nil),                 // 41: aether.platform.v1.common.Actor
-	(common.ArtifactStatus)(0),           // 42: aether.platform.v1.common.ArtifactStatus
-	(common.GateSeverity)(0),             // 43: aether.platform.v1.common.GateSeverity
-	(common.ApprovalRunStatus)(0),        // 44: aether.platform.v1.common.ApprovalRunStatus
-	(common.ApprovalGate)(0),             // 45: aether.platform.v1.common.ApprovalGate
-	(common.ApprovalNodeMode)(0),         // 46: aether.platform.v1.common.ApprovalNodeMode
-	(common.ApprovalNodeStatus)(0),       // 47: aether.platform.v1.common.ApprovalNodeStatus
-	(common.ApprovalDecision)(0),         // 48: aether.platform.v1.common.ApprovalDecision
-	(common.StackMigrationStatus)(0),     // 49: aether.platform.v1.common.StackMigrationStatus
-	(common.StackDependencyKind)(0),      // 50: aether.platform.v1.common.StackDependencyKind
+	(*UpstreamStackCandidate)(nil),       // 36: aether.platform.v1.lifecycle.UpstreamStackCandidate
+	(*ListUpstreamStacksRequest)(nil),    // 37: aether.platform.v1.lifecycle.ListUpstreamStacksRequest
+	(*ListUpstreamStacksResponse)(nil),   // 38: aether.platform.v1.lifecycle.ListUpstreamStacksResponse
+	nil,                                  // 39: aether.platform.v1.lifecycle.LifecycleRequest.FormValuesEntry
+	nil,                                  // 40: aether.platform.v1.lifecycle.CreateRequestRequest.FormValuesEntry
+	nil,                                  // 41: aether.platform.v1.lifecycle.CreateRequestRequest.SourceContextEntry
+	nil,                                  // 42: aether.platform.v1.lifecycle.CreateRequestRequest.SelectedUpstreamStacksEntry
+	(common.RequestStatus)(0),            // 43: aether.platform.v1.common.RequestStatus
+	(common.RequestSource)(0),            // 44: aether.platform.v1.common.RequestSource
+	(*common.Actor)(nil),                 // 45: aether.platform.v1.common.Actor
+	(common.ArtifactStatus)(0),           // 46: aether.platform.v1.common.ArtifactStatus
+	(common.GateSeverity)(0),             // 47: aether.platform.v1.common.GateSeverity
+	(common.ApprovalRunStatus)(0),        // 48: aether.platform.v1.common.ApprovalRunStatus
+	(common.ApprovalGate)(0),             // 49: aether.platform.v1.common.ApprovalGate
+	(common.ApprovalNodeMode)(0),         // 50: aether.platform.v1.common.ApprovalNodeMode
+	(common.ApprovalNodeStatus)(0),       // 51: aether.platform.v1.common.ApprovalNodeStatus
+	(common.ApprovalDecision)(0),         // 52: aether.platform.v1.common.ApprovalDecision
+	(common.StackMigrationStatus)(0),     // 53: aether.platform.v1.common.StackMigrationStatus
+	(common.StackDependencyKind)(0),      // 54: aether.platform.v1.common.StackDependencyKind
 }
 var file_platform_v1_lifecycle_dto_proto_depIdxs = []int32{
-	39, // 0: aether.platform.v1.lifecycle.LifecycleRequest.status:type_name -> aether.platform.v1.common.RequestStatus
-	36, // 1: aether.platform.v1.lifecycle.LifecycleRequest.form_values:type_name -> aether.platform.v1.lifecycle.LifecycleRequest.FormValuesEntry
-	40, // 2: aether.platform.v1.lifecycle.LifecycleRequest.source:type_name -> aether.platform.v1.common.RequestSource
-	41, // 3: aether.platform.v1.lifecycle.LifecycleEvent.actor:type_name -> aether.platform.v1.common.Actor
-	42, // 4: aether.platform.v1.lifecycle.PlanArtifact.status:type_name -> aether.platform.v1.common.ArtifactStatus
+	43, // 0: aether.platform.v1.lifecycle.LifecycleRequest.status:type_name -> aether.platform.v1.common.RequestStatus
+	39, // 1: aether.platform.v1.lifecycle.LifecycleRequest.form_values:type_name -> aether.platform.v1.lifecycle.LifecycleRequest.FormValuesEntry
+	44, // 2: aether.platform.v1.lifecycle.LifecycleRequest.source:type_name -> aether.platform.v1.common.RequestSource
+	45, // 3: aether.platform.v1.lifecycle.LifecycleEvent.actor:type_name -> aether.platform.v1.common.Actor
+	46, // 4: aether.platform.v1.lifecycle.PlanArtifact.status:type_name -> aether.platform.v1.common.ArtifactStatus
 	3,  // 5: aether.platform.v1.lifecycle.PlanArtifact.summary:type_name -> aether.platform.v1.lifecycle.PlanSummary
-	43, // 6: aether.platform.v1.lifecycle.GateResult.severity:type_name -> aether.platform.v1.common.GateSeverity
-	44, // 7: aether.platform.v1.lifecycle.ApprovalRun.status:type_name -> aether.platform.v1.common.ApprovalRunStatus
-	45, // 8: aether.platform.v1.lifecycle.ApprovalRun.gate:type_name -> aether.platform.v1.common.ApprovalGate
-	46, // 9: aether.platform.v1.lifecycle.ApprovalNodeRun.mode:type_name -> aether.platform.v1.common.ApprovalNodeMode
-	47, // 10: aether.platform.v1.lifecycle.ApprovalNodeRun.status:type_name -> aether.platform.v1.common.ApprovalNodeStatus
-	48, // 11: aether.platform.v1.lifecycle.ApprovalDecisionRecord.decision:type_name -> aether.platform.v1.common.ApprovalDecision
-	37, // 12: aether.platform.v1.lifecycle.CreateRequestRequest.form_values:type_name -> aether.platform.v1.lifecycle.CreateRequestRequest.FormValuesEntry
-	40, // 13: aether.platform.v1.lifecycle.CreateRequestRequest.source:type_name -> aether.platform.v1.common.RequestSource
-	38, // 14: aether.platform.v1.lifecycle.CreateRequestRequest.source_context:type_name -> aether.platform.v1.lifecycle.CreateRequestRequest.SourceContextEntry
-	0,  // 15: aether.platform.v1.lifecycle.CreateRequestResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
-	0,  // 16: aether.platform.v1.lifecycle.GetRequestResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
-	1,  // 17: aether.platform.v1.lifecycle.ListRequestEventsResponse.events:type_name -> aether.platform.v1.lifecycle.LifecycleEvent
-	0,  // 18: aether.platform.v1.lifecycle.CancelRequestResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
-	0,  // 19: aether.platform.v1.lifecycle.StartPlanResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
-	2,  // 20: aether.platform.v1.lifecycle.GetArtifactResponse.artifact:type_name -> aether.platform.v1.lifecycle.PlanArtifact
-	4,  // 21: aether.platform.v1.lifecycle.EvaluateGateResponse.gates:type_name -> aether.platform.v1.lifecycle.GateResult
-	48, // 22: aether.platform.v1.lifecycle.DecideApprovalRequest.decision:type_name -> aether.platform.v1.common.ApprovalDecision
-	5,  // 23: aether.platform.v1.lifecycle.DecideApprovalResponse.run:type_name -> aether.platform.v1.lifecycle.ApprovalRun
-	39, // 24: aether.platform.v1.lifecycle.ListRequestsRequest.status_filter:type_name -> aether.platform.v1.common.RequestStatus
-	0,  // 25: aether.platform.v1.lifecycle.ListRequestsResponse.requests:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
-	45, // 26: aether.platform.v1.lifecycle.ListPendingApprovalsRequest.gate_filter:type_name -> aether.platform.v1.common.ApprovalGate
-	5,  // 27: aether.platform.v1.lifecycle.ListPendingApprovalsResponse.runs:type_name -> aether.platform.v1.lifecycle.ApprovalRun
-	5,  // 28: aether.platform.v1.lifecycle.GetApprovalRunResponse.run:type_name -> aether.platform.v1.lifecycle.ApprovalRun
-	6,  // 29: aether.platform.v1.lifecycle.GetApprovalRunResponse.nodes:type_name -> aether.platform.v1.lifecycle.ApprovalNodeRun
-	7,  // 30: aether.platform.v1.lifecycle.GetApprovalRunResponse.decisions:type_name -> aether.platform.v1.lifecycle.ApprovalDecisionRecord
-	49, // 31: aether.platform.v1.lifecycle.Stack.migration_status:type_name -> aether.platform.v1.common.StackMigrationStatus
-	50, // 32: aether.platform.v1.lifecycle.StackDependency.kind:type_name -> aether.platform.v1.common.StackDependencyKind
-	32, // 33: aether.platform.v1.lifecycle.ListStacksResponse.stacks:type_name -> aether.platform.v1.lifecycle.Stack
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	47, // 6: aether.platform.v1.lifecycle.GateResult.severity:type_name -> aether.platform.v1.common.GateSeverity
+	48, // 7: aether.platform.v1.lifecycle.ApprovalRun.status:type_name -> aether.platform.v1.common.ApprovalRunStatus
+	49, // 8: aether.platform.v1.lifecycle.ApprovalRun.gate:type_name -> aether.platform.v1.common.ApprovalGate
+	50, // 9: aether.platform.v1.lifecycle.ApprovalNodeRun.mode:type_name -> aether.platform.v1.common.ApprovalNodeMode
+	51, // 10: aether.platform.v1.lifecycle.ApprovalNodeRun.status:type_name -> aether.platform.v1.common.ApprovalNodeStatus
+	52, // 11: aether.platform.v1.lifecycle.ApprovalDecisionRecord.decision:type_name -> aether.platform.v1.common.ApprovalDecision
+	40, // 12: aether.platform.v1.lifecycle.CreateRequestRequest.form_values:type_name -> aether.platform.v1.lifecycle.CreateRequestRequest.FormValuesEntry
+	44, // 13: aether.platform.v1.lifecycle.CreateRequestRequest.source:type_name -> aether.platform.v1.common.RequestSource
+	41, // 14: aether.platform.v1.lifecycle.CreateRequestRequest.source_context:type_name -> aether.platform.v1.lifecycle.CreateRequestRequest.SourceContextEntry
+	42, // 15: aether.platform.v1.lifecycle.CreateRequestRequest.selected_upstream_stacks:type_name -> aether.platform.v1.lifecycle.CreateRequestRequest.SelectedUpstreamStacksEntry
+	0,  // 16: aether.platform.v1.lifecycle.CreateRequestResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
+	0,  // 17: aether.platform.v1.lifecycle.GetRequestResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
+	1,  // 18: aether.platform.v1.lifecycle.ListRequestEventsResponse.events:type_name -> aether.platform.v1.lifecycle.LifecycleEvent
+	0,  // 19: aether.platform.v1.lifecycle.CancelRequestResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
+	0,  // 20: aether.platform.v1.lifecycle.StartPlanResponse.request:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
+	2,  // 21: aether.platform.v1.lifecycle.GetArtifactResponse.artifact:type_name -> aether.platform.v1.lifecycle.PlanArtifact
+	4,  // 22: aether.platform.v1.lifecycle.EvaluateGateResponse.gates:type_name -> aether.platform.v1.lifecycle.GateResult
+	52, // 23: aether.platform.v1.lifecycle.DecideApprovalRequest.decision:type_name -> aether.platform.v1.common.ApprovalDecision
+	5,  // 24: aether.platform.v1.lifecycle.DecideApprovalResponse.run:type_name -> aether.platform.v1.lifecycle.ApprovalRun
+	43, // 25: aether.platform.v1.lifecycle.ListRequestsRequest.status_filter:type_name -> aether.platform.v1.common.RequestStatus
+	0,  // 26: aether.platform.v1.lifecycle.ListRequestsResponse.requests:type_name -> aether.platform.v1.lifecycle.LifecycleRequest
+	49, // 27: aether.platform.v1.lifecycle.ListPendingApprovalsRequest.gate_filter:type_name -> aether.platform.v1.common.ApprovalGate
+	5,  // 28: aether.platform.v1.lifecycle.ListPendingApprovalsResponse.runs:type_name -> aether.platform.v1.lifecycle.ApprovalRun
+	5,  // 29: aether.platform.v1.lifecycle.GetApprovalRunResponse.run:type_name -> aether.platform.v1.lifecycle.ApprovalRun
+	6,  // 30: aether.platform.v1.lifecycle.GetApprovalRunResponse.nodes:type_name -> aether.platform.v1.lifecycle.ApprovalNodeRun
+	7,  // 31: aether.platform.v1.lifecycle.GetApprovalRunResponse.decisions:type_name -> aether.platform.v1.lifecycle.ApprovalDecisionRecord
+	53, // 32: aether.platform.v1.lifecycle.Stack.migration_status:type_name -> aether.platform.v1.common.StackMigrationStatus
+	54, // 33: aether.platform.v1.lifecycle.StackDependency.kind:type_name -> aether.platform.v1.common.StackDependencyKind
+	32, // 34: aether.platform.v1.lifecycle.ListStacksResponse.stacks:type_name -> aether.platform.v1.lifecycle.Stack
+	32, // 35: aether.platform.v1.lifecycle.UpstreamStackCandidate.candidates:type_name -> aether.platform.v1.lifecycle.Stack
+	36, // 36: aether.platform.v1.lifecycle.ListUpstreamStacksResponse.dependencies:type_name -> aether.platform.v1.lifecycle.UpstreamStackCandidate
+	37, // [37:37] is the sub-list for method output_type
+	37, // [37:37] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_lifecycle_dto_proto_init() }
@@ -3122,7 +3340,7 @@ func file_platform_v1_lifecycle_dto_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_lifecycle_dto_proto_rawDesc), len(file_platform_v1_lifecycle_dto_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   39,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

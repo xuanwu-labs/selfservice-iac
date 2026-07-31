@@ -31,4 +31,6 @@ service LifecycleService {
   rpc StartApply(StartApplyRequest) returns (StartApplyResponse) {}
   // --- Stacks (W8-B: resource inventory) ---
   rpc ListStacks(ListStacksRequest) returns (ListStacksResponse) {}
+  // --- Upstream stacks for dependency resolution (W11: Spacelift-style) ---
+  rpc ListUpstreamStacks(ListUpstreamStacksRequest) returns (ListUpstreamStacksResponse) {}
 }

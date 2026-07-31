@@ -8,11 +8,13 @@ import {
   getCatalogItemDetail,
   listCloudAccounts,
   listTeams,
+  listUpstreamStacks,
   type CatalogItem,
   type CatalogItemDetail,
   type CloudAccount,
   type Env,
   type Team,
+  type UpstreamStackCandidate,
 } from '../api'
 
 const { Text } = Typography
@@ -53,6 +55,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
   // W6: teams + cloud accounts come from Admin config for the dropdowns.
   const [teams, setTeams] = useState<Team[]>([])
   const [cloudAccounts, setCloudAccounts] = useState<CloudAccount[]>([])
+  const [upstreamDeps, setUpstreamDeps] = useState<UpstreamStackCandidate[]>([])
 
   // Load teams once.
   useEffect(() => {
@@ -90,7 +93,19 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
         message.error(`加载表单 schema 失败：${err?.message ?? err}`)
         setLoading(false)
       })
+    // W11: load upstream stack candidates for dependency resolution.
+    setUpstreamDeps([])
   }, [open, catalogItem?.id])
+
+  // W11: when env is selected, fetch upstream stack candidates.
+  const watchEnv = Form.useWatch('env', metaForm)
+  useEffect(() => {
+    if (catalogItem?.id && watchEnv) {
+      listUpstreamStacks(catalogItem.id, watchEnv)
+        .then(setUpstreamDeps)
+        .catch(() => setUpstreamDeps([]))
+    }
+  }, [catalogItem?.id, watchEnv])
 
   // Parse form_schema_json into a RJSF schema. Falls back when missing/invalid.
   const schema: RJSFSchema = useMemo(() => {
@@ -116,11 +131,18 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
     }
     setSubmitting(true)
     try {
+      // W11: extract upstream stack selections from form meta fields.
+      const upstreamSelections: Record<string, string> = {}
+      for (const key of Object.keys(meta)) {
+        if (key.startsWith('__upstream_') && (meta as any)[key]) {
+          upstreamSelections[key] = (meta as any)[key]
+        }
+      }
       const result = await createRequest({
         catalogItemId: catalogItem.id,
         envId: meta.env,
         teamId: meta.teamId,
-        formData: rjsfFormData,
+        formData: { ...rjsfFormData, ...upstreamSelections },
       })
       message.success(`已提交 ${catalogItem.name} 申请，工单号 ${result.requestId}`)
       onSubmit?.(result.requestId)
@@ -191,6 +213,40 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
               notFoundContent="暂无云账号（请先在管理设置 → 云账号 添加）"
             />
           </Form.Item>
+          {/* W11: Upstream stack selection for cross-module dependencies */}
+          {upstreamDeps.map((dep) => (
+            <Form.Item
+              key={dep.variableName}
+              label={`${dep.dependsOnLayer}/${dep.dependsOnModule} → ${dep.variableName}`}
+              name={`__upstream_${dep.variableName}`}
+              rules={dep.required && dep.candidates.length > 1 ? [{ required: true, message: `请选择上游 ${dep.dependsOnModule}` }] : []}
+              tooltip={`该模块的 ${dep.variableName} 变量依赖 ${dep.dependsOnLayer} 层的 ${dep.dependsOnModule} 模块输出（${dep.outputKey}）`}
+            >
+              {dep.candidates.length === 0 ? (
+                <Alert
+                  type={dep.required ? 'error' : 'warning'}
+                  showIcon
+                  message={`${dep.required ? '必须' : '可选'}依赖 ${dep.dependsOnLayer}/${dep.dependsOnModule} 尚未部署${dep.required ? '，请先申请上游资源' : ''}`}
+                  style={{ marginBottom: 0 }}
+                />
+              ) : dep.candidates.length === 1 ? (
+                <Alert
+                  type="success"
+                  showIcon
+                  message={`自动选中：${dep.candidates[0].component}（${dep.candidates[0].env}）`}
+                  style={{ marginBottom: 0 }}
+                />
+              ) : (
+                <Select
+                  placeholder={`选择 ${dep.dependsOnModule}（共 ${dep.candidates.length} 个可用）`}
+                  options={dep.candidates.map((s) => ({
+                    label: `${s.component} — ${s.env} (${s.stateKey})`,
+                    value: s.id,
+                  }))}
+                />
+              )}
+            </Form.Item>
+          ))}
         </Form>
 
         <div style={{ marginTop: 8 }}>

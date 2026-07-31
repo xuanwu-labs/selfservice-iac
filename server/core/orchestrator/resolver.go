@@ -23,7 +23,6 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel/pathgenerator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
-	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
 
 // Resolver is the concrete CodegenInputResolver + PlanCtxResolver. It wraps a
@@ -112,8 +111,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		_ = json.Unmarshal([]byte(defaultsJSON), &defaults)
 	}
 
-	// 6. path template (fallback per-layer when rule-set query is complex).
-	pathTemplate := defaultPathTemplate(layerLogicalID)
+	// 6. path template — per-layer fallback for PathGenerator.
+	// This is used by codegen's PathGenerator to compute repo_path/state_key
+	// for the NEW stack being created (not for upstream resolution).
+	pathTemplate := layerPathTemplate(layerLogicalID)
 
 	// 7. module source URL.
 	moduleSource := buildModuleSource(gitSource, modulePath, commitSHA)
@@ -125,7 +126,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	// 8. W7-C: resolve cross-module dependencies → []codegen.DependencyRef.
 	// Read module_dependencies for this module_version_id, then resolve each
 	// to a DependencyRef with the upstream stack's state_key + remote_state var.
-	deps := r.resolveDependencies(ctx, moduleVersionID, req.EnvID, req.TenantID, layerLogicalID, backendKind, backendBucket, backendRegion)
+	deps, depErr := r.resolveDependencies(ctx, moduleVersionID, req)
+	if depErr != nil {
+		return codegen.CodegenInput{}, fmt.Errorf("resolver: %w", depErr)
+	}
 
 	return codegen.CodegenInput{
 		Meta: pathgenerator.StackMeta{
@@ -156,26 +160,25 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 }
 
 // resolveDependencies reads module_dependencies for the given module_version_id
-// and converts each to a codegen.DependencyRef. Each dep says "my var X needs
-// upstream module Y's output Z" — we resolve the upstream stack's state_key
-// (by layer + module + env + tenant) and build the DependencyRef that
-// cross-layer.tf.tmpl renders as a terraform_remote_state block.
+// and resolves each to a codegen.DependencyRef by querying the REAL stacks table
+// (Spacelift-style: stack-to-stack DAG dependencies via terraform_remote_state).
 //
-// MVP: when the upstream stack can't be found (no matching stack exists yet),
-// the dep is skipped (treated as if the upstream doesn't exist). Phase 2 will
-// surface required-missing deps as codegen errors.
+// Resolution priority per dependency:
+//   1. User-selected stack ID (from request's selected_upstream_stacks map)
+//   2. Auto-select if exactly one matching stack exists in stacks table
+//   3. If required + zero candidates → error (blocked: "请先申请 VPC")
+//   4. If not required + zero candidates → silently skip
 func (r *Resolver) resolveDependencies(
 	ctx context.Context,
 	moduleVersionID int64,
-	envID, tenantID, currentLayer string,
-	backendKind, backendBucket, backendRegion string,
-) []codegen.DependencyRef {
+	req Request,
+) ([]codegen.DependencyRef, error) {
 	// Read module_dependencies rows.
 	rows, err := r.pool.Query(ctx,
 		`SELECT variable_name, depends_on_layer, depends_on_module, output_key, required
 		 FROM module_dependencies WHERE module_version_id = $1`, moduleVersionID)
 	if err != nil {
-		return nil
+		return nil, nil // best-effort; deps are optional
 	}
 	defer rows.Close()
 
@@ -189,44 +192,69 @@ func (r *Resolver) resolveDependencies(
 			continue
 		}
 
-		// MVP: derive the upstream state_key from a convention (layer/module/env).
-		// The real lookup would JOIN stacks by (layer + module + env + tenant).
-		// For MVP we use the path-template convention to synthesize a state_key.
-		upstreamStateKey := defaultPathTemplate(depLayer)
-		// Replace template vars with concrete values (rough MVP heuristic).
-		upstreamStateKey = synthesizeStateKey(upstreamStateKey, depModule, envID, tenantID, depLayer)
+		var stateKey string
+
+		// 1. Check if user selected a specific upstream stack for this variable.
+		// selected_upstream_stacks is stored in form_values_json as a nested map
+		// or we read it from requests if we add a column. For MVP, we check
+		// form_values_json for a key matching "__upstream_<varName>".
+		if len(req.FormValuesJson) > 0 {
+			var fv map[string]any
+			if json.Unmarshal(req.FormValuesJson, &fv) == nil {
+				if sel, ok := fv["__upstream_"+varName].(string); ok && sel != "" {
+					// User selected this stack ID — look up its state_key.
+					_ = r.pool.QueryRow(ctx,
+						`SELECT state_key FROM stacks WHERE id = $1`, sel).Scan(&stateKey)
+				}
+			}
+		}
+
+		// 2. If no user selection, query stacks table for matching upstream.
+		if stateKey == "" {
+			stackRows, qErr := r.pool.Query(ctx,
+				`SELECT state_key FROM stacks
+				 WHERE layer = $1 AND component LIKE $2 AND env = $3
+				 ORDER BY updated_at DESC`, depLayer, "%"+depModule+"%", req.EnvID)
+			if qErr == nil {
+				var candidates []string
+				for stackRows.Next() {
+					var sk string
+					stackRows.Scan(&sk)
+					candidates = append(candidates, sk)
+				}
+				stackRows.Close()
+
+				switch len(candidates) {
+				case 0:
+					if required {
+						return nil, fmt.Errorf(
+							"resolver: 该资源依赖 %s/%s（环境 %s），但尚未部署。请先申请上游资源",
+							depLayer, depModule, req.EnvID)
+					}
+					// Not required — silently skip this dependency.
+					continue
+				case 1:
+					stateKey = candidates[0]
+				default:
+					// Multiple candidates — auto-select the most recent (first in DESC order).
+					stateKey = candidates[0]
+				}
+			}
+		}
+
+		if stateKey == "" {
+			continue
+		}
 
 		refs = append(refs, codegen.DependencyRef{
-			Alias:    depModule, // data block alias = upstream module name
-			StateKey: upstreamStateKey,
+			Alias:    depModule,
+			StateKey: stateKey,
 			Variables: map[string]string{
 				varName: fmt.Sprintf("data.terraform_remote_state.%s.outputs.%s", depModule, outputKey),
 			},
 		})
 	}
-	return refs
-}
-
-// synthesizeStateKey renders a path template with concrete slugs for the
-// upstream stack's state_key. MVP heuristic — Phase 2 replaces with a real
-// stacks table lookup.
-func synthesizeStateKey(template, component, env, tenant, layer string) string {
-	out := template
-	// text/template syntax {{.x}} → we do a crude string replace.
-	replacements := map[string]string{
-		"{{.component}}": component,
-		"{{.env}}":       env,
-		"{{.tenant}}":    tenant,
-		"{{.layer}}":     layer,
-		"{{.team}}":      "",     // unknown at resolve time for upstream
-		"{{if .space}}{{.space}}/{{end}}": "", // strip space conditional
-	}
-	for k, v := range replacements {
-		out = strings.ReplaceAll(out, k, v)
-	}
-	// Clean up double slashes from empty team.
-	out = strings.ReplaceAll(out, "//", "/")
-	return strings.Trim(out, "/")
+	return refs, nil
 }
 
 // ResolvePlanCtx resolves the cloud account + region + provider prefix for
@@ -327,18 +355,6 @@ func buildModuleSource(gitSource, modulePath, commitSHA string) string {
 	return fmt.Sprintf("git::%s//%s?ref=%s", gitSource, modulePath, commitSHA)
 }
 
-// defaultPathTemplate returns a default path template per layer.
-func defaultPathTemplate(layer string) string {
-	switch layer {
-	case "global":
-		return "global/{{.component}}-{{.env}}"
-	case "middleware":
-		return "middleware/{{.component}}-{{.env}}"
-	default:
-		return "application/{{.team}}/{{.component}}-{{.env}}"
-	}
-}
-
 // slugify converts a display name to a PathGenerator-safe slug: lowercase,
 // spaces → hyphens, non-alphanumeric stripped. "ECS Instance" → "ecs-instance".
 func slugify(name string) string {
@@ -357,13 +373,23 @@ func slugify(name string) string {
 	return result
 }
 
+// layerPathTemplate returns the PathGenerator template per layer.
+// Used by codegen to compute the NEW stack's repo_path/state_key.
+// (Different from upstream resolution which now queries the stacks table.)
+func layerPathTemplate(layer string) string {
+	switch layer {
+	case "global":
+		return "global/{{.component}}-{{.env}}"
+	case "middleware":
+		return "middleware/{{.component}}-{{.env}}"
+	default:
+		return "application/{{.team}}/{{.component}}-{{.env}}"
+	}
+}
+
 // spaceSlug returns the space slug from a *int64 (MVP: empty — the space_id
 // FK needs a JOIN to spaces.name; for MVP we leave it empty and the path
 // template handles missing space gracefully).
 func spaceSlug(id *int64) string {
 	return ""
 }
-
-// Ensure generated.Request is aliased (Request is already defined in pipeline.go
-// as type Request = generated.Request, so no action needed here).
-var _ generated.Request // keep import for documentation
