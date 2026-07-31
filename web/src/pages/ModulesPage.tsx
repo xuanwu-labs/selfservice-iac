@@ -4,6 +4,8 @@ import {
   Button,
   Card,
   Collapse,
+  Descriptions,
+  Drawer,
   Empty,
   Form,
   Input,
@@ -18,6 +20,7 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import {
   fetchModules,
+  getModuleDetail,
   listCatalogCategories,
   listModuleSources,
   listTeams,
@@ -25,6 +28,7 @@ import {
   registerModule,
   type CatalogCategoryDef,
   type CatalogLayer,
+  type ModuleDetail,
   type Module,
   type ModuleSource,
   type ModuleStatus,
@@ -96,6 +100,10 @@ export default function ModulesPage() {
   const [publishOpen, setPublishOpen] = useState(false)
   const [publishTarget, setPublishTarget] = useState<Module | null>(null)
   const [publishing, setPublishing] = useState(false)
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detail, setDetail] = useState<ModuleDetail | null>(null)
+  const [detailContract, setDetailContract] = useState<any>(null)
   // W6: teams / module sources come from the Admin config. The credential is
   // implicit: picking a preset source = using that source's attached
   // credential (the credentialId is read from the source row, NOT a form
@@ -142,6 +150,31 @@ export default function ModulesPage() {
     listModuleSources().then(setModuleSources).catch(() => {})
     listCatalogCategories().then(setCategories).catch(() => {})
   }, [])
+
+  const openDetail = async (mod: Module) => {
+    setDetailOpen(true)
+    setDetailLoading(true)
+    setDetail(null)
+    setDetailContract(null)
+    try {
+      const d = await getModuleDetail(mod.id)
+      setDetail(d)
+      // Also fetch the contract JSON for the variables/outputs tables.
+      // The ListModules response may have it in contractJson; otherwise fetch via getModule.
+      if (mod.contractJson) {
+        setDetailContract(JSON.parse(mod.contractJson))
+      }
+    } catch {
+      // If getModuleDetail fails, still show basic info from the list row.
+      setDetail({
+        id: mod.id, name: mod.name, gitSource: mod.gitSource, modulePath: mod.modulePath,
+        provider: mod.provider, description: '', status: mod.status,
+        ownerTeamId: '', versions: [],
+      })
+    } finally {
+      setDetailLoading(false)
+    }
+  }
 
   const openPublish = (mod: Module) => {
     setPublishTarget(mod)
@@ -278,6 +311,9 @@ export default function ModulesPage() {
       key: 'action',
       render: (_, record) => (
         <Space>
+          <Button type="link" size="small" onClick={() => openDetail(record)}>
+            详情
+          </Button>
           <Button
             type="link"
             disabled={!record.contractJson}
@@ -410,6 +446,139 @@ export default function ModulesPage() {
           items={contractPanels}
         />
       </Card>
+
+      {/* 模块详情 Drawer — 变量表 / 输出表 / Provider / 版本 / 依赖 */}
+      <Drawer
+        title={detail ? `模块详情 · ${detail.name}` : '模块详情'}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        width={720}
+      >
+        {detailLoading ? (
+          <p>加载中...</p>
+        ) : detail ? (
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            <Descriptions title="基本信息" column={2} size="small" bordered>
+              <Descriptions.Item label="名称">{detail.name}</Descriptions.Item>
+              <Descriptions.Item label="Provider">{detail.provider || '自动提取'}</Descriptions.Item>
+              <Descriptions.Item label="Git 源" span={2}>
+                <Typography.Text copyable code>{detail.gitSource}</Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="模块路径">{detail.modulePath || '根目录'}</Descriptions.Item>
+              <Descriptions.Item label="状态">
+                <Tag color={detail.status === 'MODULE_STATUS_VALIDATED' || detail.status === 'validated' ? 'green' : 'orange'}>
+                  {detail.status}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="描述" span={2}>{detail.description || '—'}</Descriptions.Item>
+            </Descriptions>
+
+            {/* 版本历史 */}
+            {detail.versions.length > 0 && (
+              <Card title="版本历史" size="small">
+                <Table
+                  rowKey="version"
+                  size="small"
+                  pagination={false}
+                  dataSource={detail.versions}
+                  columns={[
+                    { title: '版本', dataIndex: 'version', key: 'version' },
+                    { title: 'Commit', dataIndex: 'commitSha', key: 'commitSha', render: (v) => v ? <Typography.Text code>{v.substring(0, 8)}</Typography.Text> : '—' },
+                    { title: '注册时间', dataIndex: 'registeredAt', key: 'registeredAt', render: (v) => v ? new Date(v).toLocaleString() : '—' },
+                  ]}
+                />
+              </Card>
+            )}
+
+            {/* 变量表 */}
+            {detailContract?.variables?.length > 0 && (
+              <Card title={`变量 (${detailContract.variables.length})`} size="small">
+                <Table
+                  rowKey="name"
+                  size="small"
+                  pagination={{ pageSize: 10 }}
+                  dataSource={detailContract.variables}
+                  columns={[
+                    { title: '名称', dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
+                    { title: '类型', dataIndex: 'type', key: 'type', width: 150, ellipsis: true,
+                      render: (t) => <Typography.Text code style={{ fontSize: 12 }}>{t}</Typography.Text> },
+                    { title: '必填', dataIndex: 'required', key: 'required', width: 60,
+                      render: (r) => r ? <Tag color="red">必填</Tag> : <Tag>可选</Tag> },
+                    { title: '敏感', dataIndex: 'sensitive', key: 'sensitive', width: 60,
+                      render: (s) => s ? <Tag color="orange">敏感</Tag> : null },
+                    { title: '默认值', dataIndex: 'default', key: 'default', ellipsis: true,
+                      render: (d) => d !== null && d !== undefined ? <Typography.Text code>{JSON.stringify(d)}</Typography.Text> : <Typography.Text type="secondary">无</Typography.Text> },
+                    { title: '描述', dataIndex: 'description', key: 'description', ellipsis: true,
+                      render: (d) => d || '—' },
+                  ]}
+                />
+              </Card>
+            )}
+
+            {/* 输出表 */}
+            {detailContract?.outputs?.length > 0 && (
+              <Card title={`输出 (${detailContract.outputs.length})`} size="small">
+                <Table
+                  rowKey="name"
+                  size="small"
+                  pagination={false}
+                  dataSource={detailContract.outputs}
+                  columns={[
+                    { title: '名称', dataIndex: 'name', key: 'name', width: 180 },
+                    { title: '敏感', dataIndex: 'sensitive', key: 'sensitive', width: 60,
+                      render: (s) => s ? <Tag color="orange">敏感</Tag> : null },
+                    { title: '描述', dataIndex: 'description', key: 'description', ellipsis: true },
+                  ]}
+                />
+              </Card>
+            )}
+
+            {/* Provider 要求 */}
+            {detailContract?.providers?.length > 0 && (
+              <Card title="Provider 要求" size="small">
+                <Space wrap>
+                  {detailContract.providers.map((p: any) => (
+                    <Tag key={p.local_name} color="blue">
+                      {p.local_name} = {p.source} {p.constraints?.join(', ')}
+                    </Tag>
+                  ))}
+                </Space>
+              </Card>
+            )}
+
+            {/* 依赖声明 */}
+            {detailContract?.dependencies?.length > 0 ? (
+              <Card title={`模块依赖 (${detailContract.dependencies.length})`} size="small">
+                <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+                  模块间依赖通过 terraform_remote_state 跨 Stack 引用。注册时声明依赖关系，
+                  codegen 自动生成 cross-layer.tf 渲染 remote_state 数据源。
+                </Typography.Paragraph>
+                <Table
+                  rowKey="variable_name"
+                  size="small"
+                  pagination={false}
+                  dataSource={detailContract.dependencies}
+                  columns={[
+                    { title: '本模块变量', dataIndex: 'variable_name', key: 'variable_name', width: 140 },
+                    { title: '依赖层', dataIndex: 'depends_on_layer', key: 'depends_on_layer', width: 100 },
+                    { title: '依赖模块', dataIndex: 'depends_on_module', key: 'depends_on_module', width: 120 },
+                    { title: '上游输出', dataIndex: 'output_key', key: 'output_key', width: 120 },
+                    { title: '必需', dataIndex: 'required', key: 'required', width: 60,
+                      render: (r) => r ? <Tag color="red">必需</Tag> : <Tag>可选</Tag> },
+                    { title: '说明', dataIndex: 'description', key: 'description', ellipsis: true },
+                  ]}
+                />
+              </Card>
+            ) : (
+              <Card title="模块依赖" size="small">
+                <Typography.Text type="secondary">该模块未声明跨模块依赖。</Typography.Text>
+              </Card>
+            )}
+          </Space>
+        ) : (
+          <Empty description="无法加载模块详情" />
+        )}
+      </Drawer>
 
       <Modal
         title={`发布到服务目录 · ${publishTarget?.name ?? ''}`}
