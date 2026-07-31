@@ -1129,8 +1129,8 @@ func validateStateBackend(in *adminv1.SaveStateBackendRequest) error {
 	if in.Name == "" {
 		return invalidArg("name is required")
 	}
-	if in.Kind != "s3" && in.Kind != "oss" && in.Kind != "local" {
-		return invalidArg("kind must be s3|oss|local")
+	if in.Kind != "s3" && in.Kind != "oss" && in.Kind != "cos" && in.Kind != "local" {
+		return invalidArg("kind must be s3|oss|cos|local")
 	}
 	if in.Bucket == "" {
 		return invalidArg("bucket is required")

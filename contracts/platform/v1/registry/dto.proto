@@ -41,6 +41,7 @@ message Module {
 }
 
 message ModuleVersion {
+  string id = 7;              // snowflake ID of the module_version row
   string version = 1;
   string commit_sha = 2;
   repeated string providers = 3;

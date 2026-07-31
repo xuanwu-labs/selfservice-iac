@@ -231,26 +231,67 @@ func synthesizeStateKey(template, component, env, tenant, layer string) string {
 
 // ResolvePlanCtx resolves the cloud account + region + provider prefix for
 // credential injection into the terramate subprocess.
-// MVP: uses the first active cloud_account with a bootstrap credential.
+// W10: now matches the module's required_providers to the correct cloud_account
+// provider, so a module requiring alicloud gets the alicloud account's creds.
 func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.PlanCtx, error) {
+	// 1. Look up the module's required_providers to know which cloud we need.
+	var providersJSON []byte
+	_ = r.pool.QueryRow(ctx,
+		`SELECT mv.providers_json
+		 FROM catalog_items ci
+		 JOIN module_versions mv ON mv.id = ci.module_version_id
+		 WHERE ci.id = $1`, req.CatalogItemID).Scan(&providersJSON)
+
+	// Parse required_providers to extract the provider source (e.g. "aliyun/alicloud").
+	requiredProvider := ""
+	if len(providersJSON) > 0 {
+		var pd struct {
+			RequiredProviders []struct {
+				Source string `json:"source"`
+			} `json:"required_providers"`
+		}
+		if json.Unmarshal(providersJSON, &pd) == nil && len(pd.RequiredProviders) > 0 {
+			requiredProvider = pd.RequiredProviders[0].Source
+		}
+	}
+
+	// 2. Map TF provider source → cloud_accounts.provider.
+	// e.g. "aliyun/alicloud" → "aliyun", "hashicorp/aws" → "aws"
+	cloudProviderFilter := ""
+	if strings.Contains(requiredProvider, "alicloud") || strings.Contains(requiredProvider, "aliyun") {
+		cloudProviderFilter = "aliyun"
+	} else if strings.Contains(requiredProvider, "aws") {
+		cloudProviderFilter = "aws"
+	} else if strings.Contains(requiredProvider, "azurerm") || strings.Contains(requiredProvider, "azure") {
+		cloudProviderFilter = "azure"
+	} else if strings.Contains(requiredProvider, "google") || strings.Contains(requiredProvider, "gcp") {
+		cloudProviderFilter = "gcp"
+	}
+
 	var (
 		cloudAccountID int64
 		region         string
 		provider       string
 		credID         *int64
 	)
-	// W9: query the cloud account authorized for this request's team via
-	// team_cloud_grants. This enforces D23 authorization: only accounts the
-	// team was granted can be used for plan/apply. If no grant exists, return
-	// a clear error so the user knows to contact platform ops.
-	err := r.pool.QueryRow(ctx,
-		`SELECT ca.id, ca.default_region, ca.provider, ca.bootstrap_credential_id
+	// Query: authorized cloud account for this team, filtered by provider match.
+	query := `SELECT ca.id, ca.default_region, ca.provider, ca.bootstrap_credential_id
 		 FROM cloud_accounts ca
 		 JOIN team_cloud_grants g ON g.cloud_account_id = ca.id
 		 WHERE g.team_id = $1 AND g.enabled = TRUE
-		   AND ca.status = 'active' AND ca.bootstrap_credential_id IS NOT NULL
-		 ORDER BY ca.id LIMIT 1`, req.TeamID).Scan(&cloudAccountID, &region, &provider, &credID)
+		   AND ca.status = 'active' AND ca.bootstrap_credential_id IS NOT NULL`
+	args := []any{req.TeamID}
+	if cloudProviderFilter != "" {
+		query += ` AND ca.provider = $2`
+		args = append(args, cloudProviderFilter)
+	}
+	query += ` ORDER BY ca.id LIMIT 1`
+
+	err := r.pool.QueryRow(ctx, query, args...).Scan(&cloudAccountID, &region, &provider, &credID)
 	if err != nil {
+		if cloudProviderFilter != "" {
+			return nil, fmt.Errorf("resolver: 团队 %d 无授权的 %s 云账号（模块需要 provider: %s），请在管理设置→云账号→团队授权 中配置", req.TeamID, cloudProviderFilter, requiredProvider)
+		}
 		return nil, fmt.Errorf("resolver: 团队 %d 无授权的云账号（请在管理设置→云账号→团队授权 中配置），错误: %w", req.TeamID, err)
 	}
 	if credID == nil {

@@ -306,6 +306,7 @@ func moduleRowToProto(m *moduleRow) *registryv1.Module {
 	// and use module_version_id for PublishCatalogItem.
 	if m.VersionID > 0 {
 		out.Versions = []*registryv1.ModuleVersion{{
+			Id:           strconv.FormatInt(m.VersionID, 10),
 			Version:      m.Version,
 			CommitSha:    m.CommitSHA,
 			RegisteredAt: out.CreatedAt,

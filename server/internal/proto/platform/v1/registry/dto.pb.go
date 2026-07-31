@@ -152,6 +152,7 @@ func (x *Module) GetOwnerTeamId() string {
 
 type ModuleVersion struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Id                    string                 `protobuf:"bytes,7,opt,name=id,proto3" json:"id,omitempty"` // snowflake ID of the module_version row
 	Version               string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
 	CommitSha             string                 `protobuf:"bytes,2,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	Providers             []string               `protobuf:"bytes,3,rep,name=providers,proto3" json:"providers,omitempty"`
@@ -190,6 +191,13 @@ func (x *ModuleVersion) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ModuleVersion.ProtoReflect.Descriptor instead.
 func (*ModuleVersion) Descriptor() ([]byte, []int) {
 	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ModuleVersion) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
 }
 
 func (x *ModuleVersion) GetVersion() string {
@@ -807,8 +815,9 @@ const file_platform_v1_registry_dto_proto_rawDesc = "" +
 	"\vmodule_path\x18\n" +
 	" \x01(\tR\n" +
 	"modulePath\x12\"\n" +
-	"\rowner_team_id\x18\v \x01(\tR\vownerTeamId\"\x96\x02\n" +
-	"\rModuleVersion\x12\x18\n" +
+	"\rowner_team_id\x18\v \x01(\tR\vownerTeamId\"\xa6\x02\n" +
+	"\rModuleVersion\x12\x0e\n" +
+	"\x02id\x18\a \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1d\n" +
 	"\n" +
 	"commit_sha\x18\x02 \x01(\tR\tcommitSha\x12\x1c\n" +

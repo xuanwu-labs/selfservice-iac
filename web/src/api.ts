@@ -1164,6 +1164,17 @@ function mapModule(mod: any): Module {
   // hardcoded to 0 and moduleVersionId was missing.
   const versions = mod.versions || []
   const firstVersion = versions[0]
+  // W10: count vars/outputs from contract JSON if available in the response.
+  let varCount = 0
+  let outputCount = 0
+  const contractField = (mod as any)?.variables_contract_json || (mod as any)?.variablesContractJson
+  if (contractField) {
+    try {
+      const c = typeof contractField === 'string' ? JSON.parse(contractField) : contractField
+      varCount = Array.isArray(c.variables) ? c.variables.length : 0
+      outputCount = Array.isArray(c.outputs) ? c.outputs.length : 0
+    } catch {}
+  }
   return {
     id: mod.id || '',
     name: mod.name || '',
@@ -1171,9 +1182,9 @@ function mapModule(mod: any): Module {
     modulePath: mod.modulePath || '',
     version: firstVersion?.version || '',
     provider: mod.provider || '',
-    varCount: 0,
-    outputCount: 0,
+    varCount,
+    outputCount,
     status: mod.status?.toString() || '',
-    moduleVersionId: firstVersion?.version || undefined, // proto ModuleVersion has no id field; version string used as identifier
+    moduleVersionId: firstVersion?.id || undefined,
   }
 }
