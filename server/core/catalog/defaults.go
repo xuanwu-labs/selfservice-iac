@@ -73,18 +73,25 @@ var moduleDefaults = []defaultsRule{
 
 // ApplyDefaults computes catalog_items.defaults_json for a module (W1-03 4.2).
 //
-// It intersects the rule table with the contract's declared variables so the
-// output only ever references keys the module actually accepts (no spurious
-// instance_type on a VPC module). Order of application is rule-table order;
-// when multiple rules match, later rules override earlier ones on conflict.
+// Precedence (W13 R2): caller-supplied defaults (the registrar's explicit
+// S2 configuration, proto PublishCatalogItemRequest.default_values) win
+// VERBATIM; the best-practice table only fills contract-declared variables
+// the caller did not set. Previously the heuristic silently overrode (or
+// supplied) wrong-sized values (e.g. rds.mysql.s2.large) as the persisted
+// baseline, contradicting doc 08 S2 ("catalog defaults are
+// registrar-configured").
 //
-// Returns `{}` when nothing matches. The returned RawMessage is always a
-// non-nil JSON object.
-func ApplyDefaults(moduleName string, contract *registry.Contract) (json.RawMessage, error) {
+// The output only ever references keys the module actually declares. Returns
+// `{}` when nothing matches. The returned RawMessage is always a non-nil
+// JSON object.
+func ApplyDefaults(moduleName string, contract *registry.Contract, callerDefaults map[string]string) (json.RawMessage, error) {
 	out := make(map[string]any)
 
-	// Fast path: nothing to match against, or no rule applies.
+	// Fast path: nothing to match against.
 	if contract == nil || len(contract.Variables) == 0 {
+		// Still honor caller defaults? No — without a contract we cannot
+		// verify the keys are declared; emitting them would risk injecting
+		// variables the module doesn't accept.
 		return json.Marshal(out)
 	}
 
@@ -94,6 +101,7 @@ func ApplyDefaults(moduleName string, contract *registry.Contract) (json.RawMess
 		declared[v.Name] = struct{}{}
 	}
 
+	// 1. Best-practice table (fallback).
 	name := strings.ToLower(moduleName)
 	for _, rule := range moduleDefaults {
 		if !strings.Contains(name, rule.match) {
@@ -106,6 +114,16 @@ func ApplyDefaults(moduleName string, contract *registry.Contract) (json.RawMess
 			}
 			out[k] = v
 		}
+	}
+
+	// 2. Caller defaults override the table on every key they set — the
+	// registrar's explicit configuration is the authority (W13 R2).
+	for k, v := range callerDefaults {
+		if _, ok := declared[k]; !ok {
+			// Same declared-only guarantee as the table.
+			continue
+		}
+		out[k] = v
 	}
 
 	buf, err := json.Marshal(out)

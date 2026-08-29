@@ -1,3 +1,4 @@
+import { moduleStatusLabels } from '../enums'
 import { useEffect, useMemo, useState } from 'react'
 import {
   AutoComplete,
@@ -37,23 +38,14 @@ import {
 
 const { Text } = Typography
 
-const statusColor: Partial<Record<ModuleStatus, string>> = {
-  ready: 'green',
-  validated: 'green',
-  extracting: 'blue',
-  pending_validation: 'blue',
-  failed: 'red',
-  validation_failed: 'red',
-  deprecated: 'default',
-}
-const statusLabel: Partial<Record<ModuleStatus, string>> = {
-  ready: '可用',
-  validated: '已验证',
-  extracting: '契约提取中',
-  pending_validation: '待验证',
-  failed: '失败',
-  validation_failed: '验证失败',
-  deprecated: '已废弃',
+// W13 F5: keys are the proto enum names from enums.ts — the old lowercase
+// keys never matched the numeric values api.ts used to store.
+const statusColor: Record<string, string> = {
+  VALIDATED: 'green',
+  PENDING_VALIDATION: 'blue',
+  VALIDATION_FAILED: 'red',
+  DEPRECATED: 'default',
+  UNKNOWN: 'default',
 }
 
 interface RegisterForm {
@@ -69,6 +61,15 @@ interface RegisterForm {
   // below appear inline.
   manualTokenUsername?: string
   manualToken?: string
+  // W13 F4: cross-module dependency declarations (variable ← upstream output).
+  dependencies?: {
+    variableName: string
+    dependsOnLayer: string
+    dependsOnModule: string
+    outputKey: string
+    required?: boolean
+    description?: string
+  }[]
 }
 
 interface PublishForm {
@@ -229,6 +230,12 @@ export default function ModulesPage() {
         name: values.displayName,
         ownerTeamId: values.team,
         gitCredentialId: credId,
+        // W13 F4: dependency declarations drive downstream injection + the
+        // request-form hide-set (backend R1) — no UI meant module_dependencies
+        // stayed empty and ListUpstreamStacks returned nothing.
+        dependencies: (values.dependencies ?? []).filter(
+          (d: any) => d?.variableName && d?.dependsOnModule && d?.outputKey,
+        ),
       })
       message.success(`已注册模块 ${values.displayName}@${values.version}`)
       form.resetFields()
@@ -304,7 +311,7 @@ export default function ModulesPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (s: ModuleStatus) => <Tag color={statusColor[s]}>{statusLabel[s] ?? s}</Tag>,
+      render: (s: string) => <Tag color={statusColor[s] ?? 'default'}>{moduleStatusLabels[s] ?? s}</Tag>,
     },
     {
       title: '操作',
@@ -325,7 +332,7 @@ export default function ModulesPage() {
           </Button>
           <Button
             type="link"
-            disabled={record.status === 'deprecated' || record.status === 'validation_failed'}
+            disabled={record.status === 'DEPRECATED' || record.status === 'VALIDATION_FAILED'}
             onClick={() => openPublish(record)}
           >
             发布目录
@@ -404,6 +411,51 @@ export default function ModulesPage() {
               注册
             </Button>
           </Form.Item>
+
+          {/* W13 F4: dependency declarations at registration time (Spacelift-
+              style explicit deps). These rows drive the platform's injection
+              (terraform_remote_state) AND the request-form hide-set. */}
+          <Form.Item label="依赖声明" style={{ marginBottom: 0 }}>
+            <Form.List name="dependencies">
+              {(fields, { add, remove }) => (
+                <>
+                  {fields.map(({ key, name, ...restField }) => (
+                    <Space key={key} style={{ display: 'flex', marginBottom: 4 }} align="baseline">
+                      <Form.Item {...restField} name={[name, 'variableName']} noStyle
+                        rules={[{ required: true, message: '变量名必填' }]}>
+                        <Input placeholder="变量名 (vpc_id)" style={{ width: 130 }} />
+                      </Form.Item>
+                      <Form.Item {...restField} name={[name, 'dependsOnLayer']} noStyle initialValue="global">
+                        <Select style={{ width: 110 }} options={[
+                          { value: 'global', label: 'global 层' },
+                          { value: 'middleware', label: 'middleware 层' },
+                          { value: 'application', label: 'application 层' },
+                        ]} />
+                      </Form.Item>
+                      <Form.Item {...restField} name={[name, 'dependsOnModule']} noStyle
+                        rules={[{ required: true, message: '上游模块必填' }]}>
+                        <Input placeholder="上游模块 (vpc)" style={{ width: 120 }} />
+                      </Form.Item>
+                      <Form.Item {...restField} name={[name, 'outputKey']} noStyle
+                        rules={[{ required: true, message: '输出键必填' }]}>
+                        <Input placeholder="输出键 (vpc_id)" style={{ width: 130 }} />
+                      </Form.Item>
+                      <Form.Item {...restField} name={[name, 'required']} noStyle valuePropName="checked" initialValue={true}>
+                        <Select style={{ width: 90 }} options={[
+                          { value: true, label: '必须' },
+                          { value: false, label: '可选' },
+                        ]} />
+                      </Form.Item>
+                      <Button type="link" danger onClick={() => remove(name)}>删除</Button>
+                    </Space>
+                  ))}
+                  <Button type="dashed" onClick={() => add({ dependsOnLayer: 'global', required: true })} style={{ width: '100%' }}>
+                    + 添加依赖（本模块变量 ← 上游模块输出）
+                  </Button>
+                </>
+              )}
+            </Form.List>
+          </Form.Item>
         </Form>
         {!selectedSource && (
           <div style={{ marginTop: 8 }}>
@@ -466,7 +518,7 @@ export default function ModulesPage() {
               </Descriptions.Item>
               <Descriptions.Item label="模块路径">{detail.modulePath || '根目录'}</Descriptions.Item>
               <Descriptions.Item label="状态">
-                <Tag color={detail.status === 'MODULE_STATUS_VALIDATED' || detail.status === 'validated' ? 'green' : 'orange'}>
+                <Tag color={detail.status === 'VALIDATED' || detail.status === 'MODULE_STATUS_VALIDATED' ? 'green' : 'orange'}>
                   {detail.status}
                 </Tag>
               </Descriptions.Item>

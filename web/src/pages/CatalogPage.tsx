@@ -1,3 +1,4 @@
+import { catalogStatusLabels, nonRequestableCatalogStatuses } from '../enums'
 import { useEffect, useMemo, useState } from 'react'
 import { Card, Col, Empty, Row, Select, Space, Statistic, Table, Tag, Button, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -11,18 +12,15 @@ const { Text } = Typography
 // table). Fallback to the slug itself when no display name is found.
 const fallbackLabel = (slug: string): string => slug
 
-const statusColor: Record<CatalogStatus, string> = {
-  published: 'green',
-  active: 'green',
-  draft: 'orange',
-  deprecated: 'red',
-}
-
-const statusLabel: Record<CatalogStatus, string> = {
-  published: '已发布',
-  active: '已发布',
-  draft: '草稿',
-  deprecated: '已废弃',
+// W13 F2: status keys are the proto enum names (enums.ts) — the old string
+// keys ('published' never existed, values were numeric "2") never matched.
+const statusColor: Record<string, string> = {
+  ACTIVE: 'green',
+  DRAFT: 'orange',
+  DEPRECATED: 'red',
+  ARCHIVED: 'default',
+  BLOCKED: 'red',
+  UNKNOWN: 'default',
 }
 
 export default function CatalogPage() {
@@ -44,10 +42,10 @@ export default function CatalogPage() {
 
   useEffect(() => {
     setLoading(true)
-    fetchCatalogItems().then((data) => {
-      setItems(data)
-      setLoading(false)
-    })
+    fetchCatalogItems()
+      .then((data) => setItems(data))
+      .catch((err) => message.error(`加载目录失败：${err?.message ?? err}`))
+      .finally(() => setLoading(false))
     listCatalogCategories().then(setCategories).catch(() => {})
   }, [])
 
@@ -87,13 +85,13 @@ export default function CatalogPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (s: CatalogStatus) => <Tag color={statusColor[s]}>{statusLabel[s]}</Tag>,
+      render: (s: string) => <Tag color={statusColor[s] ?? 'default'}>{catalogStatusLabels[s] ?? s}</Tag>,
     },
     {
       title: '操作',
       key: 'action',
       render: (_, record) => (
-        <Button type="link" disabled={record.status === 'deprecated'} onClick={() => openRequest(record)}>
+        <Button type="link" disabled={nonRequestableCatalogStatuses.has(record.status)} onClick={() => openRequest(record)}>
           申请
         </Button>
       ),

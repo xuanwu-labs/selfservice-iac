@@ -9,6 +9,7 @@
 // against the v2 runtime nor bundle. Importing from *_pb.ts gives full type
 // inference for createClient with no casts.
 import { createConnectTransport } from '@connectrpc/connect-web'
+import { catalogStatusToKey, moduleStatusToKey } from './enums'
 import { createClient, type Interceptor } from '@connectrpc/connect'
 import { CatalogService, CatalogAdminService } from './gen/platform/v1/catalog/srv_pb.js'
 import { RegistryAdminService } from './gen/platform/v1/registry/srv_pb.js'
@@ -182,6 +183,10 @@ export async function createRequest(input: {
   envId: string
   teamId: string
   formData: Record<string, unknown>
+  // keyed by module_dependencies.variable_name -> stacks.id (bare names —
+  // see upstream.ts extractUpstreamSelections; the __upstream_ form prefix
+  // must NEVER reach the wire)
+  selectedUpstreamStacks?: Record<string, string>
 }): Promise<{ requestId: string; correlationId: string }> {
   const formValues: Record<string, string> = {}
   for (const [k, v] of Object.entries(input.formData || {})) {
@@ -192,6 +197,7 @@ export async function createRequest(input: {
     envId: input.envId,
     teamId: input.teamId,
     formValues,
+    selectedUpstreamStacks: input.selectedUpstreamStacks ?? {},
   })
   return {
     requestId: resp.request?.id || '',
@@ -207,6 +213,16 @@ export interface RegisterModuleInput {
   name: string
   description?: string
   ownerTeamId: string
+  // dependencies: cross-module dependencies declared at registration
+  // ("this module's variable X needs upstream module Y's output Z").
+  dependencies?: {
+    variableName: string
+    description?: string
+    dependsOnLayer: string
+    dependsOnModule: string
+    outputKey: string
+    required?: boolean
+  }[]
   // gitCredentialId: optional credentials.id (kind=git) for cloning private
   // repos. When set, it is attached to the outgoing RegisterModule call as an
   // x-git-credential-id Connect header; the backend resolves the credential
@@ -237,6 +253,17 @@ export async function registerModule(input: RegisterModuleInput): Promise<Regist
     name: input.name,
     description: input.description ?? '',
     ownerTeamId: input.ownerTeamId,
+    // W13 F4: cross-module dependencies declared at registration — without
+    // these rows the resolver can never inject upstream outputs and the
+    // request form hides nothing (R1 derived hide-set stays empty too).
+    dependencies: (input.dependencies ?? []).map((d) => ({
+      variableName: d.variableName,
+      description: d.description ?? '',
+      dependsOnLayer: d.dependsOnLayer,
+      dependsOnModule: d.dependsOnModule,
+      outputKey: d.outputKey,
+      required: d.required ?? true,
+    })),
   })
   const mod = resp.module
   const version = (mod?.versions && mod.versions[0]?.version) || input.version
@@ -1168,7 +1195,9 @@ function mapCatalogItem(item: any): CatalogItem {
     category: item.category || '',
     layer: item.layerLogicalId || '',
     owner: item.ownerTeamId || '',
-    status: item.status?.toString() || '',
+    // proto numeric enum → string key (pages render labels via enums.ts) —
+    // W13 F2: toString() produced "3" and no page comparison ever matched.
+    status: catalogStatusToKey(item.status),
   }
 }
 
@@ -1196,15 +1225,19 @@ function mapModule(mod: any): Module {
   // hardcoded to 0 and moduleVersionId was missing.
   const versions = mod.versions || []
   const firstVersion = versions[0]
-  // W10: count vars/outputs from contract JSON if available in the response.
+  // W10/W13 F3: the contract lives on ModuleVersion (variablesContractJson),
+  // NOT on Module — reading it from the Module message left varCount=0 and
+  // the 契约 UI permanently disabled.
   let varCount = 0
   let outputCount = 0
-  const contractField = (mod as any)?.variables_contract_json || (mod as any)?.variablesContractJson
+  let contractJson = ''
+  const contractField = firstVersion?.variablesContractJson || (mod as any)?.variables_contract_json
   if (contractField) {
     try {
       const c = typeof contractField === 'string' ? JSON.parse(contractField) : contractField
       varCount = Array.isArray(c.variables) ? c.variables.length : 0
       outputCount = Array.isArray(c.outputs) ? c.outputs.length : 0
+      contractJson = typeof contractField === 'string' ? contractField : JSON.stringify(c)
     } catch {}
   }
   return {
@@ -1216,7 +1249,8 @@ function mapModule(mod: any): Module {
     provider: mod.provider || '',
     varCount,
     outputCount,
-    status: mod.status?.toString() || '',
+    contractJson,
+    status: moduleStatusToKey(mod.status),
     moduleVersionId: firstVersion?.id || undefined,
   }
 }

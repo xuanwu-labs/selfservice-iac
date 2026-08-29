@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -68,6 +69,10 @@ type RequestStore interface {
 	// after codegen commits the generated files. version is the optimistic-lock
 	// token (same as UpdateStatus). W7-B.
 	UpdatePinnedCommit(ctx context.Context, id int64, commitSHA string, version int32) error
+	// UpdateResolvedParams persists the codegen INPUT provenance snapshot to
+	// requests.resolved_params_json (D28 invariant: "MUST 在 codegen 完成后写").
+	// W13 B9.
+	UpdateResolvedParams(ctx context.Context, id int64, paramsJSON []byte) error
 }
 
 // EventLogger appends a request_events row for every state transition (D5).
@@ -312,6 +317,14 @@ func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
 			return p.fail(ctx, req, GenFailEvent, "store", fmt.Errorf("pin commit: %w", err))
 		}
 		req.Version++ // keep in-memory version in sync with the DB increment
+
+		// D28 provenance: persist the codegen input snapshot (defaults, user
+		// form values, governance tags, dependency refs) so any generated
+		// file is auditable back to its sources. Best-effort — a provenance
+		// write failure must not fail the request.
+		if snap, err := json.Marshal(input.ProvenanceSnapshot()); err == nil {
+			_ = p.store.UpdateResolvedParams(ctx, req.ID, snap)
+		}
 	}
 
 	if err := p.advance(ctx, req, GenDoneEvent, "pipeline"); err != nil {

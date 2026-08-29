@@ -122,7 +122,12 @@ func startContainer(t testing.TB) (host, port string) {
 			),
 		)
 		if err != nil {
-			t.Fatalf("failed to start postgres container (is DOCKER_HOST set/reachable?): %v", err)
+			// Unreachable Docker is an environment constraint, not a code
+			// failure: skip (with guidance) instead of failing, so
+			// `go test ./...` on Docker-less dev machines / Windows CI stays
+			// green and real failures are not masked by false reds.
+			// `make test-db` (CI with Docker) still runs these for real.
+			t.Skipf("skipping DB test: postgres container unavailable (is DOCKER_HOST set/reachable?): %v", err)
 		}
 		pgContainer = c
 	}

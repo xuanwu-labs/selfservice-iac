@@ -129,6 +129,26 @@ type CodegenInput struct {
 // via golden-file comparison.
 type FileSet map[string][]byte
 
+// provenanceSnapshot returns the auditable input layers of a codegen run
+// (D28: requests.resolved_params_json). It captures WHAT fed the generation —
+// the per-stage sources — without dumping the entire contract.
+func (in CodegenInput) ProvenanceSnapshot() map[string]any {
+	deps := make([]map[string]string, 0, len(in.Dependencies))
+	for _, d := range in.Dependencies {
+		deps = append(deps, map[string]string{
+			"alias": d.Alias, "state_key": d.StateKey,
+		})
+	}
+	return map[string]any{
+		"component":    in.ComponentName,
+		"cardinality":  in.Cardinality,
+		"defaults":     in.Defaults,
+		"form_values":  in.FormValues,
+		"governance":   in.Governance,
+		"dependencies": deps,
+	}
+}
+
 // Generator is the codegen entry point. It holds the PathGenerator (the only
 // collaborator) and is otherwise stateless and safe for concurrent use.
 type Generator struct {

@@ -48,14 +48,14 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		moduleVersionID                           int64
 		defaultsJSON, cardinality, layerLogicalID string
 		instanceKey, componentName                string
-		instancesJSON                             []byte
+		instancesJSON, defaultTagsJSON            []byte
 	)
 	err := r.pool.QueryRow(ctx,
 		`SELECT module_version_id, defaults_json, cardinality, layer_logical_id,
-		        instance_key, display_name, per_instance_fields_json
+		        instance_key, display_name, per_instance_fields_json, default_tags_json
 		 FROM catalog_items WHERE id = $1`, req.CatalogItemID).
 		Scan(&moduleVersionID, &defaultsJSON, &cardinality, &layerLogicalID,
-			&instanceKey, &componentName, &instancesJSON)
+			&instanceKey, &componentName, &instancesJSON, &defaultTagsJSON)
 	if err != nil {
 		return codegen.CodegenInput{}, fmt.Errorf("resolver: catalog item %d: %w", req.CatalogItemID, err)
 	}
@@ -117,10 +117,13 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		_ = json.Unmarshal([]byte(defaultsJSON), &defaults)
 	}
 
-	// 6. path template — per-layer fallback for PathGenerator.
-	// This is used by codegen's PathGenerator to compute repo_path/state_key
-	// for the NEW stack being created (not for upstream resolution).
-	pathTemplate := pathgenerator.LayerPathTemplate(layerLogicalID)
+	// 6. path template — D24: the AUTHORITY is the active layer rule set in
+	// the DB (layer_rule_set_versions.layers_json); the hardcoded
+	// LayerPathTemplate is only the fallback when no rule set is seeded.
+	// W13 B10: previously the hardcoded template was used unconditionally,
+	// silently dropping the {{.tenant}} segment the seed configures — two
+	// tenants requesting the same component+env collided on one state key.
+	pathTemplate := r.dbPathTemplate(ctx, layerLogicalID)
 
 	// 7. module source URL.
 	moduleSource := buildModuleSource(gitSource, modulePath, commitSHA)
@@ -167,8 +170,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		Contract:      &contract,
 		Defaults:      defaults,
 		FormValues:    formValues,
+		Governance:    governanceFromJSON(defaultTagsJSON, &contract),
 		Cardinality:   cardinality,
 		InstanceKey:   instanceKey,
+		Instances:     instancesFromForm(cardinality, formValues),
 		ModuleSource:  moduleSource,
 		ComponentName: componentSlug,
 		Backend: codegen.BackendConfig{
@@ -484,4 +489,81 @@ func providerFilterFromSources(providersJSON []byte) string {
 	default:
 		return ""
 	}
+}
+
+// instancesFromForm extracts the per-instance rows for MAP cardinality
+// (D25): the form carries an "instances" array, each element a map of the
+// per-instance fields (the for_each key field among them). Returns nil for
+// single cardinality — the generator renders a plain module block then.
+func instancesFromForm(cardinality string, formValues map[string]any) []map[string]any {
+	if cardinality != "map" || formValues == nil {
+		return nil
+	}
+	raw, ok := formValues["instances"].([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(raw))
+	for _, item := range raw {
+		if m, ok := item.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// governanceTags builds the S9 platform-mandated Governance map (D28 L1/L6):
+// the catalog item's default_tags_json plus the immutable managed-by marker.
+// The `tags` key is injected ONLY when the module's contract declares a
+// `tags` variable — blindly injecting it would render an unsupported
+// argument for modules without one.
+func governanceTags(defaultTags map[string]string, contract *registry.Contract) map[string]any {
+	if contract == nil {
+		return nil
+	}
+	declaresTags := false
+	for _, v := range contract.Variables {
+		if v.Name == "tags" {
+			declaresTags = true
+			break
+		}
+	}
+	if !declaresTags {
+		return nil
+	}
+	merged := make(map[string]any, len(defaultTags)+1)
+	for k, v := range defaultTags {
+		merged[k] = v
+	}
+	merged["managed-by"] = "aether-platform"
+	return map[string]any{"tags": merged}
+}
+
+// governanceFromJSON unmarshals default_tags_json and derives the S9
+// Governance map (see governanceTags).
+func governanceFromJSON(defaultTagsJSON []byte, contract *registry.Contract) map[string]any {
+	if len(defaultTagsJSON) == 0 {
+		return nil
+	}
+	var tags map[string]string
+	if json.Unmarshal(defaultTagsJSON, &tags) != nil || len(tags) == 0 {
+		return nil
+	}
+	return governanceTags(tags, contract)
+}
+
+// dbPathTemplate reads the active default layer rule set and returns the
+// path_template for the layer; empty (→ caller falls back) on any miss.
+func (r *Resolver) dbPathTemplate(ctx context.Context, layerLogicalID string) string {
+	var layersJSON []byte
+	if err := r.pool.QueryRow(ctx,
+		`SELECT layers_json FROM layer_rule_set_versions
+		 WHERE status = 'active' AND is_default = TRUE
+		 ORDER BY version_id DESC LIMIT 1`).Scan(&layersJSON); err != nil {
+		return ""
+	}
+	return pathgenerator.ParseLayersJSON(layersJSON)[layerLogicalID]
 }

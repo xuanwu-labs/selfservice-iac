@@ -1,3 +1,4 @@
+import { fetchCatalogItems, listTeams } from '../api'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Empty, Popconfirm, Space, Table, Tabs, Tag, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -112,9 +113,22 @@ export default function RequestsPage() {
     }
   }, [requests, tab])
 
+  // W13 F6: users read NAMES, not snowflake IDs. Look up catalog item and
+  // team names once (failures degrade to the raw ID).
+  const [catalogNames, setCatalogNames] = useState<Record<string, string>>({})
+  const [teamNames, setTeamNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    fetchCatalogItems()
+      .then((items) => setCatalogNames(Object.fromEntries(items.map((i) => [i.id, i.name]))))
+      .catch(() => {})
+    listTeams()
+      .then((ts) => setTeamNames(Object.fromEntries(ts.map((t) => [t.id, t.name]))))
+      .catch(() => {})
+  }, [])
+
   const columns: ColumnsType<IaCRequest> = [
     { title: '工单号', dataIndex: 'id', key: 'id' },
-    { title: '资源', dataIndex: 'catalogItem', key: 'catalogItem' },
+    { title: '资源', dataIndex: 'catalogItem', key: 'catalogItem', render: (id: string) => catalogNames[id] ?? id },
     { title: '环境', dataIndex: 'env', key: 'env', render: (e: Env) => <Tag color={envColor[e]}>{e}</Tag> },
     {
       title: '状态',
@@ -122,8 +136,8 @@ export default function RequestsPage() {
       key: 'status',
       render: (s: RequestStatus) => <Tag color={statusColor[s]}>{statusLabel[s]}</Tag>,
     },
-    { title: '团队', dataIndex: 'team', key: 'team' },
-    { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt' },
+    { title: '团队', dataIndex: 'team', key: 'team', render: (id: string) => teamNames[id] ?? id },
+    { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', render: (v: string) => (v ? new Date(v).toLocaleString() : '—') },
     {
       title: '操作',
       key: 'action',

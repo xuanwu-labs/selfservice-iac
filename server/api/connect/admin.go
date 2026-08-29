@@ -273,21 +273,29 @@ func (h *AdminHandler) SaveStateBackend(
 			&row.ID, &row.Name, &row.Kind, &row.Bucket, &row.Region, &row.Endpoint,
 			&row.Encrypt, &row.LockTable, &row.AccessStyle, &row.CredentialID, &row.IsDefault, &row.CreatedAt)
 	} else {
-		id, err := parseID(in.Id, "id")
-		if err != nil {
-			return nil, err
+		id, parseErr := parseID(in.Id, "id")
+		if parseErr != nil {
+			return nil, parseErr
 		}
 		const q = `UPDATE state_backends SET
 		    name=$2, kind=$3, bucket=$4, region=$5, endpoint=$6, encrypt=$7,
 		    lock_table=$8, access_style=$9, credential_id=$10, is_default=$11
 		    WHERE id=$1
 		    RETURNING id, name, kind, bucket, region, endpoint, encrypt, lock_table, access_style, credential_id, is_default, created_at`
+		// W13 B3 regression fix: this branch previously declared a shadowed
+		// inner err (`id, err := ...`), so the Scan error was discarded — a
+		// nonexistent-id update committed the "clear all defaults" side
+		// effect and silently succeeded, and FK violations surfaced later as
+		// an opaque "commit unexpectedly resulted in rollback".
 		err = tx.QueryRow(ctx, q, id, in.Name, in.Kind, in.Bucket, in.Region, in.Endpoint,
 			in.Encrypt, in.LockTable, in.AccessStyle, credID, in.IsDefault).Scan(
 			&row.ID, &row.Name, &row.Kind, &row.Bucket, &row.Region, &row.Endpoint,
 			&row.Encrypt, &row.LockTable, &row.AccessStyle, &row.CredentialID, &row.IsDefault, &row.CreatedAt)
 	}
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, notFound("state backend %s not found", in.Id)
+		}
 		if isUniqueViolation(err) {
 			// 23505 fires for: (a) duplicate name (no unique index on name
 			// today, but defensive), or (b) concurrent "set default" race

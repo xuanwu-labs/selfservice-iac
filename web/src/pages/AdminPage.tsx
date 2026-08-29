@@ -653,6 +653,7 @@ function TeamGrantSection() {
                 { label: 'dev', value: 'dev' },
                 { label: 'staging', value: 'staging' },
                 { label: 'prod', value: 'prod' },
+                { label: 'dr', value: 'dr' },
               ]}
             />
           </Form.Item>
@@ -932,7 +933,7 @@ function StateBackendSection() {
           {!r.isDefault && (
             <Popconfirm
               title="删除该 State 后端？"
-              onConfirm={() => deleteStateBackend(r.id).then(refresh)}
+              onConfirm={() => deleteStateBackend(r.id).then(refresh).catch((err) => message.error(`删除失败：${err?.message ?? err}`))}
               okText="删除"
               cancelText="取消"
             >
@@ -974,7 +975,7 @@ function StateBackendSection() {
           </Button>
           <Popconfirm
             title="删除该凭据？"
-            onConfirm={() => deleteCredential(r.id).then(refresh)}
+            onConfirm={() => deleteCredential(r.id).then(refresh).catch((err) => message.error(`删除失败：${err?.message ?? err}`))}
             okText="删除"
             cancelText="取消"
           >

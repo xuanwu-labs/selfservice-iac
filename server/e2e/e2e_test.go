@@ -69,7 +69,7 @@ func TestE2E_FormSchemaGeneration(t *testing.T) {
 	c, err := e.Extract(fixtureDir(t))
 	require.NoError(t, err)
 
-	formSchema, err := catalog.GenerateFormSchema(c)
+	formSchema, err := catalog.GenerateFormSchema(c, nil)
 	require.NoError(t, err)
 
 	schemaStr := string(formSchema)
@@ -84,9 +84,18 @@ func TestE2E_FormSchemaGeneration(t *testing.T) {
 	assert.NotContains(t, schemaStr, "secret_key",
 		"sensitive field must be hidden from form_schema")
 
-	// vswitch_id MUST be hidden (platform-inferred).
-	assert.NotContains(t, schemaStr, "vswitch_id",
-		"platform-inferred field must be hidden from form_schema")
+	// W13 R1: vswitch_id is hidden ONLY when declared as an injected
+	// dependency (module_dependencies). With NO dependency row the platform
+	// injects nothing — hiding it would make the module unsatisfiable, so it
+	// MUST be user-visible here.
+	assert.Contains(t, schemaStr, "vswitch_id",
+		"vswitch_id with no dependency declaration must be user-visible (R1: hide-set derives from module_dependencies)")
+
+	// ...and hidden once it IS declared injected.
+	injectedSchema, err := catalog.GenerateFormSchema(c, []string{"vswitch_id"})
+	require.NoError(t, err)
+	assert.NotContains(t, string(injectedSchema), "vswitch_id",
+		"declared-injected field must be hidden from form_schema")
 }
 
 // TestE2E_CodegenOutput verifies codegen generates correct files for a null-provider stack.

@@ -8,8 +8,10 @@
 // CatalogPage = "申请入口" (request entry — browse catalog, apply)
 // This page  = "我有哪些资源在运行" (what's running, grouped by layer)
 
+import { listTeams } from '../api'
+import { migrationStatusLabels, migrationStatusToKey } from '../enums'
 import { useEffect, useState } from 'react'
-import { Card, Col, Empty, Row, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Card, Col, Empty, Row, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listStacks, type StackResource } from '../api'
 
@@ -31,13 +33,30 @@ const layerConfigs: LayerConfig[] = [
 export default function LayerCatalogPage() {
   const [stacks, setStacks] = useState<StackResource[]>([])
   const [loading, setLoading] = useState(false)
+  // W13 F8: a failed listStacks must NOT render as "暂无已部署资源" — that
+  // tells the user nothing is deployed when the RPC actually failed.
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     setLoading(true)
     listStacks()
-      .then((data) => setStacks(data))
-      .catch(() => setStacks([]))
+      .then((data) => {
+        setStacks(data)
+        setLoadError('')
+      })
+      .catch((err) => {
+        setStacks([])
+        setLoadError(String(err?.message ?? err))
+      })
       .finally(() => setLoading(false))
+  }, [])
+
+  // W13 F6: team NAME instead of the raw snowflake id.
+  const [teamNames, setTeamNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    listTeams()
+      .then((ts) => setTeamNames(Object.fromEntries(ts.map((t) => [t.id, t.name]))))
+      .catch(() => {})
   }, [])
 
   const columns: ColumnsType<StackResource> = [
@@ -49,8 +68,9 @@ export default function LayerCatalogPage() {
       dataIndex: 'migrationStatus',
       key: 'migrationStatus',
       render: (s) => {
-        const color = s === 'stable' ? 'green' : s === 'deprecated' ? 'red' : 'orange'
-        return <Tag color={color}>{s || 'stable'}</Tag>
+        const key = migrationStatusToKey(s)
+        const color = key === 'STABLE' ? 'green' : key === 'DEPRECATED' ? 'red' : 'orange'
+        return <Tag color={color}>{migrationStatusLabels[key] ?? String(s)}</Tag>
       },
     },
     {
@@ -64,6 +84,14 @@ export default function LayerCatalogPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {loadError ? (
+        <Alert
+          type="error"
+          showIcon
+          message="加载已部署资源失败"
+          description={loadError}
+        />
+      ) : null}
       <Card size="small">
         <Paragraph type="secondary" style={{ margin: 0 }}>
           资源清单：展示当前已部署的 Stack（运行中的资源实例），按层分组。

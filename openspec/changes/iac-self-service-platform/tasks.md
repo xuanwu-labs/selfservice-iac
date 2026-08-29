@@ -360,3 +360,68 @@
 - [ ] 26.4 D26 迁移安全：StateMover 默认关闭，所有层规则变更先出迁移计划和影响面报告
 - [ ] 26.5 AI 不绕过治理：MCP/skills/tm ai 共享 RBAC/OPA/approval/audit，禁止 AI actor 自审高危操作
 
+
+## 27-W13 全方位 Review 与 TDD 修复（2026-08-29，测试驱动）
+
+三路并行 review（架构合规 D1-D30 / 测试缺口 / 前端一致性）共产出 45 项发现，
+以下按 TDD 流程（先写复现测试再修复）全部落地或排期。核心理念已固化到
+openspec/config.yaml `rules.tdd`。
+
+### 后端（已完成，全部带回归测试）
+
+- [x] 27.1 B1 testdb：Docker 不可达时 t.Skipf（消除 Windows/CI 假红）
+- [x] 27.2 B2 D21 恢复：RunApply 优先 apply 已审批 plan 文件；仅 "Saved plan
+      is stale"（新 stack 首次 plan 写初始 state 抬 serial）回退一次原子
+      plan+apply（`runner_apply_test.go` 3 用例）
+- [x] 27.3 B3 SaveStateBackend err 遮蔽：UPDATE 分支内层 `:=` 丢弃 Scan 错误 →
+      不存在的 id 静默清空全部默认后端 + "commit unexpectedly rollback"。
+      修复 + `admin_statebackend_test.go` 3 用例
+- [x] 27.4 B4 迁移补齐 approval_decisions.run_id（E2E 手工 ALTER 的固化），
+      `022_approval_decisions_run_id.sql`；新增 `migration_dirs_sync_test.go`
+      双迁移目录一致性守护（当场抓到 013 真实漂移）
+- [x] 27.5 B5 幂等只作用于进行中+成功请求：`023_idempotency_active_only.sql`
+      partial unique index + 读路径状态过滤（失败/终态可重新提交，
+      `lifecycle_idempotency_test.go` 16 状态表驱动）
+- [x] 27.6 B6 R1 去硬编码：formgen 隐藏集 = module_dependencies 声明的注入集
+      （`formgen_injected_test.go`；未声明依赖的 vpc_id 必须用户可见）
+- [x] 27.7 B7 R2：catalog defaults 调用方（发布者）显式值 verbatim 优先，
+      模块名启发式只补缺（`ApplyDefaults` 第三参数）
+- [x] 27.8 B8 D25 cardinality 全链路：handler 映射 proto 枚举 → service 校验
+      持久化（map 需 instance_key）→ resolver 从表单 instances 组装
+      `Instances` → codegen for_each（`resolver_instances_test.go`）
+- [x] 27.9 B9 D28 溯源：generating 阶段持久化 `resolved_params_json`
+      （ProvenanceSnapshot，`TestPipeline_GeneratingPersistsProvenance`）；
+      Governance S9 平台标签注入 default_tags_json + managed-by
+      （仅当契约声明 tags 变量，`resolver_governance_test.go`）
+- [x] 27.10 B10 D24/D29：路径模板权威 = DB layer_rule_set_versions.layers_json
+      （含 {{.tenant}} 段，租户隔离），硬编码仅作 fallback；RecordStack 同源
+      并 pin layer_rule_set_version_id（D26）。`layers_json_test.go` 含双租户
+      state_key 不碰撞断言
+
+### 前端（已完成，vitest 基础 + 12 用例）
+
+- [x] 27.11 F1 selectedUpstreamStacks 双向断链修复：前端剥 `__upstream_` 前缀
+      经 proto 字段发送；后端 handler 合并进 form_values（resolver 读点）；
+      必填依赖 0 候选时阻断提交并给出中文指引（`upstream.ts` + 测试）
+- [x] 27.12 F2/F5 枚举映射：目录/模块/审批/迁移状态 numeric→key→中文标签
+      （`enums.ts` + 测试）；已废弃/归档/封禁目录项禁用申请
+- [x] 27.13 F3 契约 UI 修复：contractJson 从 ModuleVersion.variablesContractJson
+      读取（原先读 Module 消息 → 永远为空、查看契约按钮永久禁用）
+- [x] 27.14 F4 注册依赖声明 UI：Form.List（变量/层/模块/输出/必须）→
+      registerModule dependencies 上送（原先 proto 字段从未发送）
+- [x] 27.15 F6-F8 团队/目录名称替换 snowflake、时间本地化、失败重试按钮
+      实装（failed_retryable → startPlan）、listStacks 失败显式 Alert（不再
+      误报"暂无已部署资源"）、目录加载失败不再永久 spinner
+- [x] 27.16 F10/F12/F14 admin 删除失败提示、凭据 modal 死按钮移除、env 选项
+      补 dr（容灾）
+
+### 已知缺口（排期，未在本轮）
+
+- [ ] 27.17 admission gate（D21 pre-plan 双闸）管线不可达 —— 需要审批流
+      trigger=admission 的管线分支（架构发现 #7）
+- [ ] 27.18 D20 Executor 四模式抽象（core/executor 目前为空）—— 容器/进程
+      双实现 + adapters_config 表（架构发现 #8）
+- [ ] 27.19 D30 Terramate 二进制 sha256 pin（架构发现 #15）
+- [ ] 27.20 stack.tm.hcl 缺 watch/name（D29 变更传播，架构发现 #9）
+- [ ] 27.21 request_events fail() 记录的 to 状态与实际转移不符（#14）
+- [ ] 27.22 平台 Destroy API（当前销毁靠 worktree 手动 terramate --reverse）

@@ -22,6 +22,7 @@ package connect
 
 import (
 	"context"
+	"maps"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -113,7 +114,26 @@ func (h *LifecycleHandler) CreateRequest(
 		spaceID = &sid
 	}
 
-	formJSON, formHash, err := encodeFormValues(in.FormValues)
+	// W13 F1: the proto field selected_upstream_stacks (keyed by
+	// module_dependencies.variable_name) was dropped here while the resolver
+	// reads form_values["__upstream_<var>"] — the user's dependency choice
+	// never reached resolution. Merge the proto map into the form values
+	// under the resolver's keys. Upstream selection is part of the request
+	// identity: hash AFTER merging so a different upstream choice is a
+	// different idempotency key.
+	formValues := maps.Clone(in.FormValues)
+	if len(in.SelectedUpstreamStacks) > 0 {
+		if formValues == nil {
+			formValues = map[string]string{}
+		}
+		for varName, stackID := range in.SelectedUpstreamStacks {
+			if varName == "" || stackID == "" {
+				continue
+			}
+			formValues["__upstream_"+varName] = stackID
+		}
+	}
+	formJSON, formHash, err := encodeFormValues(formValues)
 	if err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"encode form values: %v", err)
@@ -1030,12 +1050,23 @@ func (h *LifecycleHandler) getRequestByID(ctx context.Context, id int64) (genera
 }
 
 // getRequestByIdempotencyKey returns the previously-inserted request for an
-// idempotency replay. ok=false when none exists.
+// idempotent replay. ok=false when none exists.
+//
+// W13 B5: dedup applies to IN-FLIGHT + succeeded requests only — returning a
+// failed/terminal row made the same form permanently un-creatable within the
+// 24h key window (there is no retry RPC). The partial unique index
+// uq_requests_idempotency_key_active (migration 023) matches this predicate
+// exactly; keep the two in sync.
 func (h *LifecycleHandler) getRequestByIdempotencyKey(ctx context.Context, key string) (generated.Request, bool, error) {
 	if key == "" {
 		return generated.Request{}, false, nil
 	}
-	sql := `SELECT ` + requestColumns + ` FROM requests WHERE idempotency_key = $1`
+	sql := `SELECT ` + requestColumns + ` FROM requests
+		WHERE idempotency_key = $1
+		  AND status IN ('submitted', 'pending_admission', 'generating', 'planning',
+		                 'plan_ready', 'pending_approval', 'applying', 'reconciling',
+		                 'reconcile_pending', 'waiting_manual', 'succeeded')
+		ORDER BY id DESC LIMIT 1`
 	rows, err := h.pool.Query(ctx, sql, key)
 	if err != nil {
 		return generated.Request{}, false, err

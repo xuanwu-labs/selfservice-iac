@@ -142,15 +142,16 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	return artifact, nil
 }
 
-// RunApply runs `terramate run -- terraform apply -auto-approve` in dir.
+// RunApply applies the APPROVED plan artifact: `terraform apply <planFile>`
+// with no re-plan (D21 — the approval gates the exact saved plan).
 //
-// It deliberately does NOT apply the saved plan file from RunPlan: the first
-// `terraform plan` for a NEW stack persists the initial (empty) state to the
-// remote backend, bumping its serial — every subsequent `terraform apply
-// <planfile>` then fails with "Saved plan is stale". Running a fresh
-// plan+apply in one command is atomic w.r.t. the state serial. The
-// pre-approval plan artifact still gates WHAT was approved; apply-time drift
-// (if any) is visible in the returned Stdout.
+// One tolerated edge: for a BRAND-NEW stack the first `terraform plan`
+// persists the initial (empty) state to the remote backend, bumping its
+// serial — the saved plan then fails "Saved plan is stale". When (and only
+// when) terraform reports that exact condition, RunApply falls back to ONE
+// atomic fresh plan+apply (`-auto-approve`, no plan file); any other failure
+// propagates. The pre-approval plan artifact still gates WHAT was approved;
+// fallback drift (if any) is visible in the returned Stdout.
 func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pctx *PlanCtx) (*ApplyOutput, error) {
 	if dir == "" {
 		return nil, fmt.Errorf("terramate: RunApply dir is empty")
@@ -159,19 +160,55 @@ func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pc
 	if err != nil {
 		return nil, err
 	}
+
+	if planFile != "" {
+		args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", planFile}
+		res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
+		if res.ExitCode == 0 && runErr == nil {
+			return &ApplyOutput{
+				ExitCode:   res.ExitCode,
+				Stdout:     res.Stdout,
+				Stderr:     res.Stderr,
+				DurationMs: res.DurationMs,
+			}, nil
+		}
+		if !isStalePlan(res.Stderr) {
+			return applyResult(res, runErr), applyErr(res, runErr)
+		}
+		// Stale saved plan (new-stack serial bump) — fall through to a fresh
+		// plan+apply below.
+	}
+
 	args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", "-auto-approve"}
 	res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
-	out := &ApplyOutput{
+	if res.ExitCode != 0 {
+		return applyResult(res, runErr), applyErr(res, runErr)
+	}
+	return applyResult(res, nil), nil
+}
+
+// applyResult wraps a RunResult into an ApplyOutput (nil-safe).
+func applyResult(res RunResult, _ error) *ApplyOutput {
+	return &ApplyOutput{
 		ExitCode:   res.ExitCode,
 		Stdout:     res.Stdout,
 		Stderr:     res.Stderr,
 		DurationMs: res.DurationMs,
 	}
-	if res.ExitCode != 0 {
-		return out, fmt.Errorf("terramate: terraform apply failed (exit %d): %s: %w",
-			res.ExitCode, tail(res.Stderr, 800), coalesceErr(runErr))
-	}
-	return out, nil
+}
+
+// applyErr builds the typed error for a failed apply, keeping the tail of
+// stderr where terraform prints its "Error:" diagnostics.
+func applyErr(res RunResult, runErr error) error {
+	return fmt.Errorf("terramate: terraform apply failed (exit %d): %s: %w",
+		res.ExitCode, tail(res.Stderr, 800), coalesceErr(runErr))
+}
+
+// isStalePlan detects terraform's "Saved plan is stale" diagnostic — the only
+// condition where re-planning at apply time is acceptable.
+func isStalePlan(stderr string) bool {
+	return strings.Contains(stderr, "Saved plan is stale") ||
+		strings.Contains(stderr, "plan file can no longer be applied")
 }
 
 // buildEnv resolves the cloud credential (if pctx + resolver are set) and

@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"testing"
@@ -125,6 +126,9 @@ func (f *fakeDecisionRecorder) RecordApprovalDecision(_ context.Context, request
 type memRequestStore struct {
 	mu  sync.Mutex
 	req Request
+	// resolvedParams records the last provenance snapshot written by the
+	// generating stage (D28 / W13 B9 assertions).
+	resolvedParams []byte
 	// failOnUpdate, if set, makes the next UpdateStatus return this error
 	// (for error-path tests).
 	updateErr error
@@ -149,6 +153,13 @@ func (s *memRequestStore) UpdateStatus(_ context.Context, _ int64, status string
 	}
 	s.req.Status = status
 	s.req.Version = version + 1
+	return nil
+}
+
+func (s *memRequestStore) UpdateResolvedParams(_ context.Context, _ int64, paramsJSON []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resolvedParams = paramsJSON
 	return nil
 }
 
@@ -386,5 +397,30 @@ func TestApproval_WrongStatus(t *testing.T) {
 	}
 	if len(drec.decisions) != 0 {
 		t.Errorf("recorded %d decisions, want 0 (guard failed before recording)", len(drec.decisions))
+	}
+}
+
+// TestPipeline_GeneratingPersistsProvenance pins the D28 invariant (W13 B9):
+// the generating stage MUST write the codegen input snapshot to
+// requests.resolved_params_json — "code generation completed, provenance written"
+// is a doc-08 §4 MUST that was previously never implemented.
+func TestPipeline_GeneratingPersistsProvenance(t *testing.T) {
+	p, _, _, _, store, _ := newTestPipeline(StatusGenerating)
+
+	if err := p.Execute(context.Background(), 1); err != nil {
+		t.Fatalf("Execute returned error: %v", err)
+	}
+
+	if len(store.resolvedParams) == 0 {
+		t.Fatal("generating stage did not persist resolved_params_json (D28 provenance invariant)")
+	}
+	var snap map[string]any
+	if err := json.Unmarshal(store.resolvedParams, &snap); err != nil {
+		t.Fatalf("provenance snapshot is not JSON: %v", err)
+	}
+	for _, key := range []string{"component", "cardinality", "form_values", "governance", "dependencies"} {
+		if _, ok := snap[key]; !ok {
+			t.Errorf("provenance snapshot missing %q: %v", key, snap)
+		}
 	}
 }

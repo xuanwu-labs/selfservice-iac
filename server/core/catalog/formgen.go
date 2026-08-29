@@ -20,39 +20,26 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 )
 
-// platformInferredVars is the MVP heuristic (W1-03 D3) for variables that the
-// platform injects at request resolution time (doc 08 param pipeline S1-S5):
-// they are NOT user-facing, so they are hidden from the form regardless of
-// required/default. Matching is case-insensitive on the bare variable name
-// (terraform identifiers are lowercase by convention).
-//
-// Verified against atomic/ecs, atomic/rds, atomic/vpc modules in
-// terraform-alicloud-modules: these are the cross-layer injected variables
-// that the platform resolves via env_tenant_bindings + stack_dependencies
-// (S4/S7 of the D28 parameter pipeline), NOT user-facing form fields.
-//
-// region / vpc_id / subnet_id / vswitch_id     — injected from envtenant bindings (S4)
-// security_group_ids / security_group_id       — injected from stack_dependencies (S7)
-// tenant                                       — injected from request.tenant_id
-// env                                          — injected from request.env_id
-var platformInferredVars = map[string]struct{}{
-	"region":             {},
-	"vpc_id":             {},
-	"subnet_id":          {},
-	"vswitch_id":         {},
-	"security_group_ids": {},
-	"security_group_id":  {},
-	"tenant":             {},
-	"env":                {},
-}
+// platformInferredVars (hardcoded hide-list) was REMOVED in W13 R1: the
+// hide-set now comes from module_dependencies (the declared injection
+// contract), passed to GenerateFormSchema as injectedVars. See
+// formgen_injected_test.go for the pinned behavior.
 
 // GenerateFormSchema crops a module contract down to the user-visible form
 // schema (W1-03 D3). It is a free function: no state is needed and the result
-// is a pure function of the input contract, which makes it trivially testable.
+// is a pure function of the input contract + injected set, which makes it
+// trivially testable.
+//
+// injectedVars is the set of variable names the platform injects at request
+// resolution time — derived from module_dependencies (declared at
+// registration, W13 R1). It REPLACES the old hardcoded platformInferredVars
+// name list: a variable the platform does NOT inject must be user-fillable,
+// otherwise a module with e.g. a required vpc_id and no dependency row would
+// be unsatisfiable (hidden from the form AND never injected).
 //
 // Cropping rules (applied in order, first match wins):
 //  1. HIDE if Sensitive=true   — runtime injection (secrets), never user-facing.
-//  2. HIDE if platform-inferred (region, vpc_id, subnet_id, tenant, env).
+//  2. HIDE if in injectedVars  — platform-injected via module_dependencies.
 //  3. EXPOSE if Required=true  — added to `properties` AND `required`.
 //  4. EXPOSE if Required=false with a scalar Default — added to `properties`
 //     with that `default` (user may override).
@@ -64,9 +51,13 @@ var platformInferredVars = map[string]struct{}{
 //
 // `properties` and `required` are always present (possibly empty) so the
 // document is a legal object schema even when nothing is user-visible.
-func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
+func GenerateFormSchema(contract *registry.Contract, injectedVars []string) (json.RawMessage, error) {
 	if contract == nil {
 		return nil, fmt.Errorf("formgen: contract is nil")
+	}
+	injected := make(map[string]struct{}, len(injectedVars))
+	for _, v := range injectedVars {
+		injected[strings.ToLower(strings.TrimSpace(v))] = struct{}{}
 	}
 
 	properties := make(map[string]map[string]any)
@@ -77,8 +68,8 @@ func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
 		if v.Sensitive {
 			continue
 		}
-		// Rule 2: platform-injected identifiers.
-		if isPlatformInferred(v.Name) {
+		// Rule 2: platform-injected identifiers (module_dependencies).
+		if _, ok := injected[strings.ToLower(strings.TrimSpace(v.Name))]; ok {
 			continue
 		}
 
@@ -129,13 +120,6 @@ func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
 		return nil, fmt.Errorf("formgen: marshal form schema: %w", err)
 	}
 	return buf, nil
-}
-
-// isPlatformInferred reports whether the variable name is one the platform
-// injects at resolution time. Case-insensitive on the bare name.
-func isPlatformInferred(name string) bool {
-	_, ok := platformInferredVars[strings.ToLower(strings.TrimSpace(name))]
-	return ok
 }
 
 // tfTypeToJSONSchema maps a Terraform type expression to a JSON Schema 2020-12

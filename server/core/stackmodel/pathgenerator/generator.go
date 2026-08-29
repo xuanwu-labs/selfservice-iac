@@ -11,6 +11,7 @@ package pathgenerator
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"text/template"
@@ -183,4 +184,27 @@ func LayerPathTemplate(layer string) string {
 	default:
 		return "application/{{.team}}/{{.component}}-{{.env}}"
 	}
+}
+
+// ParseLayersJSON extracts {logical_id: path_template} from a
+// layer_rule_set_versions.layers_json document. Both the codegen resolver
+// and the lifecycle stack recorder call this — ONE interpretation of the DB
+// authority (D24). Malformed input yields an empty map (callers fall back to
+// LayerPathTemplate); entries without a template are skipped.
+func ParseLayersJSON(layersJSON []byte) map[string]string {
+	type layerEntry struct {
+		LogicalID    string `json:"logical_id"`
+		PathTemplate string `json:"path_template"`
+	}
+	var entries []layerEntry
+	if err := json.Unmarshal(layersJSON, &entries); err != nil {
+		return nil
+	}
+	out := make(map[string]string, len(entries))
+	for _, e := range entries {
+		if e.LogicalID != "" && e.PathTemplate != "" {
+			out[e.LogicalID] = e.PathTemplate
+		}
+	}
+	return out
 }

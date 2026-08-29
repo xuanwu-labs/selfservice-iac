@@ -35,7 +35,11 @@ type CatalogService struct {
 	catalogRepo       *repo.CatalogRepo
 	moduleVersionRepo *repo.ModuleVersionRepo
 	moduleRepo        *repo.ModuleRepo
-	validator         *Validator
+	// depRepo supplies module_dependencies for the pinned version — the
+	// form-gen hide-set derives from it (W13 R1: no hardcoded name list).
+	// nil = nothing is hidden as platform-injected.
+	depRepo   *repo.ModuleDependencyRepo
+	validator *Validator
 }
 
 // NewCatalogService constructs a CatalogService. The Validator is the existing
@@ -43,16 +47,19 @@ type CatalogService struct {
 //
 // moduleRepo is needed to resolve the parent module's name (for ApplyDefaults
 // substring matching) — ModuleVersion carries only module_id, not the name.
+// depRepo may be nil (no dependency rows → no hidden form fields).
 func NewCatalogService(
 	catalogRepo *repo.CatalogRepo,
 	moduleVersionRepo *repo.ModuleVersionRepo,
 	moduleRepo *repo.ModuleRepo,
+	depRepo *repo.ModuleDependencyRepo,
 	validator *Validator,
 ) *CatalogService {
 	return &CatalogService{
 		catalogRepo:       catalogRepo,
 		moduleVersionRepo: moduleVersionRepo,
 		moduleRepo:        moduleRepo,
+		depRepo:           depRepo,
 		validator:         validator,
 	}
 }
@@ -68,6 +75,21 @@ type PublishInput struct {
 	LayerLogicalID  string   // layer this item belongs to; "" = unassigned
 	OwnerTeamID     int64    // FK teams.id
 	Visibility      []string // team_ids that can see/request this item; empty = global
+	// Defaults is the registrar-supplied S2 baseline (doc 08: catalog defaults
+	// are registrar-configured). W13 R2: when non-empty it wins VERBATIM —
+	// the module-name heuristic only fills variables the caller did not set.
+	Defaults map[string]string
+	// Cardinality is D25 catalog metadata: "single" (default) or "map"
+	// (for_each multi-instance). "list" is accepted by the DB but not yet by
+	// codegen — rejected here fail-loud.
+	Cardinality string
+	// InstanceKey is the variable name used as the for_each key (map mode).
+	InstanceKey string
+	// PerInstanceFields / SharedFields split variables for map mode.
+	PerInstanceFields []string
+	SharedFields      []string
+	// DefaultTags are platform-mandated tags (L6) merged into codegen S9.
+	DefaultTags map[string]string
 }
 
 // Publish runs the full publish pipeline and returns the persisted CatalogItem.
@@ -108,14 +130,27 @@ func (s *CatalogService) Publish(ctx context.Context, in PublishInput) (generate
 		}
 	}
 
-	// 3. Form schema (S1 of the doc-08 param pipeline).
-	formSchema, err := GenerateFormSchema(contract)
+	// 3. Form schema (S1 of the doc-08 param pipeline). The hide-set is the
+	//    module's DECLARED dependencies (W13 R1) — nothing else is treated
+	//    as platform-injected.
+	var injectedVars []string
+	if s.depRepo != nil {
+		deps, err := s.depRepo.ListByVersion(ctx, in.ModuleVersionID)
+		if err != nil {
+			return generated.CatalogItem{}, fmt.Errorf("catalog: load dependencies: %w", err)
+		}
+		for _, d := range deps {
+			injectedVars = append(injectedVars, d.VariableName)
+		}
+	}
+	formSchema, err := GenerateFormSchema(contract, injectedVars)
 	if err != nil {
 		return generated.CatalogItem{}, fmt.Errorf("catalog: generate form schema: %w", err)
 	}
 
-	// 4. Catalog defaults (S2).
-	defaultsJSON, err := ApplyDefaults(module.Name, contract)
+	// 4. Catalog defaults (S2). W13 R2: caller-supplied defaults win verbatim;
+	//    the module-name heuristic only fills the gaps.
+	defaultsJSON, err := ApplyDefaults(module.Name, contract, in.Defaults)
 	if err != nil {
 		return generated.CatalogItem{}, fmt.Errorf("catalog: apply defaults: %w", err)
 	}
@@ -128,16 +163,38 @@ func (s *CatalogService) Publish(ctx context.Context, in PublishInput) (generate
 		return generated.CatalogItem{}, fmt.Errorf("catalog: form schema failed D40 validation: %w", err)
 	}
 
-	// 6. Persist. Defaults follow the catalog_items schema constraints:
+	// 6. Persist. W13 B8 (D25): cardinality/instance config comes from the
+	// caller (proto has carried the fields all along; the handler dropped
+	// them). Defaults follow schema constraints:
 	//      status         = 'active'         (publish = active)
-	//      cardinality    = 'single'         (D25 MVP; multi-instance is W2)
 	//      stack_grouping = 'per-component'  (D24 default)
-	//    Optional JSON blobs that have no caller-supplied value are seeded
-	//    with their schema defaults (empty object/array) so the row is never
-	//    NULL on the JSONB columns.
+	cardinality := in.Cardinality
+	if cardinality == "" {
+		cardinality = "single"
+	}
+	if cardinality != "single" && cardinality != "map" {
+		return generated.CatalogItem{}, fmt.Errorf("catalog: cardinality %q not supported (single|map; list awaits codegen support)", cardinality)
+	}
+	if cardinality == "map" && in.InstanceKey == "" {
+		return generated.CatalogItem{}, fmt.Errorf("catalog: instance_key is required for map cardinality (the for_each key variable)")
+	}
+
 	visibilityJSON, err := marshalVisibility(in.Visibility)
 	if err != nil {
 		return generated.CatalogItem{}, fmt.Errorf("catalog: marshal visibility: %w", err)
+	}
+
+	perInstanceJSON, err := json.Marshal(sliceOrDefault(in.PerInstanceFields))
+	if err != nil {
+		return generated.CatalogItem{}, fmt.Errorf("catalog: marshal per-instance fields: %w", err)
+	}
+	sharedJSON, err := json.Marshal(sliceOrDefault(in.SharedFields))
+	if err != nil {
+		return generated.CatalogItem{}, fmt.Errorf("catalog: marshal shared fields: %w", err)
+	}
+	defaultTagsJSON, err := json.Marshal(mapOrDefault(in.DefaultTags))
+	if err != nil {
+		return generated.CatalogItem{}, fmt.Errorf("catalog: marshal default tags: %w", err)
 	}
 
 	var layerLogicalID *string
@@ -155,14 +212,14 @@ func (s *CatalogService) Publish(ctx context.Context, in PublishInput) (generate
 		Status:                 "active",
 		FormSchemaJson:         formSchema,
 		DefaultsJson:           defaultsJSON,
-		Cardinality:            "single",
-		InstanceKey:            "",
-		PerInstanceFieldsJson:  []byte(`{}`),
-		SharedFieldsJson:       []byte(`{}`),
+		Cardinality:            cardinality,
+		InstanceKey:            in.InstanceKey,
+		PerInstanceFieldsJson:  perInstanceJSON,
+		SharedFieldsJson:       sharedJSON,
 		LayerLogicalID:         layerLogicalID,
 		StackGrouping:          "per-component",
 		OwnerTeamID:            in.OwnerTeamID,
-		DefaultTagsJson:        []byte(`{}`),
+		DefaultTagsJson:        defaultTagsJSON,
 		UserAllowedTagKeysJson: []byte(`[]`),
 		VisibilityJson:         visibilityJSON,
 	}
@@ -172,6 +229,23 @@ func (s *CatalogService) Publish(ctx context.Context, in PublishInput) (generate
 		return generated.CatalogItem{}, fmt.Errorf("catalog: publish catalog item: %w", err)
 	}
 	return item, nil
+}
+
+// sliceOrDefault returns a non-nil copy of s (JSON marshals nil as null; the
+// JSONB columns want arrays).
+func sliceOrDefault(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// mapOrDefault returns a non-nil copy of m.
+func mapOrDefault(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+	return m
 }
 
 // marshalVisibility serializes the Visibility team_id list. An empty list

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Form, Input, Modal, Select, Spin, Typography, message } from 'antd'
 import FormRJSF from '@rjsf/antd'
+
+import { extractUpstreamSelections, unsatisfiableDependencies } from '../upstream'
 import type { RJSFSchema, RJSFValidationError } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import {
@@ -129,20 +131,31 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
       // validation handled by Form
       return
     }
+    // W13 F1: a REQUIRED dependency with zero candidates cannot be resolved
+    // server-side — block here with guidance instead of letting the request
+    // die at generating time.
+    const unsatisfied = unsatisfiableDependencies(upstreamDeps)
+    if (unsatisfied.length > 0) {
+      message.error(
+        `无法提交：${unsatisfied
+          .map((d) => `必须依赖 ${d.dependsOnLayer}/${d.dependsOnModule}（${d.variableName}）尚未部署，请先申请上游资源`)
+          .join('；')}`,
+      )
+      return
+    }
+
     setSubmitting(true)
     try {
-      // W11: extract upstream stack selections from form meta fields.
-      const upstreamSelections: Record<string, string> = {}
-      for (const key of Object.keys(meta)) {
-        if (key.startsWith('__upstream_') && (meta as any)[key]) {
-          upstreamSelections[key] = (meta as any)[key]
-        }
-      }
+      // W11/W13 F1: upstream selections travel via the proto field
+      // selectedUpstreamStacks keyed by BARE variable names — never merged
+      // into form_values with the __upstream_ prefix.
+      const selectedUpstreamStacks = extractUpstreamSelections(meta as unknown as Record<string, unknown>)
       const result = await createRequest({
         catalogItemId: catalogItem.id,
         envId: meta.env,
         teamId: meta.teamId,
-        formData: { ...rjsfFormData, ...upstreamSelections },
+        formData: { ...rjsfFormData },
+        selectedUpstreamStacks,
       })
       message.success(`已提交 ${catalogItem.name} 申请，工单号 ${result.requestId}`)
       onSubmit?.(result.requestId)
@@ -184,6 +197,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
                 { value: 'dev', label: '开发 (dev)' },
                 { value: 'staging', label: '预发 (staging)' },
                 { value: 'prod', label: '生产 (prod)' },
+                { value: 'dr', label: '容灾 (dr)' },
               ]}
             />
           </Form.Item>

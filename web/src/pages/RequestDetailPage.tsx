@@ -102,6 +102,12 @@ export default function RequestDetailPage() {
       } else if (detail.statusKey === 'applying') {
         await startApply(id)
         message.success('已启动 Apply')
+      } else if (detail.statusKey === 'failed_retryable') {
+        // W13 F7: the 重试 button previously did nothing for failed_retryable
+        // (no branch matched). Re-drive the pipeline from the plan stage —
+        // idempotency no longer dedups failed requests (backend W13 B5).
+        await startPlan(id)
+        message.success('已重新发起（从 Plan 阶段恢复）')
       }
       load()
     } catch (err: any) {

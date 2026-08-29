@@ -55,7 +55,8 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	moduleRepo := repo.NewModuleRepo(pool)
 	// Catalog stack: validator + service + handlers (read + admin)
 	catalogValidator := catalog.NewValidator()
-	catalogService := catalog.NewCatalogService(catalogRepo, moduleVersionRepo, moduleRepo, catalogValidator)
+	moduleDepRepo := repo.NewModuleDependencyRepo(pool)
+	catalogService := catalog.NewCatalogService(catalogRepo, moduleVersionRepo, moduleRepo, moduleDepRepo, catalogValidator)
 	catalogHandler := connect.NewCatalogHandler(catalogRepo)
 	catalogAdminHandler := connect.NewCatalogAdminHandler(catalogService)
 	// W3: identity + events + audit + lifecycle handler. The orchestrator
@@ -99,7 +100,6 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	// the credential selected at registration time (doc 06 §4a Path A).
 	gitProvider := git.NewGoGitProvider()
 	contractExtractor := registry.NewContractExtractor()
-	moduleDepRepo := repo.NewModuleDependencyRepo(pool)
 	registryService := registry.NewRegistryService(moduleRepo, moduleDepRepo, gitProvider, contractExtractor, credentialResolver)
 	registryHandler := connect.NewRegistryHandler(registryService, pool)
 

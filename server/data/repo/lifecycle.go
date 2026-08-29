@@ -116,6 +116,18 @@ type requestStoreAdapter interface {
 	UpdatePinnedCommit(context.Context, int64, string, int32) error
 }
 
+// UpdateResolvedParams persists the codegen input provenance snapshot
+// (RequestStore interface, D28 / W13 B9).
+func (r *LifecycleRepo) UpdateResolvedParams(ctx context.Context, id int64, paramsJSON []byte) error {
+	_, err := r.pool.Exec(ctx,
+		`UPDATE requests SET resolved_params_json = $2, updated_at = now() WHERE id = $1`,
+		id, paramsJSON)
+	if err != nil {
+		return fmt.Errorf("lifecycle: update resolved params: %w", err)
+	}
+	return nil
+}
+
 // --- EventLogger ---
 
 // LogEvent appends a request_events row (EventLogger interface).
@@ -331,6 +343,21 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		tenant = "platform-default"
 	}
 
+	// D24: path template comes from the ACTIVE layer rule set (same source
+	// as codegen) with the hardcoded template as fallback — W13 B10 keeps
+	// the recorder and the generator on ONE template.
+	template := pathgenerator.LayerPathTemplate(layerLogicalID)
+	var ruleSetVersion int64
+	var layersJSON []byte
+	if err := r.pool.QueryRow(ctx,
+		`SELECT version_id, layers_json FROM layer_rule_set_versions
+		 WHERE status = 'active' AND is_default = TRUE
+		 ORDER BY version_id DESC LIMIT 1`).Scan(&ruleSetVersion, &layersJSON); err == nil {
+		if t := pathgenerator.ParseLayersJSON(layersJSON)[layerLogicalID]; t != "" {
+			template = t
+		}
+	}
+
 	pg := pathgenerator.NewPathGenerator()
 	pr, err := pg.Generate(pathgenerator.StackMeta{
 		Layer:     layerLogicalID,
@@ -338,7 +365,7 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		Team:      teamSlug,
 		Component: pathgenerator.Slugify(displayName),
 		Env:       req.EnvID,
-	}, pathgenerator.LayerPathTemplate(layerLogicalID))
+	}, template)
 	if err != nil {
 		return fmt.Errorf("lifecycle: record stack: generate path: %w", err)
 	}
@@ -349,6 +376,7 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		`INSERT INTO stacks
 		  (id, stack_id, catalog_item_id, space_id, layer, component, env,
 		   tenant_id, owner_team_id, repo_path, state_key, terramate_tags_json,
+		   layer_rule_set_version_id,
 		   pinned_commit, migration_status, version, created_at, updated_at)
 		 VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'stable', 0, now(), now())
 		 ON CONFLICT (stack_id) DO UPDATE SET
@@ -358,6 +386,7 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		pathgenerator.Slugify(displayName), req.EnvID,
 		req.TenantID, req.TeamID, pr.RepoPath, pr.StateKey,
 		tagsJSON,
+		ruleSetVersion,
 		req.PinnedCommit)
 	if err != nil {
 		return fmt.Errorf("lifecycle: record stack: upsert: %w", err)
