@@ -10,15 +10,16 @@ import (
 )
 
 const createModule = `-- name: CreateModule :one
-INSERT INTO modules (id, name, git_source, provider, layer, owner_team_id, status, description)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at
+INSERT INTO modules (id, name, git_source, module_path, provider, layer, owner_team_id, status, description)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at
 `
 
 type CreateModuleParams struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	GitSource   string `json:"git_source"`
+	ModulePath  string `json:"module_path"`
 	Provider    string `json:"provider"`
 	Layer       string `json:"layer"`
 	OwnerTeamID int64  `json:"owner_team_id"`
@@ -31,6 +32,7 @@ func (q *Queries) CreateModule(ctx context.Context, arg CreateModuleParams) (Mod
 		arg.ID,
 		arg.Name,
 		arg.GitSource,
+		arg.ModulePath,
 		arg.Provider,
 		arg.Layer,
 		arg.OwnerTeamID,
@@ -42,6 +44,7 @@ func (q *Queries) CreateModule(ctx context.Context, arg CreateModuleParams) (Mod
 		&i.ID,
 		&i.Name,
 		&i.GitSource,
+		&i.ModulePath,
 		&i.Provider,
 		&i.Layer,
 		&i.OwnerTeamID,
@@ -55,7 +58,7 @@ func (q *Queries) CreateModule(ctx context.Context, arg CreateModuleParams) (Mod
 
 const getModule = `-- name: GetModule :one
 
-SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
+SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
 WHERE id = $1
 `
 
@@ -68,6 +71,7 @@ func (q *Queries) GetModule(ctx context.Context, id int64) (Module, error) {
 		&i.ID,
 		&i.Name,
 		&i.GitSource,
+		&i.ModulePath,
 		&i.Provider,
 		&i.Layer,
 		&i.OwnerTeamID,
@@ -80,7 +84,7 @@ func (q *Queries) GetModule(ctx context.Context, id int64) (Module, error) {
 }
 
 const getModuleByGitSource = `-- name: GetModuleByGitSource :one
-SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
+SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
 WHERE git_source = $1
 `
 
@@ -91,6 +95,7 @@ func (q *Queries) GetModuleByGitSource(ctx context.Context, gitSource string) (M
 		&i.ID,
 		&i.Name,
 		&i.GitSource,
+		&i.ModulePath,
 		&i.Provider,
 		&i.Layer,
 		&i.OwnerTeamID,
@@ -103,7 +108,7 @@ func (q *Queries) GetModuleByGitSource(ctx context.Context, gitSource string) (M
 }
 
 const listModules = `-- name: ListModules :many
-SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
+SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
 ORDER BY name
 `
 
@@ -120,6 +125,7 @@ func (q *Queries) ListModules(ctx context.Context) ([]Module, error) {
 			&i.ID,
 			&i.Name,
 			&i.GitSource,
+			&i.ModulePath,
 			&i.Provider,
 			&i.Layer,
 			&i.OwnerTeamID,
@@ -139,7 +145,7 @@ func (q *Queries) ListModules(ctx context.Context) ([]Module, error) {
 }
 
 const listModulesByLayer = `-- name: ListModulesByLayer :many
-SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
+SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
 WHERE layer = $1
 ORDER BY name
 `
@@ -157,6 +163,7 @@ func (q *Queries) ListModulesByLayer(ctx context.Context, layer string) ([]Modul
 			&i.ID,
 			&i.Name,
 			&i.GitSource,
+			&i.ModulePath,
 			&i.Provider,
 			&i.Layer,
 			&i.OwnerTeamID,
@@ -176,7 +183,7 @@ func (q *Queries) ListModulesByLayer(ctx context.Context, layer string) ([]Modul
 }
 
 const listModulesByOwner = `-- name: ListModulesByOwner :many
-SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
+SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules
 WHERE owner_team_id = $1
 ORDER BY name
 `
@@ -194,6 +201,7 @@ func (q *Queries) ListModulesByOwner(ctx context.Context, ownerTeamID int64) ([]
 			&i.ID,
 			&i.Name,
 			&i.GitSource,
+			&i.ModulePath,
 			&i.Provider,
 			&i.Layer,
 			&i.OwnerTeamID,
@@ -216,7 +224,7 @@ const updateModule = `-- name: UpdateModule :one
 UPDATE modules
 SET name = $2, provider = $3, layer = $4, owner_team_id = $5, description = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at
+RETURNING id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at
 `
 
 type UpdateModuleParams struct {
@@ -242,6 +250,7 @@ func (q *Queries) UpdateModule(ctx context.Context, arg UpdateModuleParams) (Mod
 		&i.ID,
 		&i.Name,
 		&i.GitSource,
+		&i.ModulePath,
 		&i.Provider,
 		&i.Layer,
 		&i.OwnerTeamID,
@@ -257,7 +266,7 @@ const updateModuleStatus = `-- name: UpdateModuleStatus :one
 UPDATE modules
 SET status = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at
+RETURNING id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at
 `
 
 type UpdateModuleStatusParams struct {
@@ -272,6 +281,7 @@ func (q *Queries) UpdateModuleStatus(ctx context.Context, arg UpdateModuleStatus
 		&i.ID,
 		&i.Name,
 		&i.GitSource,
+		&i.ModulePath,
 		&i.Provider,
 		&i.Layer,
 		&i.OwnerTeamID,

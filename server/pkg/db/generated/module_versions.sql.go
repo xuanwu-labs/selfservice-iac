@@ -10,9 +10,9 @@ import (
 )
 
 const createModuleVersion = `-- name: CreateModuleVersion :one
-INSERT INTO module_versions (id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current)
+INSERT INTO module_versions (id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current, registered_at, created_at
+RETURNING id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current, registered_at, created_at
 `
 
 type CreateModuleVersionParams struct {
@@ -20,7 +20,7 @@ type CreateModuleVersionParams struct {
 	ModuleID              int64  `json:"module_id"`
 	Version               string `json:"version"`
 	CommitSha             string `json:"commit_sha"`
-	ProvidersJson         []byte `json:"providers_json"`
+	RequiredProvidersJson []byte `json:"required_providers_json"`
 	VariablesContractJson []byte `json:"variables_contract_json"`
 	IsCurrent             bool   `json:"is_current"`
 }
@@ -31,7 +31,7 @@ func (q *Queries) CreateModuleVersion(ctx context.Context, arg CreateModuleVersi
 		arg.ModuleID,
 		arg.Version,
 		arg.CommitSha,
-		arg.ProvidersJson,
+		arg.RequiredProvidersJson,
 		arg.VariablesContractJson,
 		arg.IsCurrent,
 	)
@@ -41,7 +41,7 @@ func (q *Queries) CreateModuleVersion(ctx context.Context, arg CreateModuleVersi
 		&i.ModuleID,
 		&i.Version,
 		&i.CommitSha,
-		&i.ProvidersJson,
+		&i.RequiredProvidersJson,
 		&i.VariablesContractJson,
 		&i.IsCurrent,
 		&i.RegisteredAt,
@@ -51,7 +51,7 @@ func (q *Queries) CreateModuleVersion(ctx context.Context, arg CreateModuleVersi
 }
 
 const getCurrentModuleVersion = `-- name: GetCurrentModuleVersion :one
-SELECT id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
+SELECT id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
 WHERE module_id = $1 AND is_current = TRUE
 `
 
@@ -63,7 +63,7 @@ func (q *Queries) GetCurrentModuleVersion(ctx context.Context, moduleID int64) (
 		&i.ModuleID,
 		&i.Version,
 		&i.CommitSha,
-		&i.ProvidersJson,
+		&i.RequiredProvidersJson,
 		&i.VariablesContractJson,
 		&i.IsCurrent,
 		&i.RegisteredAt,
@@ -74,7 +74,7 @@ func (q *Queries) GetCurrentModuleVersion(ctx context.Context, moduleID int64) (
 
 const getModuleVersion = `-- name: GetModuleVersion :one
 
-SELECT id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
+SELECT id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
 WHERE id = $1
 `
 
@@ -88,7 +88,7 @@ func (q *Queries) GetModuleVersion(ctx context.Context, id int64) (ModuleVersion
 		&i.ModuleID,
 		&i.Version,
 		&i.CommitSha,
-		&i.ProvidersJson,
+		&i.RequiredProvidersJson,
 		&i.VariablesContractJson,
 		&i.IsCurrent,
 		&i.RegisteredAt,
@@ -98,7 +98,7 @@ func (q *Queries) GetModuleVersion(ctx context.Context, id int64) (ModuleVersion
 }
 
 const getModuleVersionByRef = `-- name: GetModuleVersionByRef :one
-SELECT id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
+SELECT id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
 WHERE module_id = $1 AND version = $2
 `
 
@@ -115,7 +115,7 @@ func (q *Queries) GetModuleVersionByRef(ctx context.Context, arg GetModuleVersio
 		&i.ModuleID,
 		&i.Version,
 		&i.CommitSha,
-		&i.ProvidersJson,
+		&i.RequiredProvidersJson,
 		&i.VariablesContractJson,
 		&i.IsCurrent,
 		&i.RegisteredAt,
@@ -125,7 +125,7 @@ func (q *Queries) GetModuleVersionByRef(ctx context.Context, arg GetModuleVersio
 }
 
 const listModuleVersions = `-- name: ListModuleVersions :many
-SELECT id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
+SELECT id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current, registered_at, created_at FROM module_versions
 WHERE module_id = $1
 ORDER BY created_at DESC
 `
@@ -144,7 +144,7 @@ func (q *Queries) ListModuleVersions(ctx context.Context, moduleID int64) ([]Mod
 			&i.ModuleID,
 			&i.Version,
 			&i.CommitSha,
-			&i.ProvidersJson,
+			&i.RequiredProvidersJson,
 			&i.VariablesContractJson,
 			&i.IsCurrent,
 			&i.RegisteredAt,
@@ -164,7 +164,7 @@ const setCurrentModuleVersion = `-- name: SetCurrentModuleVersion :one
 UPDATE module_versions
 SET is_current = TRUE
 WHERE id = $1
-RETURNING id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current, registered_at, created_at
+RETURNING id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current, registered_at, created_at
 `
 
 func (q *Queries) SetCurrentModuleVersion(ctx context.Context, id int64) (ModuleVersion, error) {
@@ -175,7 +175,7 @@ func (q *Queries) SetCurrentModuleVersion(ctx context.Context, id int64) (Module
 		&i.ModuleID,
 		&i.Version,
 		&i.CommitSha,
-		&i.ProvidersJson,
+		&i.RequiredProvidersJson,
 		&i.VariablesContractJson,
 		&i.IsCurrent,
 		&i.RegisteredAt,

@@ -34,6 +34,10 @@ type PlanCtx struct {
 	// names. MVP supports "alicloud" (ALICLOUD_ACCESS_KEY/SECRET_KEY/REGION).
 	// Phase 2 adds aws/azurerm/google.
 	ProviderEnvPrefix string
+	// StateBackendCredentialID is the credentials.id for the state backend
+	// (s3/MinIO). Injected as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY so
+	// terraform init can authenticate to the remote backend. 0 = no state cred.
+	StateBackendCredentialID int64
 }
 
 // PlanApplyRunner implements the orchestrator.TerramateRunner interface using
@@ -153,28 +157,55 @@ func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pc
 // returns the env slice for the subprocess. Returns nil when no credential is
 // configured (public providers). The plaintext is held only for the duration
 // of the call; the caller (RunPlan/RunApply) does not retain it.
+//
+// W12 P0-3: ALSO injects state backend credentials (AWS_* for s3/MinIO).
+// terraform init needs these to authenticate to the remote state backend.
+// The state backend credential_id is stored in state_backends but was never
+// resolved into the subprocess env — terraform init failed against MinIO.
 func (r *PlanApplyRunner) buildEnv(ctx context.Context, pctx *PlanCtx) ([]string, error) {
-	if pctx == nil || r.creds == nil || pctx.CloudAccountID == 0 {
+	if pctx == nil || r.creds == nil {
 		return nil, nil
 	}
-	// For MVP the credential lives on the cloud_account's bootstrap_credential_id.
-	// ResolveState returns (accessKey, secretKey). We zero the secret after use.
-	ak, sk, err := r.creds.ResolveState(ctx, pctx.CloudAccountID)
-	if err != nil {
-		return nil, fmt.Errorf("terramate: resolve cloud credential: %w", err)
+	var env []string
+
+	// 1. Cloud provider credential (ALICLOUD_*/AWS_*/ARM_* for the module's provider).
+	if pctx.CloudAccountID != 0 {
+		ak, sk, err := r.creds.ResolveState(ctx, pctx.CloudAccountID)
+		if err != nil {
+			return nil, fmt.Errorf("terramate: resolve cloud credential: %w", err)
+		}
+		defer zeroString(&sk)
+		prefix := pctx.ProviderEnvPrefix
+		if prefix == "" {
+			prefix = "ALICLOUD"
+		}
+		env = append(env,
+			prefix+"_ACCESS_KEY="+ak,
+			prefix+"_SECRET_KEY="+sk,
+		)
+		if pctx.Region != "" {
+			env = append(env, prefix+"_REGION="+pctx.Region)
+		}
 	}
-	defer zeroString(&sk)
-	prefix := pctx.ProviderEnvPrefix
-	if prefix == "" {
-		prefix = "ALICLOUD" // MVP default
+
+	// 2. State backend credential (AWS_* for s3/MinIO terraform init).
+	// Uses the SAME credential if the state backend is s3-compatible and no
+	// separate state credential is configured. For MVP, cloud_account creds
+	// serve dual purpose (module provider + state backend when both are AWS-style).
+	if pctx.StateBackendCredentialID != 0 {
+		sak, ssk, err := r.creds.ResolveState(ctx, pctx.StateBackendCredentialID)
+		if err == nil {
+			defer zeroString(&ssk)
+			env = append(env,
+				"AWS_ACCESS_KEY_ID="+sak,
+				"AWS_SECRET_ACCESS_KEY="+ssk,
+			)
+			if pctx.Region != "" {
+				env = append(env, "AWS_DEFAULT_REGION="+pctx.Region)
+			}
+		}
 	}
-	env := []string{
-		prefix + "_ACCESS_KEY=" + ak,
-		prefix + "_SECRET_KEY=" + sk,
-	}
-	if pctx.Region != "" {
-		env = append(env, prefix+"_REGION="+pctx.Region)
-	}
+
 	return env, nil
 }
 

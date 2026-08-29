@@ -66,7 +66,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		commitSHA, gitSource, modulePath string
 	)
 	err = r.pool.QueryRow(ctx,
-		`SELECT mv.variables_contract_json, mv.providers_json, mv.commit_sha,
+		`SELECT mv.variables_contract_json, mv.required_required_providers_json, mv.commit_sha,
 		        m.git_source, m.module_path
 		 FROM module_versions mv
 		 JOIN modules m ON m.id = mv.module_id
@@ -83,7 +83,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 			return codegen.CodegenInput{}, fmt.Errorf("resolver: unmarshal contract: %w", err)
 		}
 	}
-	// Merge providers from providers_json (stored separately at registration).
+	// Merge providers from required_providers_json (stored separately at registration).
 	var providersData struct {
 		RequiredCore      []string                    `json:"required_core"`
 		RequiredProviders []registry.ContractProvider `json:"required_providers"`
@@ -131,10 +131,20 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		return codegen.CodegenInput{}, fmt.Errorf("resolver: %w", depErr)
 	}
 
+	// W12 P1-d: resolve team slug from teams table for the application-layer
+	// path template (application/{{.team}}/...). Previously was empty →
+	// repo_path "application//ecs-dev" with double slash.
+	teamSlug := ""
+	if req.TeamID > 0 {
+		_ = r.pool.QueryRow(ctx,
+			`SELECT slug FROM teams WHERE id = $1`, req.TeamID).Scan(&teamSlug)
+	}
+
 	return codegen.CodegenInput{
 		Meta: pathgenerator.StackMeta{
 			Layer:     layerLogicalID,
 			Tenant:    req.TenantID,
+			Team:      teamSlug,
 			Space:     spaceSlug(req.SpaceID),
 			Component: componentSlug,
 			Env:       req.EnvID,
@@ -265,7 +275,7 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 	// 1. Look up the module's required_providers to know which cloud we need.
 	var providersJSON []byte
 	_ = r.pool.QueryRow(ctx,
-		`SELECT mv.providers_json
+		`SELECT mv.required_required_providers_json
 		 FROM catalog_items ci
 		 JOIN module_versions mv ON mv.id = ci.module_version_id
 		 WHERE ci.id = $1`, req.CatalogItemID).Scan(&providersJSON)
@@ -337,10 +347,17 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 	}
 	// The credential ID is the credentials.id (bootstrap_credential_id), NOT
 	// the cloud_account.id. CredentialResolver.ResolveState reads this row.
+	// W12 P0-3: also resolve the state backend's credential for terraform init.
+	var stateBackendCredID int64
+	_ = r.pool.QueryRow(ctx,
+		`SELECT credential_id FROM state_backends WHERE is_default = TRUE LIMIT 1`).
+		Scan(&stateBackendCredID)
+
 	return &terramate.PlanCtx{
-		CloudAccountID:    *credID, // credentials.id for ResolveState
-		Region:            region,
-		ProviderEnvPrefix: prefix,
+		CloudAccountID:           *credID,
+		Region:                   region,
+		ProviderEnvPrefix:        prefix,
+		StateBackendCredentialID: stateBackendCredID,
 	}, nil
 }
 

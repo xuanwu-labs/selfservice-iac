@@ -19,7 +19,7 @@ WHERE module_id = $1
 ORDER BY created_at DESC;
 
 -- name: CreateModuleVersion :one
-INSERT INTO module_versions (id, module_id, version, commit_sha, providers_json, variables_contract_json, is_current)
+INSERT INTO module_versions (id, module_id, version, commit_sha, required_providers_json, variables_contract_json, is_current)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 

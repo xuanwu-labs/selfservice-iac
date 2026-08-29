@@ -60,7 +60,7 @@ func newModuleVersionParams(moduleID int64) generated.CreateModuleVersionParams 
 		ModuleID:              moduleID,
 		Version:               "v1.0.0",
 		CommitSha:             "abc123def456",
-		ProvidersJson:         []byte(`{"alicloud":">=1.200"}`),
+		RequiredProvidersJson:         []byte(`{"alicloud":">=1.200"}`),
 		VariablesContractJson: []byte(`{"instance_type":"string"}`),
 		IsCurrent:             true,
 	}

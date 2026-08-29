@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"path"
 	"sort"
+	"strings"
 	"sync"
 	"text/template"
 
@@ -159,6 +160,16 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 	// be there unless a module literally declares a variable named state_key,
 	// which is extremely rare and would be wrong for standard modules).
 	delete(resolved, "state_key")
+
+	// W12 P1-a: strip __upstream_* keys — they're internal stack-selection
+	// metadata (used by resolver for dependency resolution), NOT module args.
+	// Without this, main.tf renders `__upstream_vswitch_id = "..."` → terraform
+	// plan errors with "Unsupported argument".
+	for k := range resolved {
+		if strings.HasPrefix(k, "__upstream_") {
+			delete(resolved, k)
+		}
+	}
 
 	// P0-3 fix: for map cardinality, split resolved vars into per-instance
 	// (from Instances' keys, bound via each.value.X) and shared (rest of

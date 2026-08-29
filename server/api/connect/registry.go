@@ -81,7 +81,7 @@ const moduleSelectColumns = `m.id, m.name, m.git_source, m.module_path, m.provid
 	COALESCE(mv.version, '') AS version,
 	COALESCE(mv.commit_sha, '') AS commit_sha,
 	COALESCE(mv.variables_contract_json, '[]'::jsonb) AS variables_contract_json,
-	COALESCE(mv.providers_json, '{}'::jsonb) AS providers_json`
+	COALESCE(mv.required_providers_json, '{}'::jsonb) AS providers_json`
 
 // RegisterModule handles module registration: clones Git source, extracts the
 // scalar contract, and persists module + version atomically.
