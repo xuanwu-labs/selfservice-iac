@@ -172,7 +172,7 @@ func newTestPipeline(initialStatus string) (*Pipeline, *fakeCodeGenerator, *fake
 	store := &memRequestStore{req: Request{ID: 1, Status: initialStatus, Version: 1}}
 	rec := &MemEventRecorder{}
 	logger := NewEventLogger(rec)
-	p := NewPipeline(cg, tr, ws, store, logger, nil, nil, nil, nil, nil)
+	p := NewPipeline(cg, tr, ws, store, logger, nil, nil, nil, nil, nil, nil)
 	return p, cg, tr, ws, store, rec
 }
 

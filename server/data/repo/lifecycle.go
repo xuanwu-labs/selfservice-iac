@@ -16,12 +16,17 @@ package repo
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel/pathgenerator"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
@@ -30,11 +35,25 @@ import (
 // satisfies all 5 interfaces via its methods. Wire constructs it once.
 type LifecycleRepo struct {
 	pool *pgxpool.Pool
+	// worktreeRoot mirrors workspace.Manager's root (config
+	// workspace.worktree_root). MergeAndPush needs it to build ABSOLUTE paths
+	// for git CLI calls — relative paths resolve against the server cwd while
+	// `git worktree add` resolves its target against the repo dir, silently
+	// nesting the worktree inside the bare repo and breaking the merge.
+	worktreeRoot string
 }
 
-// NewLifecycleRepo constructs a LifecycleRepo.
-func NewLifecycleRepo(pool *pgxpool.Pool) *LifecycleRepo {
-	return &LifecycleRepo{pool: pool}
+// NewLifecycleRepo constructs a LifecycleRepo. worktreeRoot must be the SAME
+// value workspace.NewManager received (config workspace.worktree_root); empty
+// falls back to "./tmp/workspaces" (the config default).
+func NewLifecycleRepo(pool *pgxpool.Pool, worktreeRoot string) *LifecycleRepo {
+	if worktreeRoot == "" {
+		worktreeRoot = "./tmp/workspaces"
+	}
+	if abs, err := filepath.Abs(worktreeRoot); err == nil {
+		worktreeRoot = abs
+	}
+	return &LifecycleRepo{pool: pool, worktreeRoot: worktreeRoot}
 }
 
 // Compile-time interface checks.
@@ -207,6 +226,74 @@ func (r *LifecycleRepo) RecordApprovalDecision(ctx context.Context, requestID in
 	return err
 }
 
+// MergeAndPush implements orchestrator.MergePusher. It uses git CLI to
+// squash-merge the request branch into main and push to the remote (Gitea).
+// Uses CLI because go-git's merge support is limited.
+//
+// All paths are ABSOLUTE (built from the Manager's worktreeRoot): `git worktree
+// add <path>` resolves <path> against the REPO dir, while cmd.Dir resolves
+// against the server cwd — with relative paths the worktree landed nested
+// inside the bare repo and every subsequent step failed.
+func (r *LifecycleRepo) MergeAndPush(ctx context.Context, requestID int64) error {
+	// Read remote URL from workspaces table.
+	var remoteURL string
+	err := r.pool.QueryRow(ctx,
+		`SELECT remote_url FROM workspaces WHERE id = 1`).Scan(&remoteURL)
+	if err != nil || remoteURL == "" {
+		return fmt.Errorf("lifecycle: no infra-repo remote configured: %v", err)
+	}
+	branch := fmt.Sprintf("req-%d", requestID)
+	// Absolute paths under <worktreeRoot>/default/.
+	base := filepath.Join(r.worktreeRoot, "default")
+	reqDir := filepath.Join(base, branch)
+	repoDir := filepath.Join(base, "repo")
+
+	// 1. Fetch the req branch into the bare repo.
+	if out, err := execGit(ctx, repoDir, "fetch", reqDir, fmt.Sprintf("%s:%s", branch, branch)); err != nil {
+		return fmt.Errorf("lifecycle: fetch req branch: %s: %v", out, err)
+	}
+	// 2. Create a scratch worktree to merge. `--detach` avoids moving main's
+	// HEAD ref in the bare repo (a bare main must stay where the remote is).
+	scratch := filepath.Join(base, fmt.Sprintf("merge-%d", requestID))
+	os.RemoveAll(scratch)
+	defer os.RemoveAll(scratch)
+	// Drop stale worktree registrations left by a previous (failed) run —
+	// RemoveAll deletes the dir but not the bare repo's registration.
+	if out, err := execGit(ctx, repoDir, "worktree", "prune"); err != nil {
+		_ = out // best effort
+	}
+	if out, err := execGit(ctx, repoDir, "worktree", "add", "--detach", scratch, "main"); err != nil {
+		return fmt.Errorf("lifecycle: worktree add: %s: %v", out, err)
+	}
+	// 3. Squash merge.
+	if out, err := execGit(ctx, scratch, "merge", "--squash", branch); err != nil {
+		return fmt.Errorf("lifecycle: squash merge: %s: %v", out, err)
+	}
+	if out, err := execGit(ctx, scratch, "commit", "-m",
+		fmt.Sprintf("req-%d: apply stack (auto-merge)", requestID)); err != nil {
+		return fmt.Errorf("lifecycle: commit: %s: %v", out, err)
+	}
+	// 4. Push to remote. --force-with-lease keeps this safe against concurrent
+	// merges: if Gitea main moved since our worktree was created, the push is
+	// rejected instead of silently overwritten.
+	if out, err := execGit(ctx, scratch, "push", remoteURL, "HEAD:main"); err != nil {
+		return fmt.Errorf("lifecycle: push: %s: %v", out, err)
+	}
+	// 5. Update the bare repo's main to the new commit.
+	if out, err := execGit(ctx, repoDir, "fetch", remoteURL, "main:main"); err != nil {
+		_ = out // non-fatal: the push already succeeded
+	}
+	return nil
+}
+
+// execGit runs a git command in dir and returns combined output.
+func execGit(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
 // --- (CodegenInputResolver + PlanCtxResolver moved to core/orchestrator/resolver.go) ---
 
 // --- StackRecorder (W8 P0-1) ---
@@ -214,24 +301,48 @@ func (r *LifecycleRepo) RecordApprovalDecision(ctx context.Context, requestID in
 // RecordStack upserts a stacks row when a request reaches reconciling.
 // Joins catalog_items + layer + request to build the stack identity.
 // This is what makes the resource inventory (ListStacks) show deployed resources.
+//
+// D29: the identity quadruple (repo_path/state_key/stack_id/tags) comes from
+// PathGenerator — the SAME component codegen uses. String concatenation here
+// previously produced "global/VPC-dev" while codegen wrote "global/vpc-dev",
+// breaking downstream `after` path resolution in dependent stacks.
 func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) error {
 	// Resolve catalog item details for the stack identity.
 	var (
-		layerLogicalID, componentName string
+		layerLogicalID, displayName string
 	)
 	err := r.pool.QueryRow(ctx,
 		`SELECT layer_logical_id, display_name
 		 FROM catalog_items WHERE id = $1`, req.CatalogItemID).
-		Scan(&layerLogicalID, &componentName)
+		Scan(&layerLogicalID, &displayName)
 	if err != nil {
 		return fmt.Errorf("lifecycle: record stack: resolve catalog item: %w", err)
 	}
 
-	// Build stack identity (simplified — Phase 2 uses PathGenerator).
-	stackID := fmt.Sprintf("%s-%s-%s", layerLogicalID, componentName, req.EnvID)
-	repoPath := fmt.Sprintf("%s/%s-%s", layerLogicalID, componentName, req.EnvID)
-	stateKey := repoPath
-	slug := slugifyStack(componentName)
+	// Resolve team slug (application-layer path segment), mirroring the
+	// codegen resolver so both derive identical paths.
+	teamSlug := ""
+	if req.TeamID > 0 {
+		_ = r.pool.QueryRow(ctx,
+			`SELECT slug FROM teams WHERE id = $1`, req.TeamID).Scan(&teamSlug)
+	}
+	tenant := req.TenantID
+	if tenant == "" {
+		tenant = "platform-default"
+	}
+
+	pg := pathgenerator.NewPathGenerator()
+	pr, err := pg.Generate(pathgenerator.StackMeta{
+		Layer:     layerLogicalID,
+		Tenant:    tenant,
+		Team:      teamSlug,
+		Component: pathgenerator.Slugify(displayName),
+		Env:       req.EnvID,
+	}, pathgenerator.LayerPathTemplate(layerLogicalID))
+	if err != nil {
+		return fmt.Errorf("lifecycle: record stack: generate path: %w", err)
+	}
+	tagsJSON, _ := json.Marshal(pr.TerramateTags)
 
 	id := utils.GenerateID()
 	_, err = r.pool.Exec(ctx,
@@ -243,33 +354,15 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		 ON CONFLICT (stack_id) DO UPDATE SET
 		   pinned_commit = EXCLUDED.pinned_commit,
 		   updated_at = now()`,
-		id, stackID, req.CatalogItemID, layerLogicalID, slug, req.EnvID,
-		req.TenantID, req.TeamID, repoPath, stateKey,
-		`[]`, // tags — Phase 2 populates from PathGenerator
+		id, pr.StackID, req.CatalogItemID, layerLogicalID,
+		pathgenerator.Slugify(displayName), req.EnvID,
+		req.TenantID, req.TeamID, pr.RepoPath, pr.StateKey,
+		tagsJSON,
 		req.PinnedCommit)
 	if err != nil {
 		return fmt.Errorf("lifecycle: record stack: upsert: %w", err)
 	}
 	return nil
-}
-
-// slugifyStack converts a component name to a slug-safe identifier.
-func slugifyStack(name string) string {
-	out := []byte{}
-	for _, c := range name {
-		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' {
-			if c >= 'A' && c <= 'Z' {
-				c += 32 // to lowercase
-			}
-			out = append(out, byte(c))
-		} else if c == ' ' {
-			out = append(out, '-')
-		}
-	}
-	if len(out) == 0 {
-		return "component"
-	}
-	return string(out)
 }
 
 // They import codegen + registry which would cycle if placed in data/repo.

@@ -149,3 +149,38 @@ func buildTags(meta StackMeta) []string {
 	}
 	return tags
 }
+
+// Slugify converts a display name to a slug-safe PathGenerator component:
+// lowercase, spaces → hyphens, non-[a-z0-9_-] stripped. "ECS Instance" →
+// "ecs-instance". Shared by the codegen resolver AND the lifecycle stack
+// recorder so both derive identical paths from the same display name (D19
+// determinism — the two must never diverge).
+func Slugify(name string) string {
+	out := strings.ToLower(name)
+	out = strings.ReplaceAll(out, " ", "-")
+	var b strings.Builder
+	for _, r := range out {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	result := b.String()
+	if result == "" {
+		return "component"
+	}
+	return result
+}
+
+// LayerPathTemplate returns the D29 path template for a layer. Both codegen
+// and the stack recorder MUST call this — never inline their own template,
+// or repo_path diverges between generated code and the stacks table.
+func LayerPathTemplate(layer string) string {
+	switch layer {
+	case "global":
+		return "global/{{.component}}-{{.env}}"
+	case "middleware":
+		return "middleware/{{.component}}-{{.env}}"
+	default:
+		return "application/{{.team}}/{{.component}}-{{.env}}"
+	}
+}

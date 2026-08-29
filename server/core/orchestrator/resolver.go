@@ -96,9 +96,15 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 
 	// 3. state_backends → backend config (default row).
 	var backendKind, backendBucket, backendRegion, backendEndpoint, backendLockTable string
+	var backendEncrypt bool
 	_ = r.pool.QueryRow(ctx,
-		`SELECT kind, bucket, region, endpoint, lock_table FROM state_backends WHERE is_default = TRUE LIMIT 1`).
-		Scan(&backendKind, &backendBucket, &backendRegion, &backendEndpoint, &backendLockTable)
+		`SELECT kind, bucket, region, endpoint, lock_table, encrypt FROM state_backends WHERE is_default = TRUE LIMIT 1`).
+		Scan(&backendKind, &backendBucket, &backendRegion, &backendEndpoint, &backendLockTable, &backendEncrypt)
+	// Self-hosted S3 (MinIO) cannot do SSE without KMS — force encrypt=false
+	// or state save 501s AFTER resources are created.
+	if backendEndpoint != "" {
+		backendEncrypt = false
+	}
 
 	// 4. form values.
 	var formValues map[string]any
@@ -114,14 +120,22 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	// 6. path template — per-layer fallback for PathGenerator.
 	// This is used by codegen's PathGenerator to compute repo_path/state_key
 	// for the NEW stack being created (not for upstream resolution).
-	pathTemplate := layerPathTemplate(layerLogicalID)
+	pathTemplate := pathgenerator.LayerPathTemplate(layerLogicalID)
 
 	// 7. module source URL.
 	moduleSource := buildModuleSource(gitSource, modulePath, commitSHA)
 
 	// 8. slugify the component name (PathGenerator requires slug-safe names —
 	// no spaces/uppercase). "ECS Instance" → "ecs-instance".
-	componentSlug := slugify(componentName)
+	componentSlug := pathgenerator.Slugify(componentName)
+
+	// W12 P0 fix: the provider block's region comes from the CLOUD ACCOUNT
+	// (via the module's required provider + team grant), NOT the state backend
+	// — backend.region is a fake value for self-hosted S3 (MinIO "us-east-1")
+	// and hardcoding it in `provider "alicloud" { region = ... }` created
+	// resources in the WRONG cloud region (explicit config overrides the
+	// ALICLOUD_REGION env the runner injects).
+	cloudRegion := r.cloudAccountRegion(ctx, providersJSON, req.TeamID)
 
 	// 8. W7-C: resolve cross-module dependencies → []codegen.DependencyRef.
 	// Read module_dependencies for this module_version_id, then resolve each
@@ -163,8 +177,9 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 			Region:    backendRegion,
 			Endpoint:  backendEndpoint,
 			LockTable: backendLockTable,
+			Encrypt:   backendEncrypt,
 		},
-		Region:      backendRegion,
+		Region:      cloudRegion,
 		Dependencies: deps,
 	}, nil
 }
@@ -183,6 +198,27 @@ func (r *Resolver) resolveDependencies(
 	moduleVersionID int64,
 	req Request,
 ) ([]codegen.DependencyRef, error) {
+	// Contract variable types — needed to adapt the injected expression when
+	// a LIST variable (e.g. ECS security_group_ids) binds to a SCALAR upstream
+	// output (security_group_id): the expression must be wrapped in [ ... ].
+	varTypes := map[string]string{}
+	var contractJSON []byte
+	if err := r.pool.QueryRow(ctx,
+		`SELECT variables_contract_json FROM module_versions WHERE id = $1`, moduleVersionID).
+		Scan(&contractJSON); err == nil && len(contractJSON) > 0 {
+		var c struct {
+			Variables []struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"variables"`
+		}
+		if json.Unmarshal(contractJSON, &c) == nil {
+			for _, v := range c.Variables {
+				varTypes[v.Name] = v.Type
+			}
+		}
+	}
+
 	// Read module_dependencies rows.
 	rows, err := r.pool.Query(ctx,
 		`SELECT variable_name, depends_on_layer, depends_on_module, output_key, required
@@ -256,13 +292,28 @@ func (r *Resolver) resolveDependencies(
 			continue
 		}
 
+		// Lowercase the stateKey for the after path — RecordStack may store
+		// display-name casing ("VPC") but PathGenerator slugifies to "vpc".
+		// Terramate's after attribute is case-sensitive on directory names.
+		afterPath := strings.ToLower(stateKey)
+
+		// Build the injection expression. A scalar output bound to a list
+		// variable is wrapped as a single-element list so terraform type
+		// checking passes (e.g. security_group_ids = [remote_state...id]).
+		expr := fmt.Sprintf("data.terraform_remote_state.%s.outputs.%s", depModule, outputKey)
+		if t, ok := varTypes[varName]; ok && strings.HasPrefix(t, "list") &&
+			!strings.HasPrefix(t, "list(list") {
+			expr = "[" + expr + "]"
+		}
+
 		refs = append(refs, codegen.DependencyRef{
 			Alias:    depModule,
 			StateKey: stateKey,
 			Variables: map[string]string{
-				varName: fmt.Sprintf("data.terraform_remote_state.%s.outputs.%s", depModule, outputKey),
+				varName: expr,
 			},
 		})
+		_ = afterPath
 	}
 	return refs, nil
 }
@@ -372,40 +423,11 @@ func buildModuleSource(gitSource, modulePath, commitSHA string) string {
 	return fmt.Sprintf("git::%s//%s?ref=%s", gitSource, modulePath, commitSHA)
 }
 
-// slugify converts a display name to a PathGenerator-safe slug: lowercase,
-// spaces → hyphens, non-alphanumeric stripped. "ECS Instance" → "ecs-instance".
-func slugify(name string) string {
-	out := strings.ToLower(name)
-	out = strings.ReplaceAll(out, " ", "-")
-	var b strings.Builder
-	for _, r := range out {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			b.WriteRune(r)
-		}
-	}
-	result := b.String()
-	if result == "" {
-		return "component"
-	}
-	return result
-}
+// slugify/layerPathTemplate moved to pathgenerator (Slugify/LayerPathTemplate)
+// so RecordStack and codegen share ONE implementation — duplicated logic
+// produced diverging paths ("global/VPC-dev" vs "global/vpc-dev").
 
-// layerPathTemplate returns the PathGenerator template per layer.
-// Used by codegen to compute the NEW stack's repo_path/state_key.
-// (Different from upstream resolution which now queries the stacks table.)
-func layerPathTemplate(layer string) string {
-	switch layer {
-	case "global":
-		return "global/{{.component}}-{{.env}}"
-	case "middleware":
-		return "middleware/{{.component}}-{{.env}}"
-	default:
-		return "application/{{.team}}/{{.component}}-{{.env}}"
-	}
-}
-
-// spaceSlug returns the space slug from a *int64 (MVP: empty — the space_id
-// FK needs a JOIN to spaces.name; for MVP we leave it empty and the path
+// spaceSlug returns the space slug from a *int64 (MVP: empty — the space_id// FK needs a JOIN to spaces.name; for MVP we leave it empty and the path
 // template handles missing space gracefully).
 func spaceSlug(id *int64) string {
 	return ""
@@ -415,4 +437,51 @@ func orDefault(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// cloudAccountRegion resolves the cloud region for the generated provider
+// block: the team's granted cloud account matching the module's required
+// provider. Empty when nothing matches — the template then omits `region`
+// and the runner-injected env var (<prefix>_REGION) drives the provider.
+func (r *Resolver) cloudAccountRegion(ctx context.Context, providersJSON []byte, teamID int64) string {
+	filter := providerFilterFromSources(providersJSON)
+	query := `SELECT ca.default_region
+		 FROM cloud_accounts ca
+		 JOIN team_cloud_grants g ON g.cloud_account_id = ca.id
+		 WHERE g.team_id = $1 AND g.enabled = TRUE
+		   AND ca.status = 'active' AND ca.default_region <> ''`
+	args := []any{teamID}
+	if filter != "" {
+		query += ` AND ca.provider = $2`
+		args = append(args, filter)
+	}
+	query += ` ORDER BY ca.id LIMIT 1`
+	var region string
+	_ = r.pool.QueryRow(ctx, query, args...).Scan(&region)
+	return region
+}
+
+// providerFilterFromSources maps required_providers sources to the
+// cloud_accounts.provider enum (proto CloudProvider). Mirrors ResolvePlanCtx.
+func providerFilterFromSources(providersJSON []byte) string {
+	var pd struct {
+		RequiredProviders []struct {
+			Source string `json:"source"`
+		} `json:"required_providers"`
+	}
+	if json.Unmarshal(providersJSON, &pd) != nil || len(pd.RequiredProviders) == 0 {
+		return ""
+	}
+	switch src := pd.RequiredProviders[0].Source; {
+	case strings.Contains(src, "alicloud") || strings.Contains(src, "aliyun"):
+		return "aliyun"
+	case strings.Contains(src, "aws"):
+		return "aws"
+	case strings.Contains(src, "azurerm") || strings.Contains(src, "azure"):
+		return "azure"
+	case strings.Contains(src, "google") || strings.Contains(src, "gcp"):
+		return "gcp"
+	default:
+		return ""
+	}
 }

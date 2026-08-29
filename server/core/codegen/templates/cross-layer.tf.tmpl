@@ -2,9 +2,21 @@
 data "terraform_remote_state" "{{.Alias}}" {
   backend = "{{$.Backend.Kind}}"
   config = {
+    {{- if eq $.Backend.Kind "local"}}
+    path = "{{$.Backend.Bucket}}/{{.StateKey}}/terraform.tfstate"
+    {{- else}}
     bucket = "{{$.Backend.Bucket}}"
     region = "{{$.Backend.Region}}"
     key    = "{{.StateKey}}"
+    {{- if $.Backend.Endpoint}}
+    endpoint                    = "{{$.Backend.Endpoint}}"
+    use_path_style              = true
+    skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+    {{- end}}
+    {{- end}}
   }
 }
 {{end}}

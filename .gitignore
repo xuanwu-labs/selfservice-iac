@@ -54,3 +54,7 @@ Thumbs.db
 # excluded from version control.
 .zcode/
 server/tmp/
+
+# dev server run artifacts (root)
+/tmp/
+tmp-server.log

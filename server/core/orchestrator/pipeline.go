@@ -3,8 +3,11 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"log"
+	"path/filepath"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel/pathgenerator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
@@ -124,17 +127,25 @@ type StackRecorder interface {
 // Execute resumes from the request's current status and runs forward until it
 // hits a wait point (plan_ready awaits approval; reconciling awaits success)
 // or a terminal/error state.
+// MergePusher pushes a request's generated code to the shared infra-repo
+// (Gitea). Called at reconciling so that subsequent requests' worktrees
+// (fresh clones from Gitea) can see this stack for dependency resolution.
+type MergePusher interface {
+	MergeAndPush(ctx context.Context, requestID int64) error
+}
+
 type Pipeline struct {
-	codegen      CodeGenerator
-	terramate    TerramateRunner
-	workspace    WorkspaceManager
-	store        RequestStore
-	events       EventLogger
-	resolver     CodegenInputResolver
-	planStore    PlanArtifactStore
-	planCtxRes   PlanCtxResolver
-	approvalRun  ApprovalRunCreator
+	codegen       CodeGenerator
+	terramate     TerramateRunner
+	workspace     WorkspaceManager
+	store         RequestStore
+	events        EventLogger
+	resolver      CodegenInputResolver
+	planStore     PlanArtifactStore
+	planCtxRes    PlanCtxResolver
+	approvalRun   ApprovalRunCreator
 	stackRecorder StackRecorder
+	merger        MergePusher
 }
 
 // NewPipeline constructs a Pipeline from its injected collaborators.
@@ -150,6 +161,7 @@ func NewPipeline(
 	planCtxRes PlanCtxResolver,
 	approvalRun ApprovalRunCreator,
 	stackRecorder StackRecorder,
+	merger MergePusher,
 ) *Pipeline {
 	return &Pipeline{
 		codegen:       cg,
@@ -162,6 +174,7 @@ func NewPipeline(
 		planCtxRes:    planCtxRes,
 		approvalRun:   approvalRun,
 		stackRecorder: stackRecorder,
+		merger:        merger,
 	}
 }
 
@@ -236,6 +249,17 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 					_ = err
 				}
 			}
+			// W12: push the generated code to the infra-repo (Gitea) so that
+			// subsequent requests' worktrees can see this stack (dependency
+			// resolution reads the shared repo state via cross-layer.tf).
+			// Best-effort for the request outcome (the apply already happened)
+			// — but a failure MUST be visible: unpushed code silently breaks
+			// every downstream dependency's `after` path + remote_state.
+			if p.merger != nil {
+				if err := p.merger.MergeAndPush(ctx, req.ID); err != nil {
+					log.Printf("[pipeline] request %d: merge-and-push failed (code NOT in infra-repo main): %v", req.ID, err)
+				}
+			}
 			return p.advance(ctx, req, ReconcileDoneEvent, "pipeline")
 
 		case StatusSucceeded, StatusRejected, StatusCancelled, StatusFailedTerminal:
@@ -296,12 +320,32 @@ func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
 	return nil
 }
 
+// stackSubdir re-derives the target stack's repo-relative directory for the
+// request (PathGenerator is deterministic — same inputs, same path). Plan and
+// apply MUST run inside the SINGLE target stack dir: `terramate run` from the
+// request root would visit every stack in the worktree (e.g. re-applying the
+// upstream VPC when only the VSwitch was approved) and concurrent stacks would
+// overwrite the shared plan.tfplan.
+func (p *Pipeline) stackSubdir(ctx context.Context, req Request) (string, error) {
+	if p.resolver == nil {
+		return "", nil
+	}
+	input, err := p.resolver.Resolve(ctx, req)
+	if err != nil {
+		return "", fmt.Errorf("resolve codegen input: %w", err)
+	}
+	pr, err := pathgenerator.NewPathGenerator().Generate(input.Meta, input.PathTemplate)
+	if err != nil {
+		return "", fmt.Errorf("generate stack path: %w", err)
+	}
+	return pr.RepoPath, nil
+}
+
 // runPlanning is the planning stage: terramate runs `terraform plan` in the
 // stack dir. On success -> plan_ready; on failure -> failed_retryable.
 func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
 	// W7-B: checkout the pinned commit to get the real workdir.
 	dir := workDir(req.ID)
-	var pctx *terramate.PlanCtx
 	if p.workspace != nil && req.PinnedCommit != nil && *req.PinnedCommit != "" {
 		var err error
 		dir, err = p.workspace.CheckoutCommit(ctx, req.ID, *req.PinnedCommit)
@@ -309,7 +353,16 @@ func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
 			return p.fail(ctx, req, PlanFailEvent, "workspace", fmt.Errorf("checkout commit: %w", err))
 		}
 	}
+	// Scope execution to the single target stack (see stackSubdir).
+	sub, err := p.stackSubdir(ctx, req)
+	if err != nil {
+		return p.fail(ctx, req, PlanFailEvent, "resolver", err)
+	}
+	if sub != "" {
+		dir = filepath.Join(dir, filepath.FromSlash(sub))
+	}
 	// Resolve cloud credentials for the subprocess env.
+	var pctx *terramate.PlanCtx
 	if p.planCtxRes != nil {
 		var err error
 		pctx, err = p.planCtxRes.ResolvePlanCtx(ctx, req)
@@ -352,6 +405,15 @@ func (p *Pipeline) runApplying(ctx context.Context, req Request) error {
 		if err != nil {
 			return p.fail(ctx, req, ApplyTransientFailEvent, "workspace", fmt.Errorf("checkout commit: %w", err))
 		}
+	}
+	// Scope execution to the single target stack (see stackSubdir) —
+	// terramate run from the request root would re-apply EVERY stack.
+	sub, err := p.stackSubdir(ctx, req)
+	if err != nil {
+		return p.fail(ctx, req, ApplyTransientFailEvent, "resolver", err)
+	}
+	if sub != "" {
+		dir = filepath.Join(dir, filepath.FromSlash(sub))
 	}
 	// W7-B: recover the planFile from the plan artifact store (the plan stage
 	// persisted it before the pending_approval wait). Empty = no plan stored

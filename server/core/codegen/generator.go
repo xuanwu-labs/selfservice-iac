@@ -83,6 +83,11 @@ type BackendConfig struct {
 	Region    string // state_backends.region
 	Endpoint  string // state_backends.endpoint (MinIO/OSS custom endpoint)
 	LockTable string // state_backends.lock_table (DynamoDB / TableStore)
+	// Encrypt controls backend-side encryption. MUST be false for self-hosted
+	// S3 (MinIO): SSE without a configured KMS makes PutObject return 501
+	// NotImplemented — which only surfaces at apply time (state save), after
+	// the cloud resources are already created.
+	Encrypt bool // state_backends.encrypt
 }
 
 // DependencyRef is one cross-layer upstream dependency. Variables maps a
@@ -350,11 +355,20 @@ func afterPaths(deps []DependencyRef) []string {
 		if d.StateKey == "" {
 			continue
 		}
-		if _, dup := seen[d.StateKey]; dup {
+		// Lowercase for the after path — PathGenerator slugifies component
+		// names to lowercase, but RecordStack may store display-name casing
+		// ("VPC" from catalog display_name). Terramate directory matching is
+		// case-sensitive, so after must match the on-disk (slugified) path.
+		p := strings.ToLower(d.StateKey)
+		if _, dup := seen[p]; dup {
 			continue
 		}
-		seen[d.StateKey] = struct{}{}
-		out = append(out, d.StateKey)
+		seen[p] = struct{}{}
+		// Terramate resolves RELATIVE after-paths against the stack's OWN
+		// directory (run/order.go computePaths), not the repo root. A
+		// repo-root reference must be "/"-prefixed ("global/vpc-dev" would
+		// resolve to global/vswitch-dev/global/vpc-dev → invalid path).
+		out = append(out, "/"+p)
 	}
 	sort.Strings(out)
 	return out

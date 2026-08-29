@@ -94,8 +94,11 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	initArgs := []string{"run", "--", r.tfBinary, "init", "-input=false", "-no-color"}
 	initRes, initErr := r.adapter.RunWithEnv(ctx, dir, initArgs, env)
 	if initErr != nil && !isAlreadyInitialized(initRes.Stderr) {
+		// terramate prefixes terraform's own error output with a header line;
+		// firstLine alone hides the root cause. Keep the last 800 chars (where
+		// terraform puts the "Error:" block).
 		return nil, fmt.Errorf("terramate: terraform init failed (exit %d): %s: %w",
-			initRes.ExitCode, firstLine(initRes.Stderr), initErr)
+			initRes.ExitCode, tail(initRes.Stderr, 800), initErr)
 	}
 
 	// Step 2: terraform plan -out=<planFile>. -detailed-exitcode makes the
@@ -139,21 +142,24 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	return artifact, nil
 }
 
-// RunApply runs `terramate run -- terraform apply -auto-approve <planFile>`.
-// The planFile MUST be the path returned by RunPlan (terraform apply of a
-// saved plan skips the plan refresh, so it's both faster and safer).
+// RunApply runs `terramate run -- terraform apply -auto-approve` in dir.
+//
+// It deliberately does NOT apply the saved plan file from RunPlan: the first
+// `terraform plan` for a NEW stack persists the initial (empty) state to the
+// remote backend, bumping its serial — every subsequent `terraform apply
+// <planfile>` then fails with "Saved plan is stale". Running a fresh
+// plan+apply in one command is atomic w.r.t. the state serial. The
+// pre-approval plan artifact still gates WHAT was approved; apply-time drift
+// (if any) is visible in the returned Stdout.
 func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pctx *PlanCtx) (*ApplyOutput, error) {
 	if dir == "" {
 		return nil, fmt.Errorf("terramate: RunApply dir is empty")
-	}
-	if planFile == "" {
-		return nil, fmt.Errorf("terramate: RunApply planFile is empty (plan stage must run first)")
 	}
 	env, err := r.buildEnv(ctx, pctx)
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", "-auto-approve", planFile}
+	args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", "-auto-approve"}
 	res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
 	out := &ApplyOutput{
 		ExitCode:   res.ExitCode,
@@ -163,7 +169,7 @@ func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pc
 	}
 	if res.ExitCode != 0 {
 		return out, fmt.Errorf("terramate: terraform apply failed (exit %d): %s: %w",
-			res.ExitCode, firstLine(res.Stderr), coalesceErr(runErr))
+			res.ExitCode, tail(res.Stderr, 800), coalesceErr(runErr))
 	}
 	return out, nil
 }
@@ -310,6 +316,20 @@ func firstLine(s string) string {
 		}
 	}
 	return ""
+}
+
+// tail returns the last n bytes of s (trimmed to whole lines), where terraform
+// emits its final "Error:" diagnostics.
+func tail(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= n {
+		return s
+	}
+	cut := s[len(s)-n:]
+	if i := strings.IndexByte(cut, '\n'); i >= 0 {
+		cut = cut[i+1:]
+	}
+	return cut
 }
 
 // coalesceErr returns err if non-nil, else a generic sentinel.

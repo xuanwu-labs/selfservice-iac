@@ -111,7 +111,7 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	wsManager := workspace.NewManager(cfg.Workspace.WorktreeRoot, cfg.Workspace.NodeID, pool)
 	execAdapter := terramate.NewExecAdapter(cfg.Terramate.BinaryPath)
 	planApplyRunner := terramate.NewPlanApplyRunner(execAdapter, credentialResolver, cfg.Terramate.TerraformPath)
-	lifecycleRepo := repo.NewLifecycleRepo(pool)
+	lifecycleRepo := repo.NewLifecycleRepo(pool, cfg.Workspace.WorktreeRoot)
 	orchestratorResolver := orchestrator.NewResolver(pool)
 	eventLogger := orchestrator.NewEventLogger(lifecycleRepo)
 	pipeline := orchestrator.NewPipeline(
@@ -125,6 +125,7 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 		orchestratorResolver, // PlanCtxResolver
 		lifecycleRepo,        // ApprovalRunCreator (W8-A)
 		lifecycleRepo,        // StackRecorder (W8 P0-1)
+		lifecycleRepo,        // MergePusher (W12)
 	)
 	// W8-A: wire real ApprovalService (was nil → DecideApproval would panic).
 	approvalService := orchestrator.NewApprovalService(lifecycleRepo, eventLogger, lifecycleRepo)
