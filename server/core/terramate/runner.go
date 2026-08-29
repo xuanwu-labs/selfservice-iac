@@ -75,6 +75,12 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 		return nil, fmt.Errorf("terramate: RunPlan dir is empty")
 	}
 	planFile := filepath.Join(dir, "plan.tfplan")
+	// dir may be relative (workspace manager uses "./tmp/workspaces/..."), but
+	// terramate runs the subprocess from the STACK subdir (e.g. global/vpc-dev),
+	// so a relative -out path resolves against the wrong cwd. Make it absolute.
+	if abs, err := filepath.Abs(planFile); err == nil {
+		planFile = abs
+	}
 
 	env, err := r.buildEnv(ctx, pctx)
 	if err != nil {
@@ -99,8 +105,17 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	planRes, planErr := r.adapter.RunWithEnv(ctx, dir, planArgs, env)
 	// exit 0/2 are both "plan succeeded"; exit 1 / -1 are errors.
 	if planRes.ExitCode != 0 && planRes.ExitCode != 2 {
-		return nil, fmt.Errorf("terramate: terraform plan failed (exit %d): %s: %w",
-			planRes.ExitCode, firstLine(planRes.Stderr), coalesceErr(planErr))
+		// Include FULL stderr (firstLine truncates the real cause).
+		stderr := planRes.Stderr
+		if len(stderr) > 2000 {
+			stderr = stderr[:2000]
+		}
+		stdout := planRes.Stdout
+		if len(stdout) > 2000 {
+			stdout = stdout[:2000]
+		}
+		return nil, fmt.Errorf("terramate: terraform plan failed (exit %d) stderr=[%s] stdout=[%s]: %w",
+			planRes.ExitCode, stderr, stdout, coalesceErr(planErr))
 	}
 
 	// Step 3: compute plan hash + parse resource counts from `terraform show -json`.

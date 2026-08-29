@@ -124,13 +124,22 @@ func validateStackID(id string) error {
 }
 
 // buildTags constructs the Terramate tags array from StackMeta. Only non-empty
-// fields are included (e.g. global layer has no team/space).
+// values are emitted — terramate rejects "key:" with empty value (invalid tag).
+// Global layer typically has no team/space; a request without tenant gets no
+// tenant tag (defaults are applied upstream by the resolver).
 func buildTags(meta StackMeta) []string {
-	tags := []string{
-		"layer:" + meta.Layer,
-		"tenant:" + meta.Tenant,
-		"env:" + meta.Env,
-		"component:" + meta.Component,
+	var tags []string
+	if meta.Layer != "" {
+		tags = append(tags, "layer:"+meta.Layer)
+	}
+	if meta.Tenant != "" {
+		tags = append(tags, "tenant:"+meta.Tenant)
+	}
+	if meta.Env != "" {
+		tags = append(tags, "env:"+meta.Env)
+	}
+	if meta.Component != "" {
+		tags = append(tags, "component:"+meta.Component)
 	}
 	if meta.Team != "" {
 		tags = append(tags, "team:"+meta.Team)

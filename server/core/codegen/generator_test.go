@@ -73,7 +73,7 @@ func TestGenerate_RDS_Middleware_Single(t *testing.T) {
 	// stack.tm.hcl must contain stack id + tags.
 	stackHCL := string(fs["middleware/platform-default/rds-prod/stack.tm.hcl"])
 	assert.Contains(t, stackHCL, `"middleware-platform-default-rds-prod"`)
-	assert.Contains(t, stackHCL, "layer:middleware")
+	assert.Contains(t, stackHCL, "layer/middleware")
 
 	// outputs.tf must reference the module output.
 	outputsTF := string(fs["middleware/platform-default/rds-prod/outputs.tf"])

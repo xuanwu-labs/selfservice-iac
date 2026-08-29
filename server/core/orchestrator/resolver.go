@@ -66,7 +66,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 		commitSHA, gitSource, modulePath string
 	)
 	err = r.pool.QueryRow(ctx,
-		`SELECT mv.variables_contract_json, mv.required_required_providers_json, mv.commit_sha,
+		`SELECT mv.variables_contract_json, mv.required_providers_json, mv.commit_sha,
 		        m.git_source, m.module_path
 		 FROM module_versions mv
 		 JOIN modules m ON m.id = mv.module_id
@@ -143,7 +143,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 	return codegen.CodegenInput{
 		Meta: pathgenerator.StackMeta{
 			Layer:     layerLogicalID,
-			Tenant:    req.TenantID,
+			Tenant:    orDefault(req.TenantID, "platform-default"),
 			Team:      teamSlug,
 			Space:     spaceSlug(req.SpaceID),
 			Component: componentSlug,
@@ -275,7 +275,7 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 	// 1. Look up the module's required_providers to know which cloud we need.
 	var providersJSON []byte
 	_ = r.pool.QueryRow(ctx,
-		`SELECT mv.required_required_providers_json
+		`SELECT mv.required_providers_json
 		 FROM catalog_items ci
 		 JOIN module_versions mv ON mv.id = ci.module_version_id
 		 WHERE ci.id = $1`, req.CatalogItemID).Scan(&providersJSON)
@@ -409,4 +409,10 @@ func layerPathTemplate(layer string) string {
 // template handles missing space gracefully).
 func spaceSlug(id *int64) string {
 	return ""
+}
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }

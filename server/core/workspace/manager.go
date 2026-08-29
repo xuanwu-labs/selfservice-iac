@@ -167,11 +167,19 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 	// Shared: true shares .git/objects with repoDir (cheap); refs stay
 	// independent (so creating the req-<id> branch here does NOT affect
 	// repoDir until we explicitly fetch — see merge.go P0-1).
+	// NOTE: go-git stores the Shared URL verbatim in .git/config — if it's a
+	// relative path, terramate/git CLI resolves it relative to the worktree
+	// dir, not the server cwd, breaking `git ls-remote origin`. We must pass
+	// an ABSOLUTE path for the Shared URL.
+	absRepoDir, err := filepath.Abs(repoDir)
+	if err != nil {
+		return "", fmt.Errorf("workspace: abs repo dir: %w", err)
+	}
 	if _, err := git.PlainClone(reqDir, false, &git.CloneOptions{
-		URL:    repoDir,
+		URL:    absRepoDir,
 		Shared: true,
 	}); err != nil {
-		return "", fmt.Errorf("workspace: shared clone %s <- %s: %w", reqDir, repoDir, err)
+		return "", fmt.Errorf("workspace: shared clone %s <- %s: %w", reqDir, absRepoDir, err)
 	}
 
 	repo, err := git.PlainOpen(reqDir)
@@ -195,6 +203,14 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 		return "", fmt.Errorf("workspace: write files: %w", err)
 	}
 
+	// Write a .gitignore so terramate's untracked-file check doesn't reject
+	// the worktree when `terraform init` creates .terraform/ and lock files.
+	// This is idempotent (overwrite is fine — the content is static).
+	if err := os.WriteFile(filepath.Join(reqDir, ".gitignore"), []byte(
+		".terraform/\n.terraform.lock.hcl\n*.tfstate*\n*.tfstate.backup\n*.tfplan*\nplan.tfplan\n"), 0o644); err != nil {
+		return "", fmt.Errorf("workspace: write .gitignore: %w", err)
+	}
+
 	// Stage everything (add -A). go-git's Add per-path is what git CLI does
 	// under the hood; we walk the FileSet keys rather than the whole tree to
 	// avoid touching unrelated files in tests that pre-populate the clone.
@@ -202,6 +218,10 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 		if _, err := wt.Add(repoPath); err != nil {
 			return "", fmt.Errorf("workspace: add %s: %w", repoPath, err)
 		}
+	}
+	// Also stage the .gitignore so it's part of the commit.
+	if _, err := wt.Add(".gitignore"); err != nil {
+		return "", fmt.Errorf("workspace: add .gitignore: %w", err)
 	}
 
 	hash, err := wt.Commit(

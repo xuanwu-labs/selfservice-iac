@@ -857,12 +857,15 @@ func (h *LifecycleHandler) ListStacks(
 			stateBackendID                                                        string
 			tagsJSON                                                              []byte
 			version                                                               int32
+			createdAt, updatedAt                                                  time.Time
 		)
 		_ = ownerTeamID
+		_ = createdAt
+		_ = updatedAt
 		if err := rows.Scan(&id, &stackID, &catalogItemID, &spaceID, &layer, &component, &envID,
 			&tenantID, &ownerTeamID, &repoPath, &stateKey, &tagsJSON,
 			&stateBackendID, &pinnedCommit, &migrationStatus, &sunsetDeadline,
-			&version); err != nil {
+			&version, &createdAt, &updatedAt); err != nil {
 			continue
 		}
 		var tags []string

@@ -45,6 +45,14 @@ var funcMap = template.FuncMap{
 	"renderHCL":         renderHCLValue,
 	"joinRequiredCore":  joinSpace, // ["~> 1.0", ">= 1.0.0"] → "~> 1.0 >= 1.0.0"
 	"joinConstraints":   joinSpace, // same helper, version constraints are space-joined
+	"tagSafe":           tagSafe,   // "layer:global" → "layer/global" (terramate tag charset: [a-z0-9._-/])
+}
+
+// tagSafe converts an internal tag like "layer:global" to terramate's valid
+// charset. Terramate tags only allow [a-z0-9._-/] — colons are rejected.
+// We use "/" as the key-value separator: "layer:global" → "layer/global".
+func tagSafe(tag string) string {
+	return strings.ReplaceAll(tag, ":", "/")
 }
 
 // joinSpace joins a []string with single spaces. Used by versions.tf.tmpl to

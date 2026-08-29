@@ -51,10 +51,16 @@ func resolveParams(
 	// Stage 1 — contract defaults. Seed every declared variable with its
 	// default when one exists (Required vars have nil defaults and are left
 	// for later stages to fill or surface as missing at render time).
+	// W12 fix: nil defaults (complex types like list/map, per D25 scalarDefault)
+	// are SKIPPED — rendering `var = null` breaks terraform validation for
+	// modules whose own default is [] (empty list), not null.
 	if contract != nil {
 		for _, v := range contract.Variables {
 			if v.Required {
 				continue
+			}
+			if v.Default == nil {
+				continue // let terraform use the module's own default
 			}
 			resolved[v.Name] = v.Default
 		}
