@@ -86,6 +86,10 @@ type destroyer interface {
 type mainWorktreePreparer interface {
 	PrepareMainWorktree(ctx context.Context, name string) (string, error)
 	RemoveMainWorktree(ctx context.Context, dir string)
+	// W18: post-destroy repo cleanup (stack dir leaves the orchestration repo).
+	RemoveStackDirFromMain(ctx context.Context, repoPath, remoteURL, commitMsg string) error
+	// RemoteURL returns the infra-repo remote (workspace id=1).
+	InfraRemoteURL(ctx context.Context) string
 }
 
 // planCtxResolver resolves cloud credentials for a request context
@@ -1634,15 +1638,44 @@ func (h *LifecycleHandler) DestroyStack(
 	}
 
 	// 1. Load the stack row (repo path + owning team + catalog item).
-	var repoPath string
+	var repoPath, stackEnv string
 	var ownerTeamID int64
 	var catalogItemID int64
 	err = h.pool.QueryRow(ctx,
-		`SELECT repo_path, owner_team_id, catalog_item_id FROM stacks WHERE id = $1`, stackID).
-		Scan(&repoPath, &ownerTeamID, &catalogItemID)
+		`SELECT repo_path, owner_team_id, catalog_item_id, env FROM stacks WHERE id = $1`, stackID).
+		Scan(&repoPath, &ownerTeamID, &catalogItemID, &stackEnv)
 	if err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.CodeNotFound,
 			"stack %q not found: %v", in.StackId, err)
+	}
+
+	// W18 dependency gate: block the destroy while DEPLOYED downstream
+	// stacks still reference this stack's module (module_dependencies).
+	// The cloud would otherwise reject mid-destroy with a long-hanging
+	// DependencyViolation; the gate names the stacks to destroy first.
+	downstream, derr := h.pool.Query(ctx, `
+		SELECT DISTINCT st.component || '(' || st.env || ')'
+		FROM catalog_items ci_this
+		JOIN module_versions mv_this ON mv_this.id = ci_this.module_version_id
+		JOIN modules m_this          ON m_this.id = mv_this.module_id
+		JOIN module_dependencies md  ON md.depends_on_module = m_this.name
+		JOIN module_versions mv_dep  ON mv_dep.id = md.module_version_id
+		JOIN catalog_items ci_dep    ON ci_dep.module_version_id = mv_dep.id
+		JOIN stacks st               ON st.catalog_item_id = ci_dep.id AND st.env = $2
+		WHERE ci_this.id = $1`, catalogItemID, stackEnv)
+	if derr == nil {
+		var blockers []string
+		for downstream.Next() {
+			var b string
+			if downstream.Scan(&b) == nil {
+				blockers = append(blockers, b)
+			}
+		}
+		downstream.Close()
+		if len(blockers) > 0 {
+			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+				"存在下游依赖资源，请先销毁：%s（它们引用了本资源的输出）", strings.Join(blockers, "、"))
+		}
 	}
 
 	// 2. Resolve cloud credentials (same path as plan/apply).
@@ -1684,6 +1717,19 @@ func (h *LifecycleHandler) DestroyStack(
 	if _, err := h.pool.Exec(ctx, `DELETE FROM stacks WHERE id = $1`, stackID); err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
 			"destroy succeeded but removing the stack row failed: %v", err)
+	}
+
+	// 6. Remove the stack directory from the infra-repo main (industry
+	// practice: destroyed stack config leaves the orchestration repo so
+	// terramate stops discovering it). Best-effort — a failure here must
+	// not fail the already-completed destroy; the orphan dir is harmless
+	// until the next request's codegen overwrites the path.
+	if remote := h.destroyRepo.InfraRemoteURL(ctx); remote != "" {
+		if err := h.destroyRepo.RemoveStackDirFromMain(ctx, repoPath, remote,
+			fmt.Sprintf("destroy stack %s (W18)", repoPath)); err != nil {
+			log.Printf("[destroy] stack %d: cloud resources destroyed, but removing %q from infra main failed: %v",
+				stackID, repoPath, err)
+		}
 	}
 	return connect.NewResponse(&lifecyclev1.DestroyStackResponse{
 		StackId: in.StackId,

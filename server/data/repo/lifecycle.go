@@ -325,6 +325,52 @@ func (r *LifecycleRepo) PrepareMainWorktree(ctx context.Context, name string) (s
 	return dir, nil
 }
 
+// InfraRemoteURL returns the infra-repo remote URL (workspaces id=1); ""
+// when not configured.
+func (r *LifecycleRepo) InfraRemoteURL(ctx context.Context) string {
+	var url string
+	_ = r.pool.QueryRow(ctx, `SELECT remote_url FROM workspaces WHERE id = 1`).Scan(&url)
+	return url
+}
+
+// RemoveStackDirFromMain removes a destroyed stack's directory from the
+// infra-repo main branch (git rm + commit + push). Industry practice
+// (Spacelift/Atlantis): a destroyed stack's config must leave the
+// orchestration repo, otherwise terramate keeps discovering a dead stack
+// and future dependency `after` paths resolve against it. The commit is
+// pushed to the shared bare repo AND the Gitea remote.
+func (r *LifecycleRepo) RemoveStackDirFromMain(ctx context.Context, repoPath, remoteURL, commitMsg string) error {
+	base := filepath.Join(r.worktreeRoot, "default")
+	repoDir := filepath.Join(base, "repo")
+	dir := filepath.Join(base, "rmstack")
+	os.RemoveAll(dir)
+	if out, err := execGit(ctx, repoDir, "worktree", "prune"); err != nil {
+		_ = out
+	}
+	if out, err := execGit(ctx, repoDir, "worktree", "add", "--detach", dir, "main"); err != nil {
+		return fmt.Errorf("lifecycle: worktree add: %s: %v", out, err)
+	}
+	defer os.RemoveAll(dir)
+	defer func() { _, _ = execGit(ctx, repoDir, "worktree", "prune") }()
+
+	// POSIX repo path works with git -C on Windows via forward slashes.
+	if out, err := execGit(ctx, dir, "rm", "-r", "--ignore-unmatch", repoPath); err != nil {
+		return fmt.Errorf("lifecycle: git rm %s: %s: %v", repoPath, out, err)
+	}
+	if out, err := execGit(ctx, dir, "commit", "-m", commitMsg); err != nil {
+		// Empty commit (dir already gone) is fine — nothing to clean up.
+		_ = out
+		return nil
+	}
+	if out, err := execGit(ctx, dir, "push", remoteURL, "HEAD:main"); err != nil {
+		return fmt.Errorf("lifecycle: push: %s: %v", out, err)
+	}
+	if out, err := execGit(ctx, repoDir, "fetch", remoteURL, "main:main"); err != nil {
+		_ = out // non-fatal: push already succeeded
+	}
+	return nil
+}
+
 // RemoveMainWorktree removes a scratch worktree created by PrepareMainWorktree.
 func (r *LifecycleRepo) RemoveMainWorktree(ctx context.Context, dir string) {
 	os.RemoveAll(dir)

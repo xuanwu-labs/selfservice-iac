@@ -542,3 +542,37 @@ Spacelift stack 配置 / Terraform Cloud 工作区变量 —— 表单展示"生
 - [x] 空栈销毁秒成功（行为正确但无"0 资源"提示）→ 可接受
 - [ ] 同路径重复申请会 UPDATE 既有 stack（语义合理但 UI 未提示"已存在同路径栈"）
 - [ ] IAB webview 交互面数分钟后退化（环境问题，重开标签恢复，不影响真实浏览器）
+
+## 32-W18 销毁高危治理：依赖阻断 + 仓库清理 + 类型确认（2026-08-30，TDD）
+
+用户提出三个设计问题，全部落地或记录：
+
+### 1. 下游依赖检测（已实现，TDD）
+
+- [x] 32.1 DestroyStack 依赖闸门：按 module_dependencies 反查同 env 已部署
+      下游栈，存在则 failed_precondition + 中文清单（"请先销毁：vswitch(dev)"）。
+      实测：VPC 阻断 → 逆序销毁成功。DB 回归测试 ×2（testdb）
+- [x] 32.2 前端销毁错误完整展示（duration 8s，含阻断清单）
+
+### 2. 销毁后 Git 仓库处理（已实现，业界对齐）
+
+- [x] 32.3 决策：**销毁即从编排仓库移除 stack 目录**（Spacelift/Atlantis
+      惯例——死栈配置留在仓库会让 terramate 持续发现它、after 路径解析
+      到幽灵目录）。RemoveStackDirFromMain：worktree → git rm → commit →
+      push Gitea + 同步 bare。best-effort（失败记日志不回滚云销毁）。
+      实测：Gitea main 提交 "destroy stack …"，global/ 仅剩 .gitkeep
+      （顺带清理了 pre-B10 旧路径遗留目录）
+
+### 3. 高危确认（分级实施）
+
+- [x] 32.4 本轮：**输入组件名解锁**（GitHub 删除仓库同款模式）——红色
+      Modal + 不可恢复警示 + 下游阻断说明 + 按钮禁用直到名称匹配
+- [ ] 32.5 Phase 2：**管理员短信 OTP**（openspec 此前仅有 break-glass
+      §22 双人凭据+录屏，无 SMS 规划，本条补上）：OIDC 身份落地后，
+      DestroyStack 对 owner/admin 角色触发 notify 适配器
+      （core/adapters/notify）发送 60s OTP；验证通过方可执行。
+      参考：AWS 高危控制台操作短信、阿里云敏感操作二次验证
+- [ ] 32.6 Phase 2：管理界面收敛——栈详情抽屉"危险区"卡片
+      （销毁/状态锁/强制解锁集中管理，参考 TFC Workspace Settings→
+      Delete、Spacelift Stack Settings→Danger Zone）；当前 MVP 保持
+      资源清单行内入口

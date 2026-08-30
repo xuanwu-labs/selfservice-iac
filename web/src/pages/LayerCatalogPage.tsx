@@ -11,7 +11,7 @@
 import { destroyStack, listTeams } from '../api'
 import { migrationStatusLabels, migrationStatusToKey } from '../enums'
 import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Col, Empty, Popconfirm, Row, Space, Table, Tag, Typography, message } from 'antd'
+import { Alert, Button, Card, Col, Empty, Input, Modal, Row, Space, Table, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listStacks, type StackResource } from '../api'
 
@@ -36,8 +36,11 @@ export default function LayerCatalogPage() {
   // W13 F8: a failed listStacks must NOT render as "暂无已部署资源" — that
   // tells the user nothing is deployed when the RPC actually failed.
   const [loadError, setLoadError] = useState('')
-  // W17: destroy-from-the-UI
+  // W17/W18: destroy-from-the-UI + typed high-risk confirmation
   const [destroying, setDestroying] = useState<string | null>(null)
+  const [destroyTarget, setDestroyTarget] = useState<StackResource | null>(null)
+  const [confirmName, setConfirmName] = useState('')
+  const openDestroy = destroyTarget !== null
   const load = () => {
     setLoading(true)
     listStacks()
@@ -58,9 +61,12 @@ export default function LayerCatalogPage() {
       message.success(`已销毁 ${record.component}（${record.env}）`)
       load()
     } catch (err: any) {
-      message.error(`销毁失败：${err?.message ?? err}`)
+      // 下游依赖阻断等信息直接展示（后端 failed_precondition 文案）
+      message.error({ content: `销毁失败：${err?.message ?? err}`, duration: 8 })
     } finally {
       setDestroying(null)
+      setDestroyTarget(null)
+      setConfirmName('')
     }
   }
 
@@ -105,16 +111,7 @@ export default function LayerCatalogPage() {
       key: 'action',
       width: 90,
       render: (_, record) => (
-        <Popconfirm
-          title={`确认销毁 ${record.component}（${record.env}）的云上资源？`}
-          description="将执行 terraform destroy，资源不可恢复；请先销毁依赖它的下游资源。"
-          okText="销毁"
-          okButtonProps={{ danger: true }}
-          cancelText="取消"
-          onConfirm={() => handleDestroy(record)}
-        >
-          <Button danger size="small" loading={destroying === record.id}>销毁</Button>
-        </Popconfirm>
+        <Button danger size="small" onClick={() => setDestroyTarget(record)}>销毁</Button>
       ),
     },
     {
@@ -179,6 +176,47 @@ export default function LayerCatalogPage() {
           })}
         </Row>
       )}
+      {/* W18: 高危销毁确认 —— 输入组件名解锁（GitHub 删除仓库同款模式）。
+          Phase 2 将叠加管理员短信 OTP（见 openspec §32 设计）。 */}
+      <Modal
+        title={<span style={{ color: '#cf1322' }}>高危操作：销毁资源</span>}
+        open={openDestroy}
+        onCancel={() => { setDestroyTarget(null); setConfirmName('') }}
+        footer={[
+          <Button key="cancel" onClick={() => { setDestroyTarget(null); setConfirmName('') }}>取消</Button>,
+          <Button
+            key="destroy"
+            danger
+            type="primary"
+            loading={destroying === destroyTarget?.id}
+            disabled={confirmName !== destroyTarget?.component}
+            onClick={() => destroyTarget && handleDestroy(destroyTarget)}
+          >
+            确认销毁
+          </Button>,
+        ]}
+      >
+        {destroyTarget && (
+          <>
+            <Alert
+              type="error"
+              showIcon
+              message={`将执行 terraform destroy：${destroyTarget.component}（${destroyTarget.env}）`}
+              description="云上资源将被真实删除，不可恢复。若存在下游依赖，平台会阻断并提示先销毁下游。"
+              style={{ marginBottom: 16 }}
+            />
+            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+              请输入组件名 <Text code>{destroyTarget.component}</Text> 以确认：
+            </Text>
+            <Input
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder={destroyTarget.component}
+            />
+          </>
+        )}
+      </Modal>
+
     </Space>
   )
 }
