@@ -651,3 +651,39 @@ antd Pro 默认风格）。
       gui-test-screenshots/（t1-t3）；工单详情页截图通道退化，改
       DOM 核验（选中菜单 #eef2ff/#2f54eb、62% 黑菜单文字、返回
       按钮、页头标题）
+
+## 36-W22 依赖治理：展示修复 + 注册建议 + 补声明（2026-08-30）
+
+用户发现矛盾：模块仓库 ECS 显示"未声明跨模块依赖"，申请 ECS 却提示
+"必须先申请上游资源"。查证：依赖全部存后端 module_dependencies 表
+（注册时手动声明），申请表单经 ListUpstreamStacks 读表感知上游（当时
+清单为空 → candidates=0 → 阻断提示，行为正确）；模块详情显示"未声
+明"是 proto 展示缺口（ListModules/GetModule 从未返回依赖数据）。
+设计梳理（对标 Spacelift attached stacks / Backstage scaffolder 显式
+input 映射 / Terramate stack depends_on）：业界共识 = 显式声明 +
+平台智能预填，不做全自动注入。据此实现：
+
+- [x] 36.1 TDD 纯函数：SuggestDependencies（本模块变量 ↔ 已注册模
+      块输出同名匹配，确定性排序，自引用/已声明跳过）+
+      ValidateDependencyDeclarations（拒绝未知变量/自引用/未注册上
+      游/不存在的输出键）—— 10 个用例全绿
+- [x] 36.2 proto：RegisterModuleResponse.suggested_dependencies；
+      新 RPC AddModuleDependencies（幂等追加，同名变量跳过）；
+      buf generate 重出 Go/TS
+- [x] 36.3 后端：ListModules/GetModule/Deprecate 回填当前版本
+      dependencies（修复"未声明"展示 bug）；注册成功后计算建议返
+      回；AddModuleDependencies 接入治理校验（E2E 探针曾插入
+      vpc→vpc 自引用行——会让销毁闸门把栈自己当下游，已删除并加校
+      验堵死）
+- [x] 36.4 前端（零业务数据）：模块详情抽屉改读后端依赖（ECS 显示
+      2 条真实依赖）；无依赖时显示"补充依赖声明"入口（幂等追加）；
+      注册成功后弹出建议确认表（采纳才入库）
+- [x] 36.5 E2E：API 实测 ListModules 返回 ecs 2 依赖 / sg 1 /
+      vswitch 1 / vpc 0；自引用+未知变量提交被拒（中文报错）；
+      GUI 抽屉验证（t6 截图）；脏数据已清理（表剩 4 行正确数据）
+
+### 记录（Phase 2）
+
+- [ ] 36.6 注册时手动声明区可预取建议（需注册前轻量 clone），
+  当前设计为注册后确认，一次 clone 零额外开销
+- [ ] 36.7 依赖拓扑可视化（audit-state-deps-sublayers 已有设想）

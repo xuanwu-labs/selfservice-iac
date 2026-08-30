@@ -82,6 +82,10 @@ type RegisterModuleResult struct {
 	ModuleVersionID int64
 	CommitSHA       string
 	Status          string // "validated" or "validation_failed"
+	// Contract is the freshly-extracted contract (always non-nil; possibly
+	// empty on validation_failed). Handlers use it to compute
+	// registration-time dependency suggestions (W22).
+	Contract *Contract
 }
 
 // RegistryService orchestrates module registration: clone → extract → persist.
@@ -256,6 +260,7 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 		ModuleVersionID: versionID,
 		CommitSHA:       commitSHA,
 		Status:          status,
+		Contract:        contract,
 	}
 	if extractErr != nil {
 		return nil, fmt.Errorf("registry: module persisted with status=validation_failed (query ListModules to find it): %w", extractErr)

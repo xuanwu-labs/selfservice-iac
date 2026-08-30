@@ -24,34 +24,39 @@ var File_platform_v1_registry_srv_proto protoreflect.FileDescriptor
 
 const file_platform_v1_registry_srv_proto_rawDesc = "" +
 	"\n" +
-	"\x1eplatform/v1/registry/srv.proto\x12\x1baether.platform.v1.registry\x1a\x1eplatform/v1/registry/dto.proto2\xf5\x03\n" +
+	"\x1eplatform/v1/registry/srv.proto\x12\x1baether.platform.v1.registry\x1a\x1eplatform/v1/registry/dto.proto2\x88\x05\n" +
 	"\x14RegistryAdminService\x12{\n" +
 	"\x0eRegisterModule\x122.aether.platform.v1.registry.RegisterModuleRequest\x1a3.aether.platform.v1.registry.RegisterModuleResponse\"\x00\x12r\n" +
 	"\vListModules\x12/.aether.platform.v1.registry.ListModulesRequest\x1a0.aether.platform.v1.registry.ListModulesResponse\"\x00\x12l\n" +
 	"\tGetModule\x12-.aether.platform.v1.registry.GetModuleRequest\x1a..aether.platform.v1.registry.GetModuleResponse\"\x00\x12~\n" +
-	"\x0fDeprecateModule\x123.aether.platform.v1.registry.DeprecateModuleRequest\x1a4.aether.platform.v1.registry.DeprecateModuleResponse\"\x00B^Z\\github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry;registryv1b\x06proto3"
+	"\x0fDeprecateModule\x123.aether.platform.v1.registry.DeprecateModuleRequest\x1a4.aether.platform.v1.registry.DeprecateModuleResponse\"\x00\x12\x90\x01\n" +
+	"\x15AddModuleDependencies\x129.aether.platform.v1.registry.AddModuleDependenciesRequest\x1a:.aether.platform.v1.registry.AddModuleDependenciesResponse\"\x00B^Z\\github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry;registryv1b\x06proto3"
 
 var file_platform_v1_registry_srv_proto_goTypes = []any{
-	(*RegisterModuleRequest)(nil),   // 0: aether.platform.v1.registry.RegisterModuleRequest
-	(*ListModulesRequest)(nil),      // 1: aether.platform.v1.registry.ListModulesRequest
-	(*GetModuleRequest)(nil),        // 2: aether.platform.v1.registry.GetModuleRequest
-	(*DeprecateModuleRequest)(nil),  // 3: aether.platform.v1.registry.DeprecateModuleRequest
-	(*RegisterModuleResponse)(nil),  // 4: aether.platform.v1.registry.RegisterModuleResponse
-	(*ListModulesResponse)(nil),     // 5: aether.platform.v1.registry.ListModulesResponse
-	(*GetModuleResponse)(nil),       // 6: aether.platform.v1.registry.GetModuleResponse
-	(*DeprecateModuleResponse)(nil), // 7: aether.platform.v1.registry.DeprecateModuleResponse
+	(*RegisterModuleRequest)(nil),         // 0: aether.platform.v1.registry.RegisterModuleRequest
+	(*ListModulesRequest)(nil),            // 1: aether.platform.v1.registry.ListModulesRequest
+	(*GetModuleRequest)(nil),              // 2: aether.platform.v1.registry.GetModuleRequest
+	(*DeprecateModuleRequest)(nil),        // 3: aether.platform.v1.registry.DeprecateModuleRequest
+	(*AddModuleDependenciesRequest)(nil),  // 4: aether.platform.v1.registry.AddModuleDependenciesRequest
+	(*RegisterModuleResponse)(nil),        // 5: aether.platform.v1.registry.RegisterModuleResponse
+	(*ListModulesResponse)(nil),           // 6: aether.platform.v1.registry.ListModulesResponse
+	(*GetModuleResponse)(nil),             // 7: aether.platform.v1.registry.GetModuleResponse
+	(*DeprecateModuleResponse)(nil),       // 8: aether.platform.v1.registry.DeprecateModuleResponse
+	(*AddModuleDependenciesResponse)(nil), // 9: aether.platform.v1.registry.AddModuleDependenciesResponse
 }
 var file_platform_v1_registry_srv_proto_depIdxs = []int32{
 	0, // 0: aether.platform.v1.registry.RegistryAdminService.RegisterModule:input_type -> aether.platform.v1.registry.RegisterModuleRequest
 	1, // 1: aether.platform.v1.registry.RegistryAdminService.ListModules:input_type -> aether.platform.v1.registry.ListModulesRequest
 	2, // 2: aether.platform.v1.registry.RegistryAdminService.GetModule:input_type -> aether.platform.v1.registry.GetModuleRequest
 	3, // 3: aether.platform.v1.registry.RegistryAdminService.DeprecateModule:input_type -> aether.platform.v1.registry.DeprecateModuleRequest
-	4, // 4: aether.platform.v1.registry.RegistryAdminService.RegisterModule:output_type -> aether.platform.v1.registry.RegisterModuleResponse
-	5, // 5: aether.platform.v1.registry.RegistryAdminService.ListModules:output_type -> aether.platform.v1.registry.ListModulesResponse
-	6, // 6: aether.platform.v1.registry.RegistryAdminService.GetModule:output_type -> aether.platform.v1.registry.GetModuleResponse
-	7, // 7: aether.platform.v1.registry.RegistryAdminService.DeprecateModule:output_type -> aether.platform.v1.registry.DeprecateModuleResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
+	4, // 4: aether.platform.v1.registry.RegistryAdminService.AddModuleDependencies:input_type -> aether.platform.v1.registry.AddModuleDependenciesRequest
+	5, // 5: aether.platform.v1.registry.RegistryAdminService.RegisterModule:output_type -> aether.platform.v1.registry.RegisterModuleResponse
+	6, // 6: aether.platform.v1.registry.RegistryAdminService.ListModules:output_type -> aether.platform.v1.registry.ListModulesResponse
+	7, // 7: aether.platform.v1.registry.RegistryAdminService.GetModule:output_type -> aether.platform.v1.registry.GetModuleResponse
+	8, // 8: aether.platform.v1.registry.RegistryAdminService.DeprecateModule:output_type -> aether.platform.v1.registry.DeprecateModuleResponse
+	9, // 9: aether.platform.v1.registry.RegistryAdminService.AddModuleDependencies:output_type -> aether.platform.v1.registry.AddModuleDependenciesResponse
+	5, // [5:10] is the sub-list for method output_type
+	0, // [0:5] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

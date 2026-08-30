@@ -21,6 +21,7 @@ import {
 import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import {
+  addModuleDependencies,
   fetchModules,
   getModuleDetail,
   listCatalogCategories,
@@ -29,6 +30,7 @@ import {
   publishCatalogItem,
   registerModule,
   type CatalogCategoryDef,
+  type ModuleDependency,
   type CatalogLayer,
   type ModuleDetail,
   type Module,
@@ -106,6 +108,15 @@ export default function ModulesPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detail, setDetail] = useState<ModuleDetail | null>(null)
   const [detailContract, setDetailContract] = useState<any>(null)
+  // W22: dependency backfill modal (module version target + rows).
+  const [addDepsForm] = Form.useForm<{ dependencies: ModuleDependency[] }>()
+  const [addDepsOpen, setAddDepsOpen] = useState(false)
+  const [addDepsTarget, setAddDepsTarget] = useState<ModuleDetail | null>(null)
+  const [addDepsSaving, setAddDepsSaving] = useState(false)
+  // W22: registration-time suggestions awaiting operator confirmation.
+  const [suggestions, setSuggestions] = useState<ModuleDependency[] | null>(null)
+  const [suggestTarget, setSuggestTarget] = useState<{ moduleVersionId: string; name: string } | null>(null)
+  const [suggestSaving, setSuggestSaving] = useState(false)
   // W6: teams / module sources come from the Admin config. The credential is
   // implicit: picking a preset source = using that source's attached
   // credential (the credentialId is read from the source row, NOT a form
@@ -242,6 +253,13 @@ export default function ModulesPage() {
       form.resetFields()
       load()
 
+      // W22: surface backend dependency suggestions for operator confirmation
+      // (variable ↔ upstream output name-match computed server-side).
+      if ((result.suggestedDependencies?.length ?? 0) > 0) {
+        setSuggestions(result.suggestedDependencies ?? null)
+        setSuggestTarget({ moduleVersionId: result.moduleVersionId, name: values.displayName })
+      }
+
       // Offer to publish to the catalog immediately.
       Modal.confirm({
         title: '是否发布到服务目录?',
@@ -270,6 +288,58 @@ export default function ModulesPage() {
         message.error(`注册失败：${err.message}`)
       }
       // field validation handled by Form
+    }
+  }
+
+  // W22: open the backfill modal for a module version (empty rows to start).
+  const openAddDeps = (d: ModuleDetail | null) => {
+    if (!d?.moduleVersionId) return
+    setAddDepsTarget(d)
+    addDepsForm.resetFields()
+    setAddDepsOpen(true)
+  }
+
+  const handleAddDeps = async () => {
+    if (!addDepsTarget?.moduleVersionId) return
+    const values = await addDepsForm.validateFields()
+    const deps = (values.dependencies ?? []).filter(
+      (d: any) => d?.variableName && d?.dependsOnModule && d?.outputKey,
+    )
+    if (deps.length === 0) {
+      message.warning('请至少填写一条完整的依赖声明（变量名 / 上游模块 / 上游输出）')
+      return
+    }
+    setAddDepsSaving(true)
+    try {
+      const { added } = await addModuleDependencies(addDepsTarget.moduleVersionId, deps)
+      message.success(`已追加 ${added} 条依赖声明`)
+      setAddDepsOpen(false)
+      load()
+      // Refresh the open drawer if it shows the same module.
+      if (detail?.id === addDepsTarget.id) {
+        getModuleDetail(addDepsTarget.id).then(setDetail).catch(() => {})
+      }
+    } catch (err: any) {
+      message.error(`追加依赖失败：${err?.message ?? err}`)
+    } finally {
+      setAddDepsSaving(false)
+    }
+  }
+
+  // W22: confirm backend-suggested dependencies right after registration.
+  const handleConfirmSuggestions = async () => {
+    if (!suggestTarget?.moduleVersionId || !suggestions?.length) return
+    setSuggestSaving(true)
+    try {
+      const { added } = await addModuleDependencies(suggestTarget.moduleVersionId, suggestions)
+      message.success(`已按建议追加 ${added} 条依赖声明`)
+      setSuggestions(null)
+      setSuggestTarget(null)
+      load()
+    } catch (err: any) {
+      message.error(`保存建议依赖失败：${err?.message ?? err}`)
+    } finally {
+      setSuggestSaving(false)
     }
   }
 
@@ -600,23 +670,25 @@ export default function ModulesPage() {
               </Card>
             )}
 
-            {/* 依赖声明 */}
-            {detailContract?.dependencies?.length > 0 ? (
-              <Card title={`模块依赖 (${detailContract.dependencies.length})`} size="small">
+            {/* 依赖声明（W22：数据来自后端 module_dependencies，随
+                ListModules/GetModule 返回；前端只渲染） */}
+            {(detail?.dependencies?.length ?? 0) > 0 ? (
+              <Card title={`模块依赖 (${detail!.dependencies!.length})`} size="small">
                 <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
-                  模块间依赖通过 terraform_remote_state 跨 Stack 引用。注册时声明依赖关系，
-                  codegen 自动生成 cross-layer.tf 渲染 remote_state 数据源。
+                  声明"本模块变量 ← 上游模块输出"，存于后端 module_dependencies 表：
+                  驱动申请表单隐藏注入变量、上游 Stack 选择、codegen 跨层 remote_state
+                  注入与销毁依赖闸门。
                 </Typography.Paragraph>
                 <Table
-                  rowKey="variable_name"
+                  rowKey="variableName"
                   size="small"
                   pagination={false}
-                  dataSource={detailContract.dependencies}
+                  dataSource={detail!.dependencies}
                   columns={[
-                    { title: '本模块变量', dataIndex: 'variable_name', key: 'variable_name', width: 140 },
-                    { title: '依赖层', dataIndex: 'depends_on_layer', key: 'depends_on_layer', width: 100 },
-                    { title: '依赖模块', dataIndex: 'depends_on_module', key: 'depends_on_module', width: 120 },
-                    { title: '上游输出', dataIndex: 'output_key', key: 'output_key', width: 120 },
+                    { title: '本模块变量', dataIndex: 'variableName', key: 'variableName', width: 140 },
+                    { title: '依赖层', dataIndex: 'dependsOnLayer', key: 'dependsOnLayer', width: 100 },
+                    { title: '依赖模块', dataIndex: 'dependsOnModule', key: 'dependsOnModule', width: 120 },
+                    { title: '上游输出', dataIndex: 'outputKey', key: 'outputKey', width: 120 },
                     { title: '必需', dataIndex: 'required', key: 'required', width: 60,
                       render: (r) => r ? <Tag color="red">必需</Tag> : <Tag>可选</Tag> },
                     { title: '说明', dataIndex: 'description', key: 'description', ellipsis: true },
@@ -625,7 +697,13 @@ export default function ModulesPage() {
               </Card>
             ) : (
               <Card title="模块依赖" size="small">
-                <Typography.Text type="secondary">该模块未声明跨模块依赖。</Typography.Text>
+                <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+                  该版本未声明跨模块依赖。声明后平台才会注入上游输出并在申请时提供上游
+                  Stack 选择。
+                </Typography.Paragraph>
+                <Button size="small" onClick={() => openAddDeps(detail)} disabled={!detail?.moduleVersionId}>
+                  补充依赖声明
+                </Button>
               </Card>
             )}
           </Space>
@@ -633,6 +711,87 @@ export default function ModulesPage() {
           <Empty description="无法加载模块详情" />
         )}
       </Drawer>
+
+      {/* W22: 注册后建议确认 —— 后端同名匹配出的依赖提案，操作者确认入库 */}
+      <Modal
+        title="检测到可能的跨模块依赖"
+        open={!!suggestions}
+        onCancel={() => { setSuggestions(null); setSuggestTarget(null) }}
+        confirmLoading={suggestSaving}
+        okText={`采纳 ${suggestions?.length ?? 0} 条建议`}
+        cancelText="暂不"
+        onOk={handleConfirmSuggestions}
+      >
+        <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>
+          平台将 <Text code>{suggestTarget?.name}</Text> 的变量与已注册模块的输出做了同名匹配，
+          以下依赖建议由后端计算。采纳后写入 module_dependencies：申请表单将隐藏这些变量并
+          改为上游 Stack 选择，codegen 注入 terraform_remote_state。请确认无误。
+        </Typography.Paragraph>
+        <Table
+          rowKey="variableName"
+          size="small"
+          pagination={false}
+          dataSource={suggestions ?? []}
+          columns={[
+            { title: '本模块变量', dataIndex: 'variableName', key: 'variableName' },
+            { title: '依赖层', dataIndex: 'dependsOnLayer', key: 'dependsOnLayer', width: 100 },
+            { title: '依赖模块', dataIndex: 'dependsOnModule', key: 'dependsOnModule', width: 120 },
+            { title: '上游输出', dataIndex: 'outputKey', key: 'outputKey', width: 120 },
+            { title: '必需', dataIndex: 'required', key: 'required', width: 70,
+              render: (r) => (r ? <Tag color="red">必需</Tag> : <Tag>可选</Tag>) },
+          ]}
+        />
+      </Modal>
+
+      {/* W22: 依赖补声明 —— 为已注册版本追加 module_dependencies */}
+      <Modal
+        title={`补充依赖声明${addDepsTarget ? ` · ${addDepsTarget.name}` : ''}`}
+        open={addDepsOpen}
+        onCancel={() => setAddDepsOpen(false)}
+        confirmLoading={addDepsSaving}
+        okText="保存声明"
+        cancelText="取消"
+        onOk={handleAddDeps}
+      >
+        <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>
+          声明"本模块变量 ← 上游模块输出"。同名变量已有声明时后端会自动跳过（幂等）。
+        </Typography.Paragraph>
+        <Form form={addDepsForm} layout="vertical">
+          <Form.List name="dependencies" initialValue={[{ dependsOnLayer: 'global' }]}>
+            {(fields, { add, remove }) => (
+              <>
+                {fields.map(({ key, name, ...restField }) => (
+                  <Space key={key} style={{ display: 'flex', marginBottom: 4 }} align="baseline">
+                    <Form.Item {...restField} name={[name, 'variableName']} noStyle
+                      rules={[{ required: true, message: '变量名必填' }]}>
+                      <Input placeholder="变量名 (vpc_id)" style={{ width: 130 }} />
+                    </Form.Item>
+                    <Form.Item {...restField} name={[name, 'dependsOnLayer']} noStyle initialValue="global">
+                      <Select style={{ width: 110 }} options={[
+                        { value: 'global', label: 'global 层' },
+                        { value: 'middleware', label: 'middleware 层' },
+                        { value: 'application', label: 'application 层' },
+                      ]} />
+                    </Form.Item>
+                    <Form.Item {...restField} name={[name, 'dependsOnModule']} noStyle
+                      rules={[{ required: true, message: '上游模块必填' }]}>
+                      <Input placeholder="上游模块 (vpc)" style={{ width: 120 }} />
+                    </Form.Item>
+                    <Form.Item {...restField} name={[name, 'outputKey']} noStyle
+                      rules={[{ required: true, message: '上游输出必填' }]}>
+                      <Input placeholder="上游输出 (vpc_id)" style={{ width: 130 }} />
+                    </Form.Item>
+                    <Button type="text" danger onClick={() => remove(name)}>删除</Button>
+                  </Space>
+                ))}
+                <Button type="dashed" block onClick={() => add({ dependsOnLayer: 'global' })}>
+                  + 添加依赖
+                </Button>
+              </>
+            )}
+          </Form.List>
+        </Form>
+      </Modal>
 
       <Modal
         title={`发布到服务目录 · ${publishTarget?.name ?? ''}`}

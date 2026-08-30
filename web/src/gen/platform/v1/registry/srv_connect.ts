@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { DeprecateModuleRequest, DeprecateModuleResponse, GetModuleRequest, GetModuleResponse, ListModulesRequest, ListModulesResponse, RegisterModuleRequest, RegisterModuleResponse } from "./dto_pbjs";
+import { AddModuleDependenciesRequest, AddModuleDependenciesResponse, DeprecateModuleRequest, DeprecateModuleResponse, GetModuleRequest, GetModuleResponse, ListModulesRequest, ListModulesResponse, RegisterModuleRequest, RegisterModuleResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -54,6 +54,18 @@ export const RegistryAdminService = {
       name: "DeprecateModule",
       I: DeprecateModuleRequest,
       O: DeprecateModuleResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * W22: append dependency declarations to an existing module version
+     * (confirm registration-time suggestions / backfill older modules).
+     *
+     * @generated from rpc aether.platform.v1.registry.RegistryAdminService.AddModuleDependencies
+     */
+    addModuleDependencies: {
+      name: "AddModuleDependencies",
+      I: AddModuleDependenciesRequest,
+      O: AddModuleDependenciesResponse,
       kind: MethodKind.Unary,
     },
   }

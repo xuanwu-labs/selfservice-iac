@@ -45,6 +45,9 @@ const (
 	// RegistryAdminServiceDeprecateModuleProcedure is the fully-qualified name of the
 	// RegistryAdminService's DeprecateModule RPC.
 	RegistryAdminServiceDeprecateModuleProcedure = "/aether.platform.v1.registry.RegistryAdminService/DeprecateModule"
+	// RegistryAdminServiceAddModuleDependenciesProcedure is the fully-qualified name of the
+	// RegistryAdminService's AddModuleDependencies RPC.
+	RegistryAdminServiceAddModuleDependenciesProcedure = "/aether.platform.v1.registry.RegistryAdminService/AddModuleDependencies"
 )
 
 // RegistryAdminServiceClient is a client for the aether.platform.v1.registry.RegistryAdminService
@@ -54,6 +57,9 @@ type RegistryAdminServiceClient interface {
 	ListModules(context.Context, *connect.Request[registry.ListModulesRequest]) (*connect.Response[registry.ListModulesResponse], error)
 	GetModule(context.Context, *connect.Request[registry.GetModuleRequest]) (*connect.Response[registry.GetModuleResponse], error)
 	DeprecateModule(context.Context, *connect.Request[registry.DeprecateModuleRequest]) (*connect.Response[registry.DeprecateModuleResponse], error)
+	// W22: append dependency declarations to an existing module version
+	// (confirm registration-time suggestions / backfill older modules).
+	AddModuleDependencies(context.Context, *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error)
 }
 
 // NewRegistryAdminServiceClient constructs a client for the
@@ -92,15 +98,22 @@ func NewRegistryAdminServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(registryAdminServiceMethods.ByName("DeprecateModule")),
 			connect.WithClientOptions(opts...),
 		),
+		addModuleDependencies: connect.NewClient[registry.AddModuleDependenciesRequest, registry.AddModuleDependenciesResponse](
+			httpClient,
+			baseURL+RegistryAdminServiceAddModuleDependenciesProcedure,
+			connect.WithSchema(registryAdminServiceMethods.ByName("AddModuleDependencies")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // registryAdminServiceClient implements RegistryAdminServiceClient.
 type registryAdminServiceClient struct {
-	registerModule  *connect.Client[registry.RegisterModuleRequest, registry.RegisterModuleResponse]
-	listModules     *connect.Client[registry.ListModulesRequest, registry.ListModulesResponse]
-	getModule       *connect.Client[registry.GetModuleRequest, registry.GetModuleResponse]
-	deprecateModule *connect.Client[registry.DeprecateModuleRequest, registry.DeprecateModuleResponse]
+	registerModule        *connect.Client[registry.RegisterModuleRequest, registry.RegisterModuleResponse]
+	listModules           *connect.Client[registry.ListModulesRequest, registry.ListModulesResponse]
+	getModule             *connect.Client[registry.GetModuleRequest, registry.GetModuleResponse]
+	deprecateModule       *connect.Client[registry.DeprecateModuleRequest, registry.DeprecateModuleResponse]
+	addModuleDependencies *connect.Client[registry.AddModuleDependenciesRequest, registry.AddModuleDependenciesResponse]
 }
 
 // RegisterModule calls aether.platform.v1.registry.RegistryAdminService.RegisterModule.
@@ -123,6 +136,12 @@ func (c *registryAdminServiceClient) DeprecateModule(ctx context.Context, req *c
 	return c.deprecateModule.CallUnary(ctx, req)
 }
 
+// AddModuleDependencies calls
+// aether.platform.v1.registry.RegistryAdminService.AddModuleDependencies.
+func (c *registryAdminServiceClient) AddModuleDependencies(ctx context.Context, req *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error) {
+	return c.addModuleDependencies.CallUnary(ctx, req)
+}
+
 // RegistryAdminServiceHandler is an implementation of the
 // aether.platform.v1.registry.RegistryAdminService service.
 type RegistryAdminServiceHandler interface {
@@ -130,6 +149,9 @@ type RegistryAdminServiceHandler interface {
 	ListModules(context.Context, *connect.Request[registry.ListModulesRequest]) (*connect.Response[registry.ListModulesResponse], error)
 	GetModule(context.Context, *connect.Request[registry.GetModuleRequest]) (*connect.Response[registry.GetModuleResponse], error)
 	DeprecateModule(context.Context, *connect.Request[registry.DeprecateModuleRequest]) (*connect.Response[registry.DeprecateModuleResponse], error)
+	// W22: append dependency declarations to an existing module version
+	// (confirm registration-time suggestions / backfill older modules).
+	AddModuleDependencies(context.Context, *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error)
 }
 
 // NewRegistryAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -163,6 +185,12 @@ func NewRegistryAdminServiceHandler(svc RegistryAdminServiceHandler, opts ...con
 		connect.WithSchema(registryAdminServiceMethods.ByName("DeprecateModule")),
 		connect.WithHandlerOptions(opts...),
 	)
+	registryAdminServiceAddModuleDependenciesHandler := connect.NewUnaryHandler(
+		RegistryAdminServiceAddModuleDependenciesProcedure,
+		svc.AddModuleDependencies,
+		connect.WithSchema(registryAdminServiceMethods.ByName("AddModuleDependencies")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aether.platform.v1.registry.RegistryAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RegistryAdminServiceRegisterModuleProcedure:
@@ -173,6 +201,8 @@ func NewRegistryAdminServiceHandler(svc RegistryAdminServiceHandler, opts ...con
 			registryAdminServiceGetModuleHandler.ServeHTTP(w, r)
 		case RegistryAdminServiceDeprecateModuleProcedure:
 			registryAdminServiceDeprecateModuleHandler.ServeHTTP(w, r)
+		case RegistryAdminServiceAddModuleDependenciesProcedure:
+			registryAdminServiceAddModuleDependenciesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -196,4 +226,8 @@ func (UnimplementedRegistryAdminServiceHandler) GetModule(context.Context, *conn
 
 func (UnimplementedRegistryAdminServiceHandler) DeprecateModule(context.Context, *connect.Request[registry.DeprecateModuleRequest]) (*connect.Response[registry.DeprecateModuleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.registry.RegistryAdminService.DeprecateModule is not implemented"))
+}
+
+func (UnimplementedRegistryAdminServiceHandler) AddModuleDependencies(context.Context, *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.registry.RegistryAdminService.AddModuleDependencies is not implemented"))
 }

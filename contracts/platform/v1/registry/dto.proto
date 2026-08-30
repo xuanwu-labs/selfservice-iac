@@ -87,6 +87,27 @@ message RegisterModuleResponse {
   // Surfaced so the operator can immediately publish the version to the
   // catalog (PublishCatalogItem.module_version) without a separate lookup.
   string module_version_id = 2;
+  // suggested_dependencies (W22): backend-computed proposals for deps the
+  // operator did NOT declare — this module's variables name-matched against
+  // other registered modules' outputs (vswitch.vpc_id ← vpc.vpc_id). The
+  // operator confirms via AddModuleDependencies; the platform never wires
+  // cross-module state silently. The frontend renders but stores nothing.
+  repeated ModuleDependency suggested_dependencies = 3;
+}
+
+// AddModuleDependencies declares (or appends) cross-module dependencies for
+// an existing module version — the confirm path for registration-time
+// suggestions AND the backfill path for modules registered before W22.
+message AddModuleDependenciesRequest {
+  string module_version_id = 1;
+  repeated ModuleDependency dependencies = 2;
+}
+
+message AddModuleDependenciesResponse {
+  // added: number of rows actually inserted (already-declared variable
+  // names are skipped idempotently).
+  int32 added = 1;
+  repeated ModuleDependency dependencies = 2;
 }
 
 message ListModulesRequest {

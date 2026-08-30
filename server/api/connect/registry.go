@@ -8,13 +8,17 @@ package connect
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	platformerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
@@ -174,7 +178,191 @@ func (h *RegistryHandler) RegisterModule(
 		},
 		ModuleVersionId: strconv.FormatInt(result.ModuleVersionID, 10),
 	})
+
+	// W22: backend-computed dependency suggestions — name-match the fresh
+	// contract's variables against other registered modules' outputs. The
+	// operator confirms via AddModuleDependencies; nothing is persisted here.
+	if res.Msg.SuggestedDependencies, err = h.suggestDependencies(ctx, result.ModuleID, in.Name, result.Contract, deps); err != nil {
+		// Suggestions are advisory — never fail the registration over them.
+		res.Msg.SuggestedDependencies = nil
+	}
 	return res, nil
+}
+
+// upstreamOutputs loads every OTHER registered module's exposed outputs
+// (current version contract + authoritative layer from catalog_items). It
+// backs both suggestion matching and declaration validation.
+func (h *RegistryHandler) upstreamOutputs(ctx context.Context, excludeModuleID int64) ([]registry.UpstreamOutput, error) {
+	rows, err := h.pool.Query(ctx,
+		`SELECT m.name, COALESCE(ci.layer_logical_id, 'global'), mv.variables_contract_json
+		 FROM modules m
+		 JOIN module_versions mv ON mv.module_id = m.id AND mv.is_current
+		 LEFT JOIN catalog_items ci ON ci.module_version_id = mv.id AND ci.deleted_at IS NULL
+		 WHERE m.deleted_at IS NULL AND m.id <> $1`, excludeModuleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	upstreams := make([]registry.UpstreamOutput, 0, 8)
+	for rows.Next() {
+		var name, layer string
+		var contractJSON []byte
+		if err := rows.Scan(&name, &layer, &contractJSON); err != nil {
+			return nil, err
+		}
+		var c registry.Contract
+		if err := json.Unmarshal(contractJSON, &c); err != nil {
+			continue // malformed contract on some other module — skip, not fatal
+		}
+		for _, o := range c.Outputs {
+			upstreams = append(upstreams, registry.UpstreamOutput{ModuleName: name, Layer: layer, OutputKey: o.Name})
+		}
+	}
+	return upstreams, rows.Err()
+}
+
+// suggestDependencies assembles the upstream-output lookup from the registry
+// (modules + current contracts + catalog layer) and runs the pure matcher.
+func (h *RegistryHandler) suggestDependencies(
+	ctx context.Context, selfModuleID int64, selfName string,
+	contract *registry.Contract, declared []registry.ModuleDependencyInput,
+) ([]*registryv1.ModuleDependency, error) {
+	if h.pool == nil || contract == nil {
+		return nil, nil
+	}
+	upstreams, err := h.upstreamOutputs(ctx, selfModuleID)
+	if err != nil {
+		return nil, err
+	}
+	declaredSet := make(map[string]bool, len(declared))
+	for _, d := range declared {
+		declaredSet[d.VariableName] = true
+	}
+	sugg := registry.SuggestDependencies(selfName, contract.Variables, declaredSet, upstreams)
+	out := make([]*registryv1.ModuleDependency, 0, len(sugg))
+	for i := range sugg {
+		s := sugg[i]
+		out = append(out, &registryv1.ModuleDependency{
+			VariableName:    s.VariableName,
+			Description:     s.Description,
+			DependsOnLayer:  s.DependsOnLayer,
+			DependsOnModule: s.DependsOnModule,
+			OutputKey:       s.OutputKey,
+			Required:        s.Required,
+		})
+	}
+	return out, nil
+}
+
+// AddModuleDependencies appends dependency declarations to an existing module
+// version (W22): the confirm path for registration-time suggestions and the
+// backfill path for modules registered before suggestions existed.
+// Already-declared variable names are skipped idempotently.
+func (h *RegistryHandler) AddModuleDependencies(
+	ctx context.Context,
+	req *connect.Request[registryv1.AddModuleDependenciesRequest],
+) (*connect.Response[registryv1.AddModuleDependenciesResponse], error) {
+	if h.pool == nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"registry handler has no db pool configured")
+	}
+	in := req.Msg
+	versionID, err := strconv.ParseInt(in.GetModuleVersionId(), 10, 64)
+	if err != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			"module_version_id must be a numeric snowflake ID, got %q", in.GetModuleVersionId())
+	}
+	var exists bool
+	if err := h.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM module_versions WHERE id = $1)`, versionID).Scan(&exists); err != nil || !exists {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_MODULE_VERSION_NOT_FOUND, connect.CodeNotFound,
+			"module version %q not found", in.GetModuleVersionId())
+	}
+
+	// W22 governance: validate declarations against the declaring module's
+	// contract and the registry's upstream output surface (rejects unknown
+	// variables, self-references, unknown upstream modules / output keys).
+	var selfName string
+	var selfContractJSON []byte
+	if qErr := h.pool.QueryRow(ctx,
+		`SELECT m.name, mv.variables_contract_json FROM module_versions mv
+		 JOIN modules m ON m.id = mv.module_id WHERE mv.id = $1`, versionID).Scan(&selfName, &selfContractJSON); qErr != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"load module version: %v", qErr)
+	}
+	var selfContract registry.Contract
+	if uErr := json.Unmarshal(selfContractJSON, &selfContract); uErr != nil {
+		selfContract = registry.Contract{Variables: []registry.ContractVariable{}, Outputs: []registry.ContractOutput{}}
+	}
+	upstreams, uoErr := h.upstreamOutputs(ctx, 0) // include every module; self is excluded by name in the validator
+	if uoErr != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"load upstream outputs: %v", uoErr)
+	}
+	toAdd := make([]registry.ModuleDependencyInput, 0, len(in.GetDependencies()))
+	for _, d := range in.GetDependencies() {
+		if d == nil || d.GetVariableName() == "" || d.GetDependsOnModule() == "" || d.GetOutputKey() == "" {
+			continue
+		}
+		toAdd = append(toAdd, registry.ModuleDependencyInput{
+			VariableName:    d.GetVariableName(),
+			DependsOnLayer:  d.GetDependsOnLayer(),
+			DependsOnModule: d.GetDependsOnModule(),
+			OutputKey:       d.GetOutputKey(),
+			Required:        d.GetRequired(),
+			Description:     d.GetDescription(),
+		})
+	}
+	if verrs := registry.ValidateDependencyDeclarations(selfContract.Variables, upstreams, selfName, toAdd); len(verrs) > 0 {
+		msgs := make([]string, 0, len(verrs))
+		for _, ve := range verrs {
+			msgs = append(msgs, ve.Error())
+		}
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			"依赖声明校验失败：%s", strings.Join(msgs, "；"))
+	}
+
+	// Existing variable names on this version — skip them (idempotent append).
+	existing := map[string]bool{}
+	rows, err := h.pool.Query(ctx, `SELECT variable_name FROM module_dependencies WHERE module_version_id = $1`, versionID)
+	if err != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"load existing dependencies: %v", err)
+	}
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			rows.Close()
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal, "scan: %v", err)
+		}
+		existing[v] = true
+	}
+	rows.Close()
+
+	added := int32(0)
+	inserted := make([]*registryv1.ModuleDependency, 0, len(toAdd))
+	for _, d := range toAdd {
+		if existing[d.VariableName] {
+			continue
+		}
+		if _, iErr := h.pool.Exec(ctx,
+			`INSERT INTO module_dependencies (id, module_version_id, variable_name, depends_on_layer, depends_on_module, output_key, required, description, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())`,
+			utils.GenerateID(), versionID, d.VariableName, d.DependsOnLayer, d.DependsOnModule, d.OutputKey, d.Required, d.Description); iErr != nil {
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+				"insert dependency %q: %v", d.VariableName, iErr)
+		}
+		existing[d.VariableName] = true
+		added++
+		inserted = append(inserted, &registryv1.ModuleDependency{
+			VariableName:    d.VariableName,
+			Description:     d.Description,
+			DependsOnLayer:  d.DependsOnLayer,
+			DependsOnModule: d.DependsOnModule,
+			OutputKey:       d.OutputKey,
+			Required:        d.Required,
+		})
+	}
+	return connect.NewResponse(&registryv1.AddModuleDependenciesResponse{Added: added, Dependencies: inserted}), nil
 }
 
 // ListModules returns all non-deleted modules. Phase 1 ignores pagination and
@@ -202,9 +390,20 @@ func (h *RegistryHandler) ListModules(
 			"collect modules: %v", err)
 	}
 
+	vids := make([]int64, 0, len(mods))
+	for i := range mods {
+		if mods[i].VersionID > 0 {
+			vids = append(vids, mods[i].VersionID)
+		}
+	}
+	depsByVer, err := h.loadDependencies(ctx, vids)
+	if err != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"load module dependencies: %v", err)
+	}
 	out := make([]*registryv1.Module, 0, len(mods))
 	for i := range mods {
-		out = append(out, moduleRowToProto(&mods[i]))
+		out = append(out, moduleRowToProto(&mods[i], depsByVer[mods[i].VersionID]))
 	}
 	return connect.NewResponse(&registryv1.ListModulesResponse{Modules: out}), nil
 }
@@ -228,7 +427,12 @@ func (h *RegistryHandler) GetModule(
 	if err != nil {
 		return nil, registryNotFoundOrInternal("module", req.Msg.GetModuleId(), err)
 	}
-	return connect.NewResponse(&registryv1.GetModuleResponse{Module: moduleRowToProto(&row)}), nil
+	depsByVer, err := h.loadDependencies(ctx, []int64{row.VersionID})
+	if err != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"load module dependencies: %v", err)
+	}
+	return connect.NewResponse(&registryv1.GetModuleResponse{Module: moduleRowToProto(&row, depsByVer[row.VersionID])}), nil
 }
 
 // DeprecateModule soft-deletes (or status-deprecates) a module. Per the live
@@ -265,7 +469,8 @@ func (h *RegistryHandler) DeprecateModule(
 	if err != nil {
 		return nil, registryNotFoundOrInternal("module", req.Msg.GetModuleId(), err)
 	}
-	return connect.NewResponse(&registryv1.DeprecateModuleResponse{Module: moduleRowToProto(&row)}), nil
+	depsByVer, _ := h.loadDependencies(ctx, []int64{row.VersionID})
+	return connect.NewResponse(&registryv1.DeprecateModuleResponse{Module: moduleRowToProto(&row, depsByVer[row.VersionID])}), nil
 }
 
 // getModuleByID loads one module row by snowflake id.
@@ -283,9 +488,37 @@ func (h *RegistryHandler) getModuleByID(ctx context.Context, id int64) (moduleRo
 	return r, nil
 }
 
+// loadDependencies batch-loads module_dependencies for the given version IDs,
+// grouped by version. Feeds ModuleVersion.dependencies so the module-repo
+// detail drawer reflects the declared graph (W22 display fix: the data
+// always lived in the backend; the proto path simply never returned it).
+func (h *RegistryHandler) loadDependencies(ctx context.Context, versionIDs []int64) (map[int64][]*registryv1.ModuleDependency, error) {
+	out := make(map[int64][]*registryv1.ModuleDependency)
+	if h.pool == nil || len(versionIDs) == 0 {
+		return out, nil
+	}
+	rows, err := h.pool.Query(ctx,
+		`SELECT module_version_id, variable_name, COALESCE(description,''), COALESCE(depends_on_layer,''), depends_on_module, output_key, required
+		 FROM module_dependencies WHERE module_version_id = ANY($1) ORDER BY variable_name`, versionIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var vid int64
+		d := &registryv1.ModuleDependency{}
+		if err := rows.Scan(&vid, &d.VariableName, &d.Description, &d.DependsOnLayer, &d.DependsOnModule, &d.OutputKey, &d.Required); err != nil {
+			return nil, err
+		}
+		out[vid] = append(out[vid], d)
+	}
+	return out, rows.Err()
+}
+
 // moduleRowToProto maps a modules row to the proto Module message. int64 IDs
 // are stringified per the proto contract; timestamps are RFC3339 strings.
-func moduleRowToProto(m *moduleRow) *registryv1.Module {
+// deps carries the current version's declared dependencies (may be nil).
+func moduleRowToProto(m *moduleRow, deps []*registryv1.ModuleDependency) *registryv1.Module {
 	out := &registryv1.Module{
 		Id:          strconv.FormatInt(m.ID, 10),
 		Name:        m.Name,
@@ -313,6 +546,8 @@ func moduleRowToProto(m *moduleRow) *registryv1.Module {
 			// W15 fix: the SQL fetches the contract but the proto conversion
 			// dropped it — the 契约/变量数 UI stayed permanently empty.
 			VariablesContractJson: string(m.ContractJSON),
+			// W22: declared cross-module deps for the current version.
+			Dependencies: deps,
 		}}
 	}
 	return out

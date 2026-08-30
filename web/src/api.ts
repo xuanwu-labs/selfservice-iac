@@ -135,6 +135,7 @@ export async function fetchModules() {
 export async function getModuleDetail(id: string): Promise<ModuleDetail> {
   const resp = await registryClient.getModule({ moduleId: id })
   const mod = resp.module
+  const v0 = mod?.versions?.[0]
   return {
     id: mod?.id || id,
     name: mod?.name || '',
@@ -149,6 +150,16 @@ export async function getModuleDetail(id: string): Promise<ModuleDetail> {
       commitSha: v.commitSha || '',
       registeredAt: v.registeredAt || '',
     })),
+    // W22: declared dependencies + version id from the current version row.
+    moduleVersionId: v0?.id || '',
+    dependencies: (v0?.dependencies || []).map((d: any) => ({
+      variableName: d.variableName || '',
+      dependsOnLayer: d.dependsOnLayer || '',
+      dependsOnModule: d.dependsOnModule || '',
+      outputKey: d.outputKey || '',
+      required: !!d.required,
+      description: d.description || '',
+    })),
   }
 }
 
@@ -158,6 +169,8 @@ export interface ModuleDetail {
   gitSource: string
   modulePath: string
   provider: string
+  moduleVersionId?: string
+  dependencies?: ModuleDependency[]
   description: string
   status: string
   ownerTeamId: string
@@ -247,6 +260,8 @@ export interface RegisterModuleResult {
   moduleVersionId: string
   version: string
   status: string
+  // W22 backend suggestions, if any variables name-matched upstream outputs.
+  suggestedDependencies?: ModuleDependency[]
 }
 
 // registerModule calls RegistryAdminService.RegisterModule and returns the new
@@ -284,7 +299,39 @@ export async function registerModule(input: RegisterModuleInput): Promise<Regist
     moduleVersionId: resp.moduleVersionId || '',
     version,
     status: mod?.status?.toString() || '',
+    // W22: backend-computed dependency suggestions (variable ↔ upstream
+    // output name-match). Rendered for operator confirmation; stored only
+    // after AddModuleDependencies — frontend holds no business data.
+    suggestedDependencies: (resp.suggestedDependencies || []).map((d: any) => ({
+      variableName: d.variableName || '',
+      dependsOnLayer: d.dependsOnLayer || '',
+      dependsOnModule: d.dependsOnModule || '',
+      outputKey: d.outputKey || '',
+      required: !!d.required,
+      description: d.description || '',
+    })),
   }
+}
+
+// addModuleDependencies appends dependency declarations to an existing module
+// version (W22) — the confirm path for registration suggestions and the
+// backfill path for older modules. Idempotent per variable name server-side.
+export async function addModuleDependencies(
+  moduleVersionId: string,
+  dependencies: ModuleDependency[],
+): Promise<{ added: number }> {
+  const resp = await registryClient.addModuleDependencies({
+    moduleVersionId,
+    dependencies: dependencies.map((d) => ({
+      variableName: d.variableName,
+      description: d.description ?? '',
+      dependsOnLayer: d.dependsOnLayer,
+      dependsOnModule: d.dependsOnModule,
+      outputKey: d.outputKey,
+      required: d.required ?? true,
+    })),
+  })
+  return { added: resp.added || 0 }
 }
 
 export interface PublishCatalogInput {
@@ -1108,6 +1155,18 @@ export interface IaCRequest {
   planArtifactId?: string
 }
 
+// ModuleDependency mirrors the backend's module_dependencies row for the
+// current version (W22): declared at registration or appended later, always
+// backend-authoritative — the frontend renders, never stores.
+export interface ModuleDependency {
+  variableName: string
+  dependsOnLayer: string
+  dependsOnModule: string
+  outputKey: string
+  required: boolean
+  description?: string
+}
+
 export interface Module {
   id: string
   name: string
@@ -1124,6 +1183,9 @@ export interface Module {
   // register response and left empty for list rows — publishing from a list row
   // uses the dedicated publish modal where the operator supplies it).
   moduleVersionId?: string
+  // dependencies declared on the current version (module_dependencies rows,
+  // returned by ListModules/GetModule since W22).
+  dependencies?: ModuleDependency[]
 }
 
 export interface ApprovalItem extends IaCRequest {}
@@ -1322,5 +1384,13 @@ function mapModule(mod: any): Module {
     contractJson,
     status: moduleStatusToKey(mod.status),
     moduleVersionId: firstVersion?.id || undefined,
+    dependencies: (firstVersion?.dependencies || []).map((d: any) => ({
+      variableName: d.variableName || '',
+      dependsOnLayer: d.dependsOnLayer || '',
+      dependsOnModule: d.dependsOnModule || '',
+      outputKey: d.outputKey || '',
+      required: !!d.required,
+      description: d.description || '',
+    })),
   }
 }
