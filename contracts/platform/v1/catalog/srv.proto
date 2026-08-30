@@ -12,8 +12,6 @@ option go_package = "github.com/xuanwu-labs/selfservice-iac/server/internal/prot
 service CatalogService {
   rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {}
   rpc GetCatalogItem(GetCatalogItemRequest) returns (GetCatalogItemResponse) {}
-  rpc ListModuleDependencies(ListModuleDependenciesRequest) returns (ListModuleDependenciesResponse) {}
-  rpc ListAvailableStacks(ListAvailableStacksRequest) returns (ListAvailableStacksResponse) {}
 }
 
 // ============================================================

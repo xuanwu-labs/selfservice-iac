@@ -23,7 +23,7 @@ import validator from '@rjsf/validator-ajv8'
 import {
   createRequest,
   getCatalogItemDetail,
-  listCloudAccounts,
+  listRequestableCloudAccounts,
   listTeams,
   listUpstreamStacks,
   type CatalogItem,
@@ -65,9 +65,16 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
     listTeams().then(setTeams).catch(() => {})
   }, [])
 
+  // W26: the account dropdown is team-governed (D23) — refetch whenever the
+  // operator switches teams; empty list means "this team has no grants".
+  const watchedTeamId = Form.useWatch('teamId', metaForm)
   useEffect(() => {
-    if (open) listCloudAccounts().then(setCloudAccounts).catch(() => setCloudAccounts([]))
-  }, [open])
+    if (!open || !watchedTeamId) {
+      setCloudAccounts([])
+      return
+    }
+    listRequestableCloudAccounts(watchedTeamId).then(setCloudAccounts).catch(() => setCloudAccounts([]))
+  }, [open, watchedTeamId])
 
   useEffect(() => {
     if (!open || !catalogItem?.id) return
@@ -233,7 +240,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
                 label: `${c.name} (${c.provider}${c.defaultRegion ? ' / ' + c.defaultRegion : ''})`,
                 value: c.id,
               }))}
-              notFoundContent="暂无云账号（请先在管理设置 → 云账号 添加）"
+              notFoundContent={watchedTeamId ? "当前团队无可用云账号（需管理员在管理设置授权）" : "请先选择团队"}
             />
           </Form.Item>
           {/* W11: Upstream stack selection for cross-module dependencies */}

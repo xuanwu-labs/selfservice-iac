@@ -519,6 +519,17 @@ func (h *LifecycleHandler) StartPlan(
 	if err != nil {
 		return nil, err
 	}
+	// W25 #12: failed_retryable is a reserved state the Pipeline will NOT
+	// auto-drive (Execute's default branch is a no-op) — the retry button was
+	// silently doing nothing. Transition via the state machine's RetryEvent
+	// (failed_retryable -> generating; codegen is idempotent) BEFORE kicking
+	// the pipeline.
+	if current, gErr := h.getRequestByID(ctx, id); gErr == nil && current.Status == "failed_retryable" {
+		if rErr := h.pipeline.Retry(ctx, id, "web-retry"); rErr != nil {
+			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+				"retry transition: %v", rErr)
+		}
+	}
 	if err := h.pipeline.Execute(ctx, id); err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_TERRAMATE_EXECUTION_FAILED, connect.CodeInternal,
 			"pipeline execute: %v", err)

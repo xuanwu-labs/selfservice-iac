@@ -45,7 +45,9 @@ func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, a
 	// show WHY a plan/apply failed. Build "from -> to | cause-tail" instead.
 	msg := fmt.Sprintf("%s -> %s", from, to)
 	if cause, ok := contextMap["error"].(string); ok && cause != "" {
-		msg += " | " + tailRunes(cause, 400)
+		// runner already bounds plan/apply failures via headTail (~1KB total), so
+	// keep enough to retain the preserved head (the concrete API error).
+	msg += " | " + tailRunes(cause, 1600)
 	}
 	return l.recorder.RecordEvent(ctx, requestID, fromPtr, toPtr, actor, time.Now(), msg)
 }

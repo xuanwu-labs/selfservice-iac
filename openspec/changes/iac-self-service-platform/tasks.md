@@ -748,3 +748,42 @@ input 映射 / Terramate stack depends_on）：业界共识 = 显式声明 +
       ListAvailableStacks+ListModuleDependencies 与
       ListUpstreamStacks 重复（裁剪候选）；
       ListRequestableCloudAccounts 应接管申请表单云账号下拉（D23）
+
+## 38-W26/27 ECS 根因闭环 + 接口快胜（2026-08-31）
+
+核验反馈续做：ECS 重试读根因、页面销毁、接口快胜、Diff 截图。
+
+### ECS 根因链（三次重试，根因逐层暴露）
+
+- [x] #12 (P0) 重试按钮空转：Execute 的 default 分支对
+      failed_retryable 无操作且无人先做 Retry 转移。修复：Pipeline.Retry
+      （状态机 RetryEvent → generating）+ StartPlan handler 前置调用；
+      实测重试后完整重跑 plan→审批→apply
+- [x] 根因 ① InvalidImageId.NotFound：镜像别名过期（手写 RPC 签名直查
+      DescribeImages 拿到当前 debian_12_15_...20260811.vhd）
+- [x] 根因 ② InvalidResourceType.NotSupported：ecs.g7a.large 在
+      cn-hangzhou-h 无售；DescribeZones 查该 zone 可售无连字符型号
+      c7h/r7h → 又遇 OperationDenied（账户无购买授权）
+- [x] 根因 ③ ecs.u1.* 被 ECS 模块 instance_type 正则拒（拒绝带点/连
+      字符族名 = 排除全部经济型 u1/e 系列）——模块仓库问题（同 29.7）
+- **判定：非账户余额**；是 zone 型号授权 + 模块校验过严的组合。
+      ECS 未能创建（非平台缺陷）；链路至 apply 前全部验证通过
+- [x] 日志截断修复闭环：runner headTail(900,600)（保留诊断头）+
+      events tailRunes 1600——根因已完整出现在 request_events 与工单详情
+
+### 接口快胜
+
+- [x] W26 EntitlementService.ListRequestableCloudAccounts：proto 加
+      team_id → 新 handler（team_cloud_grants.enabled JOIN
+      cloud_accounts.status）→ 挂载全拦截链 → 前端申请表单云账号下拉
+      切换为团队维度（Form.useWatch teamId 联动，无授权显示
+      "当前团队无可用云账号"）。实测 team1→alicloud-prod、team999→空
+- [x] W27 裁剪：ListAvailableStacks + ListModuleDependencies 从
+      catalog 契约删除（无实现/无调用，与 ListUpstreamStacks 重复）
+
+### 其他
+
+- [x] Plan Diff 界面展示截图验证（t8：成功工单摘要头 + 2 to add）
+- [x] 上游链重建 vpc2/vsw2/sg2 三单全绿 + 逆向三销 + 库存归零
+- [ ] 表单云账号下拉的 GUI 点选联动因 IAB 输入退化未截图（后端
+      live-proven + 前端构建通过）

@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { DeprecateCatalogItemRequest, DeprecateCatalogItemResponse, GetCatalogItemRequest, GetCatalogItemResponse, ListAvailableStacksRequest, ListAvailableStacksResponse, ListItemsRequest, ListItemsResponse, ListModuleDependenciesRequest, ListModuleDependenciesResponse, PublishCatalogItemRequest, PublishCatalogItemResponse, UpdateCatalogItemRequest, UpdateCatalogItemResponse } from "./dto_pbjs";
+import { DeprecateCatalogItemRequest, DeprecateCatalogItemResponse, GetCatalogItemRequest, GetCatalogItemResponse, ListItemsRequest, ListItemsResponse, PublishCatalogItemRequest, PublishCatalogItemResponse, UpdateCatalogItemRequest, UpdateCatalogItemResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -32,24 +32,6 @@ export const CatalogService = {
       name: "GetCatalogItem",
       I: GetCatalogItemRequest,
       O: GetCatalogItemResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc aether.platform.v1.catalog.CatalogService.ListModuleDependencies
-     */
-    listModuleDependencies: {
-      name: "ListModuleDependencies",
-      I: ListModuleDependenciesRequest,
-      O: ListModuleDependenciesResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc aether.platform.v1.catalog.CatalogService.ListAvailableStacks
-     */
-    listAvailableStacks: {
-      name: "ListAvailableStacks",
-      I: ListAvailableStacksRequest,
-      O: ListAvailableStacksResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -544,230 +544,6 @@ func (x *GetCatalogItemResponse) GetItem() *CatalogItem {
 	return nil
 }
 
-type ListModuleDependenciesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ModuleId      string                 `protobuf:"bytes,1,opt,name=module_id,json=moduleId,proto3" json:"module_id,omitempty"`
-	ModuleVersion string                 `protobuf:"bytes,2,opt,name=module_version,json=moduleVersion,proto3" json:"module_version,omitempty"`
-	EnvId         string                 `protobuf:"bytes,3,opt,name=env_id,json=envId,proto3" json:"env_id,omitempty"`
-	TeamId        string                 `protobuf:"bytes,4,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListModuleDependenciesRequest) Reset() {
-	*x = ListModuleDependenciesRequest{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListModuleDependenciesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListModuleDependenciesRequest) ProtoMessage() {}
-
-func (x *ListModuleDependenciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListModuleDependenciesRequest.ProtoReflect.Descriptor instead.
-func (*ListModuleDependenciesRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ListModuleDependenciesRequest) GetModuleId() string {
-	if x != nil {
-		return x.ModuleId
-	}
-	return ""
-}
-
-func (x *ListModuleDependenciesRequest) GetModuleVersion() string {
-	if x != nil {
-		return x.ModuleVersion
-	}
-	return ""
-}
-
-func (x *ListModuleDependenciesRequest) GetEnvId() string {
-	if x != nil {
-		return x.EnvId
-	}
-	return ""
-}
-
-func (x *ListModuleDependenciesRequest) GetTeamId() string {
-	if x != nil {
-		return x.TeamId
-	}
-	return ""
-}
-
-type ListModuleDependenciesResponse struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Dependencies  []*ModuleDependencyInfo `protobuf:"bytes,1,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListModuleDependenciesResponse) Reset() {
-	*x = ListModuleDependenciesResponse{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListModuleDependenciesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListModuleDependenciesResponse) ProtoMessage() {}
-
-func (x *ListModuleDependenciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListModuleDependenciesResponse.ProtoReflect.Descriptor instead.
-func (*ListModuleDependenciesResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *ListModuleDependenciesResponse) GetDependencies() []*ModuleDependencyInfo {
-	if x != nil {
-		return x.Dependencies
-	}
-	return nil
-}
-
-type ListAvailableStacksRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Layer         string                 `protobuf:"bytes,1,opt,name=layer,proto3" json:"layer,omitempty"`
-	ModuleName    string                 `protobuf:"bytes,2,opt,name=module_name,json=moduleName,proto3" json:"module_name,omitempty"`
-	EnvId         string                 `protobuf:"bytes,3,opt,name=env_id,json=envId,proto3" json:"env_id,omitempty"`
-	TeamId        string                 `protobuf:"bytes,4,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAvailableStacksRequest) Reset() {
-	*x = ListAvailableStacksRequest{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAvailableStacksRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAvailableStacksRequest) ProtoMessage() {}
-
-func (x *ListAvailableStacksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAvailableStacksRequest.ProtoReflect.Descriptor instead.
-func (*ListAvailableStacksRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *ListAvailableStacksRequest) GetLayer() string {
-	if x != nil {
-		return x.Layer
-	}
-	return ""
-}
-
-func (x *ListAvailableStacksRequest) GetModuleName() string {
-	if x != nil {
-		return x.ModuleName
-	}
-	return ""
-}
-
-func (x *ListAvailableStacksRequest) GetEnvId() string {
-	if x != nil {
-		return x.EnvId
-	}
-	return ""
-}
-
-func (x *ListAvailableStacksRequest) GetTeamId() string {
-	if x != nil {
-		return x.TeamId
-	}
-	return ""
-}
-
-type ListAvailableStacksResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Stacks        []*AvailableStack      `protobuf:"bytes,1,rep,name=stacks,proto3" json:"stacks,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAvailableStacksResponse) Reset() {
-	*x = ListAvailableStacksResponse{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAvailableStacksResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAvailableStacksResponse) ProtoMessage() {}
-
-func (x *ListAvailableStacksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAvailableStacksResponse.ProtoReflect.Descriptor instead.
-func (*ListAvailableStacksResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *ListAvailableStacksResponse) GetStacks() []*AvailableStack {
-	if x != nil {
-		return x.Stacks
-	}
-	return nil
-}
-
 type PublishCatalogItemRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	ModuleId          string                 `protobuf:"bytes,1,opt,name=module_id,json=moduleId,proto3" json:"module_id,omitempty"`
@@ -792,7 +568,7 @@ type PublishCatalogItemRequest struct {
 
 func (x *PublishCatalogItemRequest) Reset() {
 	*x = PublishCatalogItemRequest{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[11]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -804,7 +580,7 @@ func (x *PublishCatalogItemRequest) String() string {
 func (*PublishCatalogItemRequest) ProtoMessage() {}
 
 func (x *PublishCatalogItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[11]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -817,7 +593,7 @@ func (x *PublishCatalogItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishCatalogItemRequest.ProtoReflect.Descriptor instead.
 func (*PublishCatalogItemRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{11}
+	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PublishCatalogItemRequest) GetModuleId() string {
@@ -934,7 +710,7 @@ type PublishCatalogItemResponse struct {
 
 func (x *PublishCatalogItemResponse) Reset() {
 	*x = PublishCatalogItemResponse{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[12]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +722,7 @@ func (x *PublishCatalogItemResponse) String() string {
 func (*PublishCatalogItemResponse) ProtoMessage() {}
 
 func (x *PublishCatalogItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[12]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +735,7 @@ func (x *PublishCatalogItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishCatalogItemResponse.ProtoReflect.Descriptor instead.
 func (*PublishCatalogItemResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{12}
+	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PublishCatalogItemResponse) GetItem() *CatalogItem {
@@ -982,7 +758,7 @@ type UpdateCatalogItemRequest struct {
 
 func (x *UpdateCatalogItemRequest) Reset() {
 	*x = UpdateCatalogItemRequest{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[13]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +770,7 @@ func (x *UpdateCatalogItemRequest) String() string {
 func (*UpdateCatalogItemRequest) ProtoMessage() {}
 
 func (x *UpdateCatalogItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[13]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +783,7 @@ func (x *UpdateCatalogItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCatalogItemRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCatalogItemRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{13}
+	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateCatalogItemRequest) GetCatalogItemId() string {
@@ -1054,7 +830,7 @@ type UpdateCatalogItemResponse struct {
 
 func (x *UpdateCatalogItemResponse) Reset() {
 	*x = UpdateCatalogItemResponse{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[14]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +842,7 @@ func (x *UpdateCatalogItemResponse) String() string {
 func (*UpdateCatalogItemResponse) ProtoMessage() {}
 
 func (x *UpdateCatalogItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[14]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +855,7 @@ func (x *UpdateCatalogItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCatalogItemResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCatalogItemResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{14}
+	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateCatalogItemResponse) GetItem() *CatalogItem {
@@ -1099,7 +875,7 @@ type DeprecateCatalogItemRequest struct {
 
 func (x *DeprecateCatalogItemRequest) Reset() {
 	*x = DeprecateCatalogItemRequest{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[15]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1111,7 +887,7 @@ func (x *DeprecateCatalogItemRequest) String() string {
 func (*DeprecateCatalogItemRequest) ProtoMessage() {}
 
 func (x *DeprecateCatalogItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[15]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1124,7 +900,7 @@ func (x *DeprecateCatalogItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateCatalogItemRequest.ProtoReflect.Descriptor instead.
 func (*DeprecateCatalogItemRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{15}
+	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeprecateCatalogItemRequest) GetCatalogItemId() string {
@@ -1150,7 +926,7 @@ type DeprecateCatalogItemResponse struct {
 
 func (x *DeprecateCatalogItemResponse) Reset() {
 	*x = DeprecateCatalogItemResponse{}
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[16]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +938,7 @@ func (x *DeprecateCatalogItemResponse) String() string {
 func (*DeprecateCatalogItemResponse) ProtoMessage() {}
 
 func (x *DeprecateCatalogItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_catalog_dto_proto_msgTypes[16]
+	mi := &file_platform_v1_catalog_dto_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +951,7 @@ func (x *DeprecateCatalogItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateCatalogItemResponse.ProtoReflect.Descriptor instead.
 func (*DeprecateCatalogItemResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{16}
+	return file_platform_v1_catalog_dto_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeprecateCatalogItemResponse) GetItem() *CatalogItem {
@@ -1239,22 +1015,7 @@ const file_platform_v1_catalog_dto_proto_rawDesc = "" +
 	"\x15GetCatalogItemRequest\x12&\n" +
 	"\x0fcatalog_item_id\x18\x01 \x01(\tR\rcatalogItemId\"U\n" +
 	"\x16GetCatalogItemResponse\x12;\n" +
-	"\x04item\x18\x01 \x01(\v2'.aether.platform.v1.catalog.CatalogItemR\x04item\"\x93\x01\n" +
-	"\x1dListModuleDependenciesRequest\x12\x1b\n" +
-	"\tmodule_id\x18\x01 \x01(\tR\bmoduleId\x12%\n" +
-	"\x0emodule_version\x18\x02 \x01(\tR\rmoduleVersion\x12\x15\n" +
-	"\x06env_id\x18\x03 \x01(\tR\x05envId\x12\x17\n" +
-	"\ateam_id\x18\x04 \x01(\tR\x06teamId\"v\n" +
-	"\x1eListModuleDependenciesResponse\x12T\n" +
-	"\fdependencies\x18\x01 \x03(\v20.aether.platform.v1.catalog.ModuleDependencyInfoR\fdependencies\"\x83\x01\n" +
-	"\x1aListAvailableStacksRequest\x12\x14\n" +
-	"\x05layer\x18\x01 \x01(\tR\x05layer\x12\x1f\n" +
-	"\vmodule_name\x18\x02 \x01(\tR\n" +
-	"moduleName\x12\x15\n" +
-	"\x06env_id\x18\x03 \x01(\tR\x05envId\x12\x17\n" +
-	"\ateam_id\x18\x04 \x01(\tR\x06teamId\"a\n" +
-	"\x1bListAvailableStacksResponse\x12B\n" +
-	"\x06stacks\x18\x01 \x03(\v2*.aether.platform.v1.catalog.AvailableStackR\x06stacks\"\xf3\x06\n" +
+	"\x04item\x18\x01 \x01(\v2'.aether.platform.v1.catalog.CatalogItemR\x04item\"\xf3\x06\n" +
 	"\x19PublishCatalogItemRequest\x12\x1b\n" +
 	"\tmodule_id\x18\x01 \x01(\tR\bmoduleId\x12%\n" +
 	"\x0emodule_version\x18\x02 \x01(\tR\rmoduleVersion\x12\x12\n" +
@@ -1312,61 +1073,55 @@ func file_platform_v1_catalog_dto_proto_rawDescGZIP() []byte {
 	return file_platform_v1_catalog_dto_proto_rawDescData
 }
 
-var file_platform_v1_catalog_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_platform_v1_catalog_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_platform_v1_catalog_dto_proto_goTypes = []any{
-	(*CatalogItem)(nil),                    // 0: aether.platform.v1.catalog.CatalogItem
-	(*ModuleDependencyInfo)(nil),           // 1: aether.platform.v1.catalog.ModuleDependencyInfo
-	(*AvailableStack)(nil),                 // 2: aether.platform.v1.catalog.AvailableStack
-	(*ListItemsRequest)(nil),               // 3: aether.platform.v1.catalog.ListItemsRequest
-	(*ListItemsResponse)(nil),              // 4: aether.platform.v1.catalog.ListItemsResponse
-	(*GetCatalogItemRequest)(nil),          // 5: aether.platform.v1.catalog.GetCatalogItemRequest
-	(*GetCatalogItemResponse)(nil),         // 6: aether.platform.v1.catalog.GetCatalogItemResponse
-	(*ListModuleDependenciesRequest)(nil),  // 7: aether.platform.v1.catalog.ListModuleDependenciesRequest
-	(*ListModuleDependenciesResponse)(nil), // 8: aether.platform.v1.catalog.ListModuleDependenciesResponse
-	(*ListAvailableStacksRequest)(nil),     // 9: aether.platform.v1.catalog.ListAvailableStacksRequest
-	(*ListAvailableStacksResponse)(nil),    // 10: aether.platform.v1.catalog.ListAvailableStacksResponse
-	(*PublishCatalogItemRequest)(nil),      // 11: aether.platform.v1.catalog.PublishCatalogItemRequest
-	(*PublishCatalogItemResponse)(nil),     // 12: aether.platform.v1.catalog.PublishCatalogItemResponse
-	(*UpdateCatalogItemRequest)(nil),       // 13: aether.platform.v1.catalog.UpdateCatalogItemRequest
-	(*UpdateCatalogItemResponse)(nil),      // 14: aether.platform.v1.catalog.UpdateCatalogItemResponse
-	(*DeprecateCatalogItemRequest)(nil),    // 15: aether.platform.v1.catalog.DeprecateCatalogItemRequest
-	(*DeprecateCatalogItemResponse)(nil),   // 16: aether.platform.v1.catalog.DeprecateCatalogItemResponse
-	nil,                                    // 17: aether.platform.v1.catalog.CatalogItem.DefaultTagsEntry
-	nil,                                    // 18: aether.platform.v1.catalog.AvailableStack.OutputsSummaryEntry
-	nil,                                    // 19: aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultValuesEntry
-	nil,                                    // 20: aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultTagsEntry
-	nil,                                    // 21: aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultValuesEntry
-	nil,                                    // 22: aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultTagsEntry
-	(common.CatalogItemStatus)(0),          // 23: aether.platform.v1.common.CatalogItemStatus
-	(*registry.ModuleVersion)(nil),         // 24: aether.platform.v1.registry.ModuleVersion
-	(common.StackGranularity)(0),           // 25: aether.platform.v1.common.StackGranularity
-	(common.Cardinality)(0),                // 26: aether.platform.v1.common.Cardinality
+	(*CatalogItem)(nil),                  // 0: aether.platform.v1.catalog.CatalogItem
+	(*ModuleDependencyInfo)(nil),         // 1: aether.platform.v1.catalog.ModuleDependencyInfo
+	(*AvailableStack)(nil),               // 2: aether.platform.v1.catalog.AvailableStack
+	(*ListItemsRequest)(nil),             // 3: aether.platform.v1.catalog.ListItemsRequest
+	(*ListItemsResponse)(nil),            // 4: aether.platform.v1.catalog.ListItemsResponse
+	(*GetCatalogItemRequest)(nil),        // 5: aether.platform.v1.catalog.GetCatalogItemRequest
+	(*GetCatalogItemResponse)(nil),       // 6: aether.platform.v1.catalog.GetCatalogItemResponse
+	(*PublishCatalogItemRequest)(nil),    // 7: aether.platform.v1.catalog.PublishCatalogItemRequest
+	(*PublishCatalogItemResponse)(nil),   // 8: aether.platform.v1.catalog.PublishCatalogItemResponse
+	(*UpdateCatalogItemRequest)(nil),     // 9: aether.platform.v1.catalog.UpdateCatalogItemRequest
+	(*UpdateCatalogItemResponse)(nil),    // 10: aether.platform.v1.catalog.UpdateCatalogItemResponse
+	(*DeprecateCatalogItemRequest)(nil),  // 11: aether.platform.v1.catalog.DeprecateCatalogItemRequest
+	(*DeprecateCatalogItemResponse)(nil), // 12: aether.platform.v1.catalog.DeprecateCatalogItemResponse
+	nil,                                  // 13: aether.platform.v1.catalog.CatalogItem.DefaultTagsEntry
+	nil,                                  // 14: aether.platform.v1.catalog.AvailableStack.OutputsSummaryEntry
+	nil,                                  // 15: aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultValuesEntry
+	nil,                                  // 16: aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultTagsEntry
+	nil,                                  // 17: aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultValuesEntry
+	nil,                                  // 18: aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultTagsEntry
+	(common.CatalogItemStatus)(0),        // 19: aether.platform.v1.common.CatalogItemStatus
+	(*registry.ModuleVersion)(nil),       // 20: aether.platform.v1.registry.ModuleVersion
+	(common.StackGranularity)(0),         // 21: aether.platform.v1.common.StackGranularity
+	(common.Cardinality)(0),              // 22: aether.platform.v1.common.Cardinality
 }
 var file_platform_v1_catalog_dto_proto_depIdxs = []int32{
-	23, // 0: aether.platform.v1.catalog.CatalogItem.status:type_name -> aether.platform.v1.common.CatalogItemStatus
-	24, // 1: aether.platform.v1.catalog.CatalogItem.module_version:type_name -> aether.platform.v1.registry.ModuleVersion
-	17, // 2: aether.platform.v1.catalog.CatalogItem.default_tags:type_name -> aether.platform.v1.catalog.CatalogItem.DefaultTagsEntry
-	25, // 3: aether.platform.v1.catalog.CatalogItem.stack_grouping:type_name -> aether.platform.v1.common.StackGranularity
+	19, // 0: aether.platform.v1.catalog.CatalogItem.status:type_name -> aether.platform.v1.common.CatalogItemStatus
+	20, // 1: aether.platform.v1.catalog.CatalogItem.module_version:type_name -> aether.platform.v1.registry.ModuleVersion
+	13, // 2: aether.platform.v1.catalog.CatalogItem.default_tags:type_name -> aether.platform.v1.catalog.CatalogItem.DefaultTagsEntry
+	21, // 3: aether.platform.v1.catalog.CatalogItem.stack_grouping:type_name -> aether.platform.v1.common.StackGranularity
 	2,  // 4: aether.platform.v1.catalog.ModuleDependencyInfo.available_stacks:type_name -> aether.platform.v1.catalog.AvailableStack
-	18, // 5: aether.platform.v1.catalog.AvailableStack.outputs_summary:type_name -> aether.platform.v1.catalog.AvailableStack.OutputsSummaryEntry
-	23, // 6: aether.platform.v1.catalog.ListItemsRequest.status_filter:type_name -> aether.platform.v1.common.CatalogItemStatus
+	14, // 5: aether.platform.v1.catalog.AvailableStack.outputs_summary:type_name -> aether.platform.v1.catalog.AvailableStack.OutputsSummaryEntry
+	19, // 6: aether.platform.v1.catalog.ListItemsRequest.status_filter:type_name -> aether.platform.v1.common.CatalogItemStatus
 	0,  // 7: aether.platform.v1.catalog.ListItemsResponse.items:type_name -> aether.platform.v1.catalog.CatalogItem
 	0,  // 8: aether.platform.v1.catalog.GetCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
-	1,  // 9: aether.platform.v1.catalog.ListModuleDependenciesResponse.dependencies:type_name -> aether.platform.v1.catalog.ModuleDependencyInfo
-	2,  // 10: aether.platform.v1.catalog.ListAvailableStacksResponse.stacks:type_name -> aether.platform.v1.catalog.AvailableStack
-	26, // 11: aether.platform.v1.catalog.PublishCatalogItemRequest.cardinality:type_name -> aether.platform.v1.common.Cardinality
-	19, // 12: aether.platform.v1.catalog.PublishCatalogItemRequest.default_values:type_name -> aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultValuesEntry
-	20, // 13: aether.platform.v1.catalog.PublishCatalogItemRequest.default_tags:type_name -> aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultTagsEntry
-	0,  // 14: aether.platform.v1.catalog.PublishCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
-	21, // 15: aether.platform.v1.catalog.UpdateCatalogItemRequest.default_values:type_name -> aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultValuesEntry
-	22, // 16: aether.platform.v1.catalog.UpdateCatalogItemRequest.default_tags:type_name -> aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultTagsEntry
-	0,  // 17: aether.platform.v1.catalog.UpdateCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
-	0,  // 18: aether.platform.v1.catalog.DeprecateCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	22, // 9: aether.platform.v1.catalog.PublishCatalogItemRequest.cardinality:type_name -> aether.platform.v1.common.Cardinality
+	15, // 10: aether.platform.v1.catalog.PublishCatalogItemRequest.default_values:type_name -> aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultValuesEntry
+	16, // 11: aether.platform.v1.catalog.PublishCatalogItemRequest.default_tags:type_name -> aether.platform.v1.catalog.PublishCatalogItemRequest.DefaultTagsEntry
+	0,  // 12: aether.platform.v1.catalog.PublishCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
+	17, // 13: aether.platform.v1.catalog.UpdateCatalogItemRequest.default_values:type_name -> aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultValuesEntry
+	18, // 14: aether.platform.v1.catalog.UpdateCatalogItemRequest.default_tags:type_name -> aether.platform.v1.catalog.UpdateCatalogItemRequest.DefaultTagsEntry
+	0,  // 15: aether.platform.v1.catalog.UpdateCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
+	0,  // 16: aether.platform.v1.catalog.DeprecateCatalogItemResponse.item:type_name -> aether.platform.v1.catalog.CatalogItem
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_platform_v1_catalog_dto_proto_init() }
@@ -1380,7 +1135,7 @@ func file_platform_v1_catalog_dto_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_catalog_dto_proto_rawDesc), len(file_platform_v1_catalog_dto_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
@@ -98,7 +99,7 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 		// firstLine alone hides the root cause. Keep the last 800 chars (where
 		// terraform puts the "Error:" block).
 		return nil, fmt.Errorf("terramate: terraform init failed (exit %d): %s: %w",
-			initRes.ExitCode, tail(initRes.Stderr, 800), initErr)
+			initRes.ExitCode, headTail(initRes.Stderr, 900, 600), initErr)
 	}
 
 	// Step 2: terraform plan -out=<planFile>. -detailed-exitcode makes the
@@ -204,7 +205,7 @@ func (r *PlanApplyRunner) RunDestroy(ctx context.Context, dir string, pctx *Plan
 	initRes, initErr := r.adapter.RunWithEnv(ctx, dir, initArgs, env)
 	if initErr != nil && !isAlreadyInitialized(initRes.Stderr) {
 		return nil, fmt.Errorf("terramate: terraform init failed (exit %d): %s: %w",
-			initRes.ExitCode, tail(initRes.Stderr, 800), initErr)
+			initRes.ExitCode, headTail(initRes.Stderr, 900, 600), initErr)
 	}
 	args := []string{"run", "--", r.tfBinary, "destroy", "-no-color", "-input=false", "-auto-approve"}
 	res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
@@ -229,7 +230,7 @@ func applyResult(res RunResult, _ error) *ApplyOutput {
 // stderr where terraform prints its "Error:" diagnostics.
 func applyErr(res RunResult, runErr error) error {
 	return fmt.Errorf("terramate: terraform apply failed (exit %d): %s: %w",
-		res.ExitCode, tail(res.Stderr, 800), coalesceErr(runErr))
+		res.ExitCode, headTail(res.Stderr, 900, 600), coalesceErr(runErr))
 }
 
 // isStalePlan detects terraform's "Saved plan is stale" diagnostic — the only
@@ -395,6 +396,18 @@ func tail(s string, n int) string {
 		cut = cut[i+1:]
 	}
 	return cut
+}
+
+// headTail keeps BOTH ends of a long output. Terraform diagnostics print the
+// concrete cause at the head ("Error: creating instance: <API error>") and
+// the resource context at the tail — a tail-only cut (W25 #8) loses the head,
+// the part the operator actually needs.
+func headTail(s string, head, tailN int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= head+tailN+16 {
+		return s
+	}
+	return s[:head] + "\n...[truncated " + strconv.Itoa(len(s)-head-tailN) + " bytes]...\n" + tail(s, tailN)
 }
 
 // coalesceErr returns err if non-nil, else a generic sentinel.

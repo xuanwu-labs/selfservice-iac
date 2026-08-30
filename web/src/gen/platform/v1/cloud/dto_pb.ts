@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file platform/v1/cloud/dto.proto.
  */
 export const file_platform_v1_cloud_dto: GenFile = /*@__PURE__*/
-  fileDesc("ChtwbGF0Zm9ybS92MS9jbG91ZC9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5jbG91ZCK0AQoMQ2xvdWRBY2NvdW50EgoKAmlkGAEgASgJEjoKCHByb3ZpZGVyGAIgASgOMiguYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZFByb3ZpZGVyEgwKBG5hbWUYAyABKAkSPQoGc3RhdHVzGAQgASgOMi0uYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZEFjY291bnRTdGF0dXMSDwoHcmVnaW9ucxgFIAMoCSJhCiNMaXN0UmVxdWVzdGFibGVDbG91ZEFjY291bnRzUmVxdWVzdBI6CgpwYWdpbmF0aW9uGAEgASgLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5QYWdlUmVxdWVzdCKdAQokTGlzdFJlcXVlc3RhYmxlQ2xvdWRBY2NvdW50c1Jlc3BvbnNlEjgKCGFjY291bnRzGAEgAygLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmNsb3VkLkNsb3VkQWNjb3VudBI7CgpwYWdpbmF0aW9uGAIgASgLMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5QYWdlUmVzcG9uc2VCWFpWZ2l0aHViLmNvbS94dWFud3UtbGFicy9zZWxmc2VydmljZS1pYWMvc2VydmVyL2ludGVybmFsL3Byb3RvL3BsYXRmb3JtL3YxL2Nsb3VkO2Nsb3VkdjFiBnByb3RvMw", [file_platform_v1_common_dto, file_platform_v1_common_enum]);
+  fileDesc("ChtwbGF0Zm9ybS92MS9jbG91ZC9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5jbG91ZCK0AQoMQ2xvdWRBY2NvdW50EgoKAmlkGAEgASgJEjoKCHByb3ZpZGVyGAIgASgOMiguYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZFByb3ZpZGVyEgwKBG5hbWUYAyABKAkSPQoGc3RhdHVzGAQgASgOMi0uYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZEFjY291bnRTdGF0dXMSDwoHcmVnaW9ucxgFIAMoCSJyCiNMaXN0UmVxdWVzdGFibGVDbG91ZEFjY291bnRzUmVxdWVzdBI6CgpwYWdpbmF0aW9uGAEgASgLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5QYWdlUmVxdWVzdBIPCgd0ZWFtX2lkGAIgASgJIp0BCiRMaXN0UmVxdWVzdGFibGVDbG91ZEFjY291bnRzUmVzcG9uc2USOAoIYWNjb3VudHMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuY2xvdWQuQ2xvdWRBY2NvdW50EjsKCnBhZ2luYXRpb24YAiABKAsyJy5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLlBhZ2VSZXNwb25zZUJYWlZnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvY2xvdWQ7Y2xvdWR2MWIGcHJvdG8z", [file_platform_v1_common_dto, file_platform_v1_common_enum]);
 
 /**
  * @generated from message aether.platform.v1.cloud.CloudAccount
@@ -61,6 +61,15 @@ export type ListRequestableCloudAccountsRequest = Message<"aether.platform.v1.cl
    * @generated from field: aether.platform.v1.common.PageRequest pagination = 1;
    */
   pagination?: PageRequest | undefined;
+
+  /**
+   * team_id (W26): entitlements are granted per team (team_cloud_grants);
+   * the request form passes the selected team so the dropdown shows only
+   * accounts THAT team may actually request in (D23 governance).
+   *
+   * @generated from field: string team_id = 2;
+   */
+  teamId: string;
 };
 
 /**

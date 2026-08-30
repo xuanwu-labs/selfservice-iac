@@ -194,6 +194,21 @@ func NewPipeline(
 //
 // Phase 1 (design D4): runs synchronously. A context timeout per stage should
 // be applied by the caller (open question in design.md); we honour ctx here.
+// Retry transitions a failed_retryable request back to generating via the
+// state machine's RetryEvent so a subsequent Execute re-drives the pipeline.
+// W25 #12: without this the retry button was a silent no-op (Execute's
+// default branch treats reserved states as "external action expected").
+func (p *Pipeline) Retry(ctx context.Context, requestID int64, actor string) error {
+	req, err := p.store.GetRequest(ctx, requestID)
+	if err != nil {
+		return fmt.Errorf("orchestrator: get request %d: %w", requestID, err)
+	}
+	if req.Status != StatusFailedRetryable {
+		return fmt.Errorf("orchestrator: retry only valid for failed_retryable, got %q", req.Status)
+	}
+	return p.advance(ctx, req, RetryEvent, actor)
+}
+
 func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 	for {
 		req, err := p.store.GetRequest(ctx, requestID)

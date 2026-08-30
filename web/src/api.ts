@@ -25,6 +25,7 @@ function normalizeMigrationStatus(v: number | string | undefined): string {
 import { createClient, type Interceptor } from '@connectrpc/connect'
 import { CatalogService, CatalogAdminService } from './gen/platform/v1/catalog/srv_pb.js'
 import { RegistryAdminService } from './gen/platform/v1/registry/srv_pb.js'
+import { EntitlementService } from './gen/platform/v1/cloud/srv_pb.js'
 import { LifecycleService } from './gen/platform/v1/lifecycle/srv_pb.js'
 import { AdminService } from './gen/platform/v1/admin/srv_pb.js'
 import { ApprovalDecision, RequestStatus as ProtoRequestStatus } from './gen/platform/v1/common/enum_pb.js'
@@ -92,6 +93,7 @@ export const catalogAdminClient = createClient(CatalogAdminService, transport)
 export const registryClient = createClient(RegistryAdminService, transport)
 export const lifecycleClient = createClient(LifecycleService, transport)
 export const adminClient = createClient(AdminService, transport)
+export const entitlementClient = createClient(EntitlementService, transport)
 
 // === High-level API functions (used by pages) ===
 
@@ -818,6 +820,29 @@ export async function saveCloudAccount(input: {
 export async function listCloudAccounts(teamId?: string): Promise<CloudAccount[]> {
   const resp = await adminClient.listCloudAccounts({ teamId: teamId ?? '' })
   return (resp.items || []).map(mapCloudAccount)
+}
+
+// listRequestableCloudAccounts (W26): the D23-governed account set for a team
+// (team_cloud_grants → active accounts). Replaces the admin-wide
+// listCloudAccounts in the request form so users only see accounts their team
+// may actually request in. Empty result = no grants (the form says so).
+export async function listRequestableCloudAccounts(teamId: string): Promise<CloudAccount[]> {
+  if (!teamId) return []
+  const resp = await entitlementClient.listRequestableCloudAccounts({ teamId })
+  return (resp.accounts || []).map((a: any) => ({
+    id: a.id || '',
+    provider: String(a.provider ?? ''),
+    accountId: a.accountId || '',
+    name: a.name || '',
+    alias: a.name || '',
+    displayName: a.name || '',
+    defaultRegion: a.regions?.[0] || a.defaultRegion || '',
+    status: String(a.status ?? ''),
+    hasBootstrapCredential: false,
+    bootstrapStatus: '',
+    oidcTrustConfigured: false,
+    createdAt: '',
+  }))
 }
 
 export async function deleteCloudAccount(id: string): Promise<void> {

@@ -102,6 +102,7 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	contractExtractor := registry.NewContractExtractor()
 	registryService := registry.NewRegistryService(moduleRepo, moduleDepRepo, gitProvider, contractExtractor, credentialResolver)
 	registryHandler := connect.NewRegistryHandler(registryService, pool)
+	entitlementHandler := connect.NewEntitlementHandler(pool)
 
 	// W7-B: real Pipeline wiring. Resolves TD-001 (workspace.NewManager wire
 	// ambiguity) by constructing inline (not via wire CLI). This connects the
@@ -137,7 +138,7 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	// Admin handler writes a row per Create/Delete/Save for compliance via the
 	// shared audit logger (registered on the bus above).
 	adminHandler := connect.NewAdminHandler(pool, credsRepo, moduleSourceRepo, auditLogger)
-	serverConfig, err := server.ProvideServerConfig(catalogHandler, catalogAdminHandler, registryHandler, lifecycleHandler, adminHandler, logger)
+	serverConfig, err := server.ProvideServerConfig(catalogHandler, catalogAdminHandler, registryHandler, lifecycleHandler, adminHandler, entitlementHandler, logger)
 	if err != nil {
 		cleanup()
 		return nil, nil, err

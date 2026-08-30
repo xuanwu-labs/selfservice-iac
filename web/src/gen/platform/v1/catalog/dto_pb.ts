@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file platform/v1/catalog/dto.proto.
  */
 export const file_platform_v1_catalog_dto: GenFile = /*@__PURE__*/
-  fileDesc("Ch1wbGF0Zm9ybS92MS9jYXRhbG9nL2R0by5wcm90bxIaYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2ci5AMKC0NhdGFsb2dJdGVtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSPAoGc3RhdHVzGAUgASgOMiwuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DYXRhbG9nSXRlbVN0YXR1cxJCCg5tb2R1bGVfdmVyc2lvbhgGIAEoCzIqLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGVWZXJzaW9uEhgKEGZvcm1fc2NoZW1hX2pzb24YByABKAkSTgoMZGVmYXVsdF90YWdzGAggAygLMjguYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQ2F0YWxvZ0l0ZW0uRGVmYXVsdFRhZ3NFbnRyeRIVCg1vd25lcl90ZWFtX2lkGAkgASgJEkMKDnN0YWNrX2dyb3VwaW5nGAogASgOMisuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5TdGFja0dyYW51bGFyaXR5EhgKEGxheWVyX2xvZ2ljYWxfaWQYCyABKAkaMgoQRGVmYXVsdFRhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIuMBChRNb2R1bGVEZXBlbmRlbmN5SW5mbxIVCg12YXJpYWJsZV9uYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhgKEGRlcGVuZHNfb25fbGF5ZXIYAyABKAkSGQoRZGVwZW5kc19vbl9tb2R1bGUYBCABKAkSEgoKb3V0cHV0X2tleRgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCBJEChBhdmFpbGFibGVfc3RhY2tzGAcgAygLMiouYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQXZhaWxhYmxlU3RhY2sipQIKDkF2YWlsYWJsZVN0YWNrEhAKCHN0YWNrX2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIOCgZlbnZfaWQYAyABKAkSDwoHdGVhbV9pZBgEIAEoCRINCgVsYXllchgFIAEoCRITCgttb2R1bGVfbmFtZRgGIAEoCRJXCg9vdXRwdXRzX3N1bW1hcnkYByADKAsyPi5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5BdmFpbGFibGVTdGFjay5PdXRwdXRzU3VtbWFyeUVudHJ5EhYKDmxhc3Rfc3luY2VkX2F0GAggASgJGjUKE091dHB1dHNTdW1tYXJ5RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJ+ChBMaXN0SXRlbXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkMKDXN0YXR1c19maWx0ZXIYAyABKA4yLC5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLkNhdGFsb2dJdGVtU3RhdHVzImQKEUxpc3RJdGVtc1Jlc3BvbnNlEjYKBWl0ZW1zGAEgAygLMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQ2F0YWxvZ0l0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIjAKFUdldENhdGFsb2dJdGVtUmVxdWVzdBIXCg9jYXRhbG9nX2l0ZW1faWQYASABKAkiTwoWR2V0Q2F0YWxvZ0l0ZW1SZXNwb25zZRI1CgRpdGVtGAEgASgLMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQ2F0YWxvZ0l0ZW0iawodTGlzdE1vZHVsZURlcGVuZGVuY2llc1JlcXVlc3QSEQoJbW9kdWxlX2lkGAEgASgJEhYKDm1vZHVsZV92ZXJzaW9uGAIgASgJEg4KBmVudl9pZBgDIAEoCRIPCgd0ZWFtX2lkGAQgASgJImgKHkxpc3RNb2R1bGVEZXBlbmRlbmNpZXNSZXNwb25zZRJGCgxkZXBlbmRlbmNpZXMYASADKAsyMC5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5Nb2R1bGVEZXBlbmRlbmN5SW5mbyJhChpMaXN0QXZhaWxhYmxlU3RhY2tzUmVxdWVzdBINCgVsYXllchgBIAEoCRITCgttb2R1bGVfbmFtZRgCIAEoCRIOCgZlbnZfaWQYAyABKAkSDwoHdGVhbV9pZBgEIAEoCSJZChtMaXN0QXZhaWxhYmxlU3RhY2tzUmVzcG9uc2USOgoGc3RhY2tzGAEgAygLMiouYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQXZhaWxhYmxlU3RhY2sikQUKGVB1Ymxpc2hDYXRhbG9nSXRlbVJlcXVlc3QSEQoJbW9kdWxlX2lkGAEgASgJEhYKDm1vZHVsZV92ZXJzaW9uGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEAoIY2F0ZWdvcnkYBSABKAkSOwoLY2FyZGluYWxpdHkYBiABKA4yJi5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLkNhcmRpbmFsaXR5EhQKDGluc3RhbmNlX2tleRgHIAEoCRIbChNwZXJfaW5zdGFuY2VfZmllbGRzGAggAygJEhUKDXNoYXJlZF9maWVsZHMYCSADKAkSGAoQZm9ybV9zY2hlbWFfanNvbhgKIAEoCRJgCg5kZWZhdWx0X3ZhbHVlcxgLIAMoCzJILmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLlB1Ymxpc2hDYXRhbG9nSXRlbVJlcXVlc3QuRGVmYXVsdFZhbHVlc0VudHJ5EhgKEHZpc2libGVfdG9fdGVhbXMYDCADKAkSGAoQbGF5ZXJfbG9naWNhbF9pZBgNIAEoCRJcCgxkZWZhdWx0X3RhZ3MYDiADKAsyRi5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5QdWJsaXNoQ2F0YWxvZ0l0ZW1SZXF1ZXN0LkRlZmF1bHRUYWdzRW50cnkSFQoNb3duZXJfdGVhbV9pZBgPIAEoCRo0ChJEZWZhdWx0VmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARoyChBEZWZhdWx0VGFnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUwoaUHVibGlzaENhdGFsb2dJdGVtUmVzcG9uc2USNQoEaXRlbRgBIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkNhdGFsb2dJdGVtIo8DChhVcGRhdGVDYXRhbG9nSXRlbVJlcXVlc3QSFwoPY2F0YWxvZ19pdGVtX2lkGAEgASgJEl8KDmRlZmF1bHRfdmFsdWVzGAIgAygLMkcuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuVXBkYXRlQ2F0YWxvZ0l0ZW1SZXF1ZXN0LkRlZmF1bHRWYWx1ZXNFbnRyeRIYChB2aXNpYmxlX3RvX3RlYW1zGAMgAygJEhgKEGZvcm1fc2NoZW1hX2pzb24YBCABKAkSWwoMZGVmYXVsdF90YWdzGAUgAygLMkUuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuVXBkYXRlQ2F0YWxvZ0l0ZW1SZXF1ZXN0LkRlZmF1bHRUYWdzRW50cnkaNAoSRGVmYXVsdFZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMgoQRGVmYXVsdFRhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlIKGVVwZGF0ZUNhdGFsb2dJdGVtUmVzcG9uc2USNQoEaXRlbRgBIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkNhdGFsb2dJdGVtIkYKG0RlcHJlY2F0ZUNhdGFsb2dJdGVtUmVxdWVzdBIXCg9jYXRhbG9nX2l0ZW1faWQYASABKAkSDgoGcmVhc29uGAIgASgJIlUKHERlcHJlY2F0ZUNhdGFsb2dJdGVtUmVzcG9uc2USNQoEaXRlbRgBIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkNhdGFsb2dJdGVtQlxaWmdpdGh1Yi5jb20veHVhbnd1LWxhYnMvc2VsZnNlcnZpY2UtaWFjL3NlcnZlci9pbnRlcm5hbC9wcm90by9wbGF0Zm9ybS92MS9jYXRhbG9nO2NhdGFsb2d2MWIGcHJvdG8z", [file_platform_v1_common_enum, file_platform_v1_registry_dto]);
+  fileDesc("Ch1wbGF0Zm9ybS92MS9jYXRhbG9nL2R0by5wcm90bxIaYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2ci5AMKC0NhdGFsb2dJdGVtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSPAoGc3RhdHVzGAUgASgOMiwuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DYXRhbG9nSXRlbVN0YXR1cxJCCg5tb2R1bGVfdmVyc2lvbhgGIAEoCzIqLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGVWZXJzaW9uEhgKEGZvcm1fc2NoZW1hX2pzb24YByABKAkSTgoMZGVmYXVsdF90YWdzGAggAygLMjguYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQ2F0YWxvZ0l0ZW0uRGVmYXVsdFRhZ3NFbnRyeRIVCg1vd25lcl90ZWFtX2lkGAkgASgJEkMKDnN0YWNrX2dyb3VwaW5nGAogASgOMisuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5TdGFja0dyYW51bGFyaXR5EhgKEGxheWVyX2xvZ2ljYWxfaWQYCyABKAkaMgoQRGVmYXVsdFRhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIuMBChRNb2R1bGVEZXBlbmRlbmN5SW5mbxIVCg12YXJpYWJsZV9uYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhgKEGRlcGVuZHNfb25fbGF5ZXIYAyABKAkSGQoRZGVwZW5kc19vbl9tb2R1bGUYBCABKAkSEgoKb3V0cHV0X2tleRgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCBJEChBhdmFpbGFibGVfc3RhY2tzGAcgAygLMiouYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQXZhaWxhYmxlU3RhY2sipQIKDkF2YWlsYWJsZVN0YWNrEhAKCHN0YWNrX2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIOCgZlbnZfaWQYAyABKAkSDwoHdGVhbV9pZBgEIAEoCRINCgVsYXllchgFIAEoCRITCgttb2R1bGVfbmFtZRgGIAEoCRJXCg9vdXRwdXRzX3N1bW1hcnkYByADKAsyPi5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5BdmFpbGFibGVTdGFjay5PdXRwdXRzU3VtbWFyeUVudHJ5EhYKDmxhc3Rfc3luY2VkX2F0GAggASgJGjUKE091dHB1dHNTdW1tYXJ5RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJ+ChBMaXN0SXRlbXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkMKDXN0YXR1c19maWx0ZXIYAyABKA4yLC5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLkNhdGFsb2dJdGVtU3RhdHVzImQKEUxpc3RJdGVtc1Jlc3BvbnNlEjYKBWl0ZW1zGAEgAygLMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQ2F0YWxvZ0l0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIjAKFUdldENhdGFsb2dJdGVtUmVxdWVzdBIXCg9jYXRhbG9nX2l0ZW1faWQYASABKAkiTwoWR2V0Q2F0YWxvZ0l0ZW1SZXNwb25zZRI1CgRpdGVtGAEgASgLMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuQ2F0YWxvZ0l0ZW0ikQUKGVB1Ymxpc2hDYXRhbG9nSXRlbVJlcXVlc3QSEQoJbW9kdWxlX2lkGAEgASgJEhYKDm1vZHVsZV92ZXJzaW9uGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEAoIY2F0ZWdvcnkYBSABKAkSOwoLY2FyZGluYWxpdHkYBiABKA4yJi5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLkNhcmRpbmFsaXR5EhQKDGluc3RhbmNlX2tleRgHIAEoCRIbChNwZXJfaW5zdGFuY2VfZmllbGRzGAggAygJEhUKDXNoYXJlZF9maWVsZHMYCSADKAkSGAoQZm9ybV9zY2hlbWFfanNvbhgKIAEoCRJgCg5kZWZhdWx0X3ZhbHVlcxgLIAMoCzJILmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLlB1Ymxpc2hDYXRhbG9nSXRlbVJlcXVlc3QuRGVmYXVsdFZhbHVlc0VudHJ5EhgKEHZpc2libGVfdG9fdGVhbXMYDCADKAkSGAoQbGF5ZXJfbG9naWNhbF9pZBgNIAEoCRJcCgxkZWZhdWx0X3RhZ3MYDiADKAsyRi5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5QdWJsaXNoQ2F0YWxvZ0l0ZW1SZXF1ZXN0LkRlZmF1bHRUYWdzRW50cnkSFQoNb3duZXJfdGVhbV9pZBgPIAEoCRo0ChJEZWZhdWx0VmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARoyChBEZWZhdWx0VGFnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUwoaUHVibGlzaENhdGFsb2dJdGVtUmVzcG9uc2USNQoEaXRlbRgBIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkNhdGFsb2dJdGVtIo8DChhVcGRhdGVDYXRhbG9nSXRlbVJlcXVlc3QSFwoPY2F0YWxvZ19pdGVtX2lkGAEgASgJEl8KDmRlZmF1bHRfdmFsdWVzGAIgAygLMkcuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuVXBkYXRlQ2F0YWxvZ0l0ZW1SZXF1ZXN0LkRlZmF1bHRWYWx1ZXNFbnRyeRIYChB2aXNpYmxlX3RvX3RlYW1zGAMgAygJEhgKEGZvcm1fc2NoZW1hX2pzb24YBCABKAkSWwoMZGVmYXVsdF90YWdzGAUgAygLMkUuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuVXBkYXRlQ2F0YWxvZ0l0ZW1SZXF1ZXN0LkRlZmF1bHRUYWdzRW50cnkaNAoSRGVmYXVsdFZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMgoQRGVmYXVsdFRhZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlIKGVVwZGF0ZUNhdGFsb2dJdGVtUmVzcG9uc2USNQoEaXRlbRgBIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkNhdGFsb2dJdGVtIkYKG0RlcHJlY2F0ZUNhdGFsb2dJdGVtUmVxdWVzdBIXCg9jYXRhbG9nX2l0ZW1faWQYASABKAkSDgoGcmVhc29uGAIgASgJIlUKHERlcHJlY2F0ZUNhdGFsb2dJdGVtUmVzcG9uc2USNQoEaXRlbRgBIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkNhdGFsb2dJdGVtQlxaWmdpdGh1Yi5jb20veHVhbnd1LWxhYnMvc2VsZnNlcnZpY2UtaWFjL3NlcnZlci9pbnRlcm5hbC9wcm90by9wbGF0Zm9ybS92MS9jYXRhbG9nO2NhdGFsb2d2MWIGcHJvdG8z", [file_platform_v1_common_enum, file_platform_v1_registry_dto]);
 
 /**
  * @generated from message aether.platform.v1.catalog.CatalogItem
@@ -275,104 +275,6 @@ export const GetCatalogItemResponseSchema: GenMessage<GetCatalogItemResponse> = 
   messageDesc(file_platform_v1_catalog_dto, 6);
 
 /**
- * @generated from message aether.platform.v1.catalog.ListModuleDependenciesRequest
- */
-export type ListModuleDependenciesRequest = Message<"aether.platform.v1.catalog.ListModuleDependenciesRequest"> & {
-  /**
-   * @generated from field: string module_id = 1;
-   */
-  moduleId: string;
-
-  /**
-   * @generated from field: string module_version = 2;
-   */
-  moduleVersion: string;
-
-  /**
-   * @generated from field: string env_id = 3;
-   */
-  envId: string;
-
-  /**
-   * @generated from field: string team_id = 4;
-   */
-  teamId: string;
-};
-
-/**
- * Describes the message aether.platform.v1.catalog.ListModuleDependenciesRequest.
- * Use `create(ListModuleDependenciesRequestSchema)` to create a new message.
- */
-export const ListModuleDependenciesRequestSchema: GenMessage<ListModuleDependenciesRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 7);
-
-/**
- * @generated from message aether.platform.v1.catalog.ListModuleDependenciesResponse
- */
-export type ListModuleDependenciesResponse = Message<"aether.platform.v1.catalog.ListModuleDependenciesResponse"> & {
-  /**
-   * @generated from field: repeated aether.platform.v1.catalog.ModuleDependencyInfo dependencies = 1;
-   */
-  dependencies: ModuleDependencyInfo[];
-};
-
-/**
- * Describes the message aether.platform.v1.catalog.ListModuleDependenciesResponse.
- * Use `create(ListModuleDependenciesResponseSchema)` to create a new message.
- */
-export const ListModuleDependenciesResponseSchema: GenMessage<ListModuleDependenciesResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 8);
-
-/**
- * @generated from message aether.platform.v1.catalog.ListAvailableStacksRequest
- */
-export type ListAvailableStacksRequest = Message<"aether.platform.v1.catalog.ListAvailableStacksRequest"> & {
-  /**
-   * @generated from field: string layer = 1;
-   */
-  layer: string;
-
-  /**
-   * @generated from field: string module_name = 2;
-   */
-  moduleName: string;
-
-  /**
-   * @generated from field: string env_id = 3;
-   */
-  envId: string;
-
-  /**
-   * @generated from field: string team_id = 4;
-   */
-  teamId: string;
-};
-
-/**
- * Describes the message aether.platform.v1.catalog.ListAvailableStacksRequest.
- * Use `create(ListAvailableStacksRequestSchema)` to create a new message.
- */
-export const ListAvailableStacksRequestSchema: GenMessage<ListAvailableStacksRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 9);
-
-/**
- * @generated from message aether.platform.v1.catalog.ListAvailableStacksResponse
- */
-export type ListAvailableStacksResponse = Message<"aether.platform.v1.catalog.ListAvailableStacksResponse"> & {
-  /**
-   * @generated from field: repeated aether.platform.v1.catalog.AvailableStack stacks = 1;
-   */
-  stacks: AvailableStack[];
-};
-
-/**
- * Describes the message aether.platform.v1.catalog.ListAvailableStacksResponse.
- * Use `create(ListAvailableStacksResponseSchema)` to create a new message.
- */
-export const ListAvailableStacksResponseSchema: GenMessage<ListAvailableStacksResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 10);
-
-/**
  * @generated from message aether.platform.v1.catalog.PublishCatalogItemRequest
  */
 export type PublishCatalogItemRequest = Message<"aether.platform.v1.catalog.PublishCatalogItemRequest"> & {
@@ -459,7 +361,7 @@ export type PublishCatalogItemRequest = Message<"aether.platform.v1.catalog.Publ
  * Use `create(PublishCatalogItemRequestSchema)` to create a new message.
  */
 export const PublishCatalogItemRequestSchema: GenMessage<PublishCatalogItemRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 11);
+  messageDesc(file_platform_v1_catalog_dto, 7);
 
 /**
  * @generated from message aether.platform.v1.catalog.PublishCatalogItemResponse
@@ -476,7 +378,7 @@ export type PublishCatalogItemResponse = Message<"aether.platform.v1.catalog.Pub
  * Use `create(PublishCatalogItemResponseSchema)` to create a new message.
  */
 export const PublishCatalogItemResponseSchema: GenMessage<PublishCatalogItemResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 12);
+  messageDesc(file_platform_v1_catalog_dto, 8);
 
 /**
  * @generated from message aether.platform.v1.catalog.UpdateCatalogItemRequest
@@ -513,7 +415,7 @@ export type UpdateCatalogItemRequest = Message<"aether.platform.v1.catalog.Updat
  * Use `create(UpdateCatalogItemRequestSchema)` to create a new message.
  */
 export const UpdateCatalogItemRequestSchema: GenMessage<UpdateCatalogItemRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 13);
+  messageDesc(file_platform_v1_catalog_dto, 9);
 
 /**
  * @generated from message aether.platform.v1.catalog.UpdateCatalogItemResponse
@@ -530,7 +432,7 @@ export type UpdateCatalogItemResponse = Message<"aether.platform.v1.catalog.Upda
  * Use `create(UpdateCatalogItemResponseSchema)` to create a new message.
  */
 export const UpdateCatalogItemResponseSchema: GenMessage<UpdateCatalogItemResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 14);
+  messageDesc(file_platform_v1_catalog_dto, 10);
 
 /**
  * @generated from message aether.platform.v1.catalog.DeprecateCatalogItemRequest
@@ -552,7 +454,7 @@ export type DeprecateCatalogItemRequest = Message<"aether.platform.v1.catalog.De
  * Use `create(DeprecateCatalogItemRequestSchema)` to create a new message.
  */
 export const DeprecateCatalogItemRequestSchema: GenMessage<DeprecateCatalogItemRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 15);
+  messageDesc(file_platform_v1_catalog_dto, 11);
 
 /**
  * @generated from message aether.platform.v1.catalog.DeprecateCatalogItemResponse
@@ -569,5 +471,5 @@ export type DeprecateCatalogItemResponse = Message<"aether.platform.v1.catalog.D
  * Use `create(DeprecateCatalogItemResponseSchema)` to create a new message.
  */
 export const DeprecateCatalogItemResponseSchema: GenMessage<DeprecateCatalogItemResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_catalog_dto, 16);
+  messageDesc(file_platform_v1_catalog_dto, 12);
 

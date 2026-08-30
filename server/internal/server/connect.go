@@ -20,6 +20,7 @@ import (
 	catalogv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog/catalogv1connect"
 	lifecyclev1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle/lifecyclev1connect"
 	registryv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry/registryv1connect"
+	cloudv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/cloud/cloudv1connect"
 )
 
 // ProvideServerConfig assembles the full ServerConfig: gin middleware chain
@@ -35,6 +36,7 @@ func ProvideServerConfig(
 	registry *connectapi.RegistryHandler,
 	lifecycle *connectapi.LifecycleHandler,
 	admin *connectapi.AdminHandler,
+	entitlement *connectapi.EntitlementHandler,
 	logger *otelzap.Logger,
 ) (*middleware.ServerConfig, error) {
 	// Build the Connect interceptor chain: otelconnect + auth/rbac/ratelimit + audit + error-wrap.
@@ -94,6 +96,14 @@ func ProvideServerConfig(
 		admin, connect.WithInterceptors(allInterceptors...),
 	)
 	connectOpts = append(connectOpts, middleware.WithConnectHandler(adminPath, adminHandlerHTTP))
+
+	// Server-facing EntitlementService (W26): which cloud accounts a team may
+	// request in — powers the request form's account dropdown (D23 governance
+	// replacing the admin-wide account list).
+	entPath, entHandlerHTTP := cloudv1connect.NewEntitlementServiceHandler(
+		entitlement, connect.WithInterceptors(allInterceptors...),
+	)
+	connectOpts = append(connectOpts, middleware.WithConnectHandler(entPath, entHandlerHTTP))
 
 	return middleware.Apply(connectOpts...), nil
 }

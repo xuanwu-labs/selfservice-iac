@@ -4,14 +4,14 @@
 
 import type { GenFile, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { DeprecateCatalogItemRequestSchema, DeprecateCatalogItemResponseSchema, GetCatalogItemRequestSchema, GetCatalogItemResponseSchema, ListAvailableStacksRequestSchema, ListAvailableStacksResponseSchema, ListItemsRequestSchema, ListItemsResponseSchema, ListModuleDependenciesRequestSchema, ListModuleDependenciesResponseSchema, PublishCatalogItemRequestSchema, PublishCatalogItemResponseSchema, UpdateCatalogItemRequestSchema, UpdateCatalogItemResponseSchema } from "./dto_pb.js";
+import type { DeprecateCatalogItemRequestSchema, DeprecateCatalogItemResponseSchema, GetCatalogItemRequestSchema, GetCatalogItemResponseSchema, ListItemsRequestSchema, ListItemsResponseSchema, PublishCatalogItemRequestSchema, PublishCatalogItemResponseSchema, UpdateCatalogItemRequestSchema, UpdateCatalogItemResponseSchema } from "./dto_pb.js";
 import { file_platform_v1_catalog_dto } from "./dto_pb.js";
 
 /**
  * Describes the file platform/v1/catalog/srv.proto.
  */
 export const file_platform_v1_catalog_srv: GenFile = /*@__PURE__*/
-  fileDesc("Ch1wbGF0Zm9ybS92MS9jYXRhbG9nL3Nydi5wcm90bxIaYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cylgQKDkNhdGFsb2dTZXJ2aWNlEmoKCUxpc3RJdGVtcxIsLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkxpc3RJdGVtc1JlcXVlc3QaLS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5MaXN0SXRlbXNSZXNwb25zZSIAEnkKDkdldENhdGFsb2dJdGVtEjEuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXF1ZXN0GjIuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXNwb25zZSIAEpEBChZMaXN0TW9kdWxlRGVwZW5kZW5jaWVzEjkuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuTGlzdE1vZHVsZURlcGVuZGVuY2llc1JlcXVlc3QaOi5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5MaXN0TW9kdWxlRGVwZW5kZW5jaWVzUmVzcG9uc2UiABKIAQoTTGlzdEF2YWlsYWJsZVN0YWNrcxI2LmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkxpc3RBdmFpbGFibGVTdGFja3NSZXF1ZXN0GjcuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuTGlzdEF2YWlsYWJsZVN0YWNrc1Jlc3BvbnNlIgAysAMKE0NhdGFsb2dBZG1pblNlcnZpY2UShQEKElB1Ymxpc2hDYXRhbG9nSXRlbRI1LmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLlB1Ymxpc2hDYXRhbG9nSXRlbVJlcXVlc3QaNi5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5QdWJsaXNoQ2F0YWxvZ0l0ZW1SZXNwb25zZSIAEoIBChFVcGRhdGVDYXRhbG9nSXRlbRI0LmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLlVwZGF0ZUNhdGFsb2dJdGVtUmVxdWVzdBo1LmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLlVwZGF0ZUNhdGFsb2dJdGVtUmVzcG9uc2UiABKLAQoURGVwcmVjYXRlQ2F0YWxvZ0l0ZW0SNy5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5EZXByZWNhdGVDYXRhbG9nSXRlbVJlcXVlc3QaOC5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5EZXByZWNhdGVDYXRhbG9nSXRlbVJlc3BvbnNlIgBCXFpaZ2l0aHViLmNvbS94dWFud3UtbGFicy9zZWxmc2VydmljZS1pYWMvc2VydmVyL2ludGVybmFsL3Byb3RvL3BsYXRmb3JtL3YxL2NhdGFsb2c7Y2F0YWxvZ3YxYgZwcm90bzM", [file_platform_v1_catalog_dto]);
+  fileDesc("Ch1wbGF0Zm9ybS92MS9jYXRhbG9nL3Nydi5wcm90bxIaYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cy9wEKDkNhdGFsb2dTZXJ2aWNlEmoKCUxpc3RJdGVtcxIsLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkxpc3RJdGVtc1JlcXVlc3QaLS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5MaXN0SXRlbXNSZXNwb25zZSIAEnkKDkdldENhdGFsb2dJdGVtEjEuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXF1ZXN0GjIuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXNwb25zZSIAMrADChNDYXRhbG9nQWRtaW5TZXJ2aWNlEoUBChJQdWJsaXNoQ2F0YWxvZ0l0ZW0SNS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5QdWJsaXNoQ2F0YWxvZ0l0ZW1SZXF1ZXN0GjYuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuUHVibGlzaENhdGFsb2dJdGVtUmVzcG9uc2UiABKCAQoRVXBkYXRlQ2F0YWxvZ0l0ZW0SNC5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5VcGRhdGVDYXRhbG9nSXRlbVJlcXVlc3QaNS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5VcGRhdGVDYXRhbG9nSXRlbVJlc3BvbnNlIgASiwEKFERlcHJlY2F0ZUNhdGFsb2dJdGVtEjcuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuRGVwcmVjYXRlQ2F0YWxvZ0l0ZW1SZXF1ZXN0GjguYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuRGVwcmVjYXRlQ2F0YWxvZ0l0ZW1SZXNwb25zZSIAQlxaWmdpdGh1Yi5jb20veHVhbnd1LWxhYnMvc2VsZnNlcnZpY2UtaWFjL3NlcnZlci9pbnRlcm5hbC9wcm90by9wbGF0Zm9ybS92MS9jYXRhbG9nO2NhdGFsb2d2MWIGcHJvdG8z", [file_platform_v1_catalog_dto]);
 
 /**
  * ============================================================
@@ -36,22 +36,6 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof GetCatalogItemRequestSchema;
     output: typeof GetCatalogItemResponseSchema;
-  },
-  /**
-   * @generated from rpc aether.platform.v1.catalog.CatalogService.ListModuleDependencies
-   */
-  listModuleDependencies: {
-    methodKind: "unary";
-    input: typeof ListModuleDependenciesRequestSchema;
-    output: typeof ListModuleDependenciesResponseSchema;
-  },
-  /**
-   * @generated from rpc aether.platform.v1.catalog.CatalogService.ListAvailableStacks
-   */
-  listAvailableStacks: {
-    methodKind: "unary";
-    input: typeof ListAvailableStacksRequestSchema;
-    output: typeof ListAvailableStacksResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_platform_v1_catalog_srv, 0);

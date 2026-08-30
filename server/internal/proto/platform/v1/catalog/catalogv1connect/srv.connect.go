@@ -41,12 +41,6 @@ const (
 	// CatalogServiceGetCatalogItemProcedure is the fully-qualified name of the CatalogService's
 	// GetCatalogItem RPC.
 	CatalogServiceGetCatalogItemProcedure = "/aether.platform.v1.catalog.CatalogService/GetCatalogItem"
-	// CatalogServiceListModuleDependenciesProcedure is the fully-qualified name of the CatalogService's
-	// ListModuleDependencies RPC.
-	CatalogServiceListModuleDependenciesProcedure = "/aether.platform.v1.catalog.CatalogService/ListModuleDependencies"
-	// CatalogServiceListAvailableStacksProcedure is the fully-qualified name of the CatalogService's
-	// ListAvailableStacks RPC.
-	CatalogServiceListAvailableStacksProcedure = "/aether.platform.v1.catalog.CatalogService/ListAvailableStacks"
 	// CatalogAdminServicePublishCatalogItemProcedure is the fully-qualified name of the
 	// CatalogAdminService's PublishCatalogItem RPC.
 	CatalogAdminServicePublishCatalogItemProcedure = "/aether.platform.v1.catalog.CatalogAdminService/PublishCatalogItem"
@@ -62,8 +56,6 @@ const (
 type CatalogServiceClient interface {
 	ListItems(context.Context, *connect.Request[catalog.ListItemsRequest]) (*connect.Response[catalog.ListItemsResponse], error)
 	GetCatalogItem(context.Context, *connect.Request[catalog.GetCatalogItemRequest]) (*connect.Response[catalog.GetCatalogItemResponse], error)
-	ListModuleDependencies(context.Context, *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error)
-	ListAvailableStacks(context.Context, *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the aether.platform.v1.catalog.CatalogService
@@ -89,27 +81,13 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("GetCatalogItem")),
 			connect.WithClientOptions(opts...),
 		),
-		listModuleDependencies: connect.NewClient[catalog.ListModuleDependenciesRequest, catalog.ListModuleDependenciesResponse](
-			httpClient,
-			baseURL+CatalogServiceListModuleDependenciesProcedure,
-			connect.WithSchema(catalogServiceMethods.ByName("ListModuleDependencies")),
-			connect.WithClientOptions(opts...),
-		),
-		listAvailableStacks: connect.NewClient[catalog.ListAvailableStacksRequest, catalog.ListAvailableStacksResponse](
-			httpClient,
-			baseURL+CatalogServiceListAvailableStacksProcedure,
-			connect.WithSchema(catalogServiceMethods.ByName("ListAvailableStacks")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	listItems              *connect.Client[catalog.ListItemsRequest, catalog.ListItemsResponse]
-	getCatalogItem         *connect.Client[catalog.GetCatalogItemRequest, catalog.GetCatalogItemResponse]
-	listModuleDependencies *connect.Client[catalog.ListModuleDependenciesRequest, catalog.ListModuleDependenciesResponse]
-	listAvailableStacks    *connect.Client[catalog.ListAvailableStacksRequest, catalog.ListAvailableStacksResponse]
+	listItems      *connect.Client[catalog.ListItemsRequest, catalog.ListItemsResponse]
+	getCatalogItem *connect.Client[catalog.GetCatalogItemRequest, catalog.GetCatalogItemResponse]
 }
 
 // ListItems calls aether.platform.v1.catalog.CatalogService.ListItems.
@@ -122,23 +100,11 @@ func (c *catalogServiceClient) GetCatalogItem(ctx context.Context, req *connect.
 	return c.getCatalogItem.CallUnary(ctx, req)
 }
 
-// ListModuleDependencies calls aether.platform.v1.catalog.CatalogService.ListModuleDependencies.
-func (c *catalogServiceClient) ListModuleDependencies(ctx context.Context, req *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error) {
-	return c.listModuleDependencies.CallUnary(ctx, req)
-}
-
-// ListAvailableStacks calls aether.platform.v1.catalog.CatalogService.ListAvailableStacks.
-func (c *catalogServiceClient) ListAvailableStacks(ctx context.Context, req *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error) {
-	return c.listAvailableStacks.CallUnary(ctx, req)
-}
-
 // CatalogServiceHandler is an implementation of the aether.platform.v1.catalog.CatalogService
 // service.
 type CatalogServiceHandler interface {
 	ListItems(context.Context, *connect.Request[catalog.ListItemsRequest]) (*connect.Response[catalog.ListItemsResponse], error)
 	GetCatalogItem(context.Context, *connect.Request[catalog.GetCatalogItemRequest]) (*connect.Response[catalog.GetCatalogItemResponse], error)
-	ListModuleDependencies(context.Context, *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error)
-	ListAvailableStacks(context.Context, *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -160,28 +126,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("GetCatalogItem")),
 		connect.WithHandlerOptions(opts...),
 	)
-	catalogServiceListModuleDependenciesHandler := connect.NewUnaryHandler(
-		CatalogServiceListModuleDependenciesProcedure,
-		svc.ListModuleDependencies,
-		connect.WithSchema(catalogServiceMethods.ByName("ListModuleDependencies")),
-		connect.WithHandlerOptions(opts...),
-	)
-	catalogServiceListAvailableStacksHandler := connect.NewUnaryHandler(
-		CatalogServiceListAvailableStacksProcedure,
-		svc.ListAvailableStacks,
-		connect.WithSchema(catalogServiceMethods.ByName("ListAvailableStacks")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/aether.platform.v1.catalog.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceListItemsProcedure:
 			catalogServiceListItemsHandler.ServeHTTP(w, r)
 		case CatalogServiceGetCatalogItemProcedure:
 			catalogServiceGetCatalogItemHandler.ServeHTTP(w, r)
-		case CatalogServiceListModuleDependenciesProcedure:
-			catalogServiceListModuleDependenciesHandler.ServeHTTP(w, r)
-		case CatalogServiceListAvailableStacksProcedure:
-			catalogServiceListAvailableStacksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -197,14 +147,6 @@ func (UnimplementedCatalogServiceHandler) ListItems(context.Context, *connect.Re
 
 func (UnimplementedCatalogServiceHandler) GetCatalogItem(context.Context, *connect.Request[catalog.GetCatalogItemRequest]) (*connect.Response[catalog.GetCatalogItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogService.GetCatalogItem is not implemented"))
-}
-
-func (UnimplementedCatalogServiceHandler) ListModuleDependencies(context.Context, *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogService.ListModuleDependencies is not implemented"))
-}
-
-func (UnimplementedCatalogServiceHandler) ListAvailableStacks(context.Context, *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogService.ListAvailableStacks is not implemented"))
 }
 
 // CatalogAdminServiceClient is a client for the aether.platform.v1.catalog.CatalogAdminService
