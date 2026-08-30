@@ -558,6 +558,114 @@ func (x *AddModuleDependenciesRequest) GetDependencies() []*ModuleDependency {
 	return nil
 }
 
+// ListGitRefs (W23): ls-remote a git source without cloning — powers the
+// registration form's version picker (branches + tags auto-fetched).
+type ListGitRefsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	GitSource string                 `protobuf:"bytes,1,opt,name=git_source,json=gitSource,proto3" json:"git_source,omitempty"`
+	// credential_id: optional credentials.id (kind=git) for private repos.
+	// Empty = anonymous.
+	CredentialId  string `protobuf:"bytes,2,opt,name=credential_id,json=credentialId,proto3" json:"credential_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGitRefsRequest) Reset() {
+	*x = ListGitRefsRequest{}
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGitRefsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGitRefsRequest) ProtoMessage() {}
+
+func (x *ListGitRefsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGitRefsRequest.ProtoReflect.Descriptor instead.
+func (*ListGitRefsRequest) Descriptor() ([]byte, []int) {
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListGitRefsRequest) GetGitSource() string {
+	if x != nil {
+		return x.GitSource
+	}
+	return ""
+}
+
+func (x *ListGitRefsRequest) GetCredentialId() string {
+	if x != nil {
+		return x.CredentialId
+	}
+	return ""
+}
+
+type ListGitRefsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Branches      []string               `protobuf:"bytes,1,rep,name=branches,proto3" json:"branches,omitempty"`
+	Tags          []string               `protobuf:"bytes,2,rep,name=tags,proto3" json:"tags,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGitRefsResponse) Reset() {
+	*x = ListGitRefsResponse{}
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGitRefsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGitRefsResponse) ProtoMessage() {}
+
+func (x *ListGitRefsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGitRefsResponse.ProtoReflect.Descriptor instead.
+func (*ListGitRefsResponse) Descriptor() ([]byte, []int) {
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListGitRefsResponse) GetBranches() []string {
+	if x != nil {
+		return x.Branches
+	}
+	return nil
+}
+
+func (x *ListGitRefsResponse) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
 type AddModuleDependenciesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// added: number of rows actually inserted (already-declared variable
@@ -570,7 +678,7 @@ type AddModuleDependenciesResponse struct {
 
 func (x *AddModuleDependenciesResponse) Reset() {
 	*x = AddModuleDependenciesResponse{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[6]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +690,7 @@ func (x *AddModuleDependenciesResponse) String() string {
 func (*AddModuleDependenciesResponse) ProtoMessage() {}
 
 func (x *AddModuleDependenciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[6]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +703,7 @@ func (x *AddModuleDependenciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddModuleDependenciesResponse.ProtoReflect.Descriptor instead.
 func (*AddModuleDependenciesResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{6}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AddModuleDependenciesResponse) GetAdded() int32 {
@@ -623,7 +731,7 @@ type ListModulesRequest struct {
 
 func (x *ListModulesRequest) Reset() {
 	*x = ListModulesRequest{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[7]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -635,7 +743,7 @@ func (x *ListModulesRequest) String() string {
 func (*ListModulesRequest) ProtoMessage() {}
 
 func (x *ListModulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[7]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -648,7 +756,7 @@ func (x *ListModulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModulesRequest.ProtoReflect.Descriptor instead.
 func (*ListModulesRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{7}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListModulesRequest) GetPagination() *common.PageRequest {
@@ -682,7 +790,7 @@ type ListModulesResponse struct {
 
 func (x *ListModulesResponse) Reset() {
 	*x = ListModulesResponse{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[8]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +802,7 @@ func (x *ListModulesResponse) String() string {
 func (*ListModulesResponse) ProtoMessage() {}
 
 func (x *ListModulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[8]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +815,7 @@ func (x *ListModulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModulesResponse.ProtoReflect.Descriptor instead.
 func (*ListModulesResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{8}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListModulesResponse) GetModules() []*Module {
@@ -733,7 +841,7 @@ type GetModuleRequest struct {
 
 func (x *GetModuleRequest) Reset() {
 	*x = GetModuleRequest{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[9]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +853,7 @@ func (x *GetModuleRequest) String() string {
 func (*GetModuleRequest) ProtoMessage() {}
 
 func (x *GetModuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[9]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +866,7 @@ func (x *GetModuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModuleRequest.ProtoReflect.Descriptor instead.
 func (*GetModuleRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{9}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetModuleRequest) GetModuleId() string {
@@ -777,7 +885,7 @@ type GetModuleResponse struct {
 
 func (x *GetModuleResponse) Reset() {
 	*x = GetModuleResponse{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[10]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -789,7 +897,7 @@ func (x *GetModuleResponse) String() string {
 func (*GetModuleResponse) ProtoMessage() {}
 
 func (x *GetModuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[10]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -802,7 +910,7 @@ func (x *GetModuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModuleResponse.ProtoReflect.Descriptor instead.
 func (*GetModuleResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{10}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetModuleResponse) GetModule() *Module {
@@ -823,7 +931,7 @@ type DeprecateModuleRequest struct {
 
 func (x *DeprecateModuleRequest) Reset() {
 	*x = DeprecateModuleRequest{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[11]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -835,7 +943,7 @@ func (x *DeprecateModuleRequest) String() string {
 func (*DeprecateModuleRequest) ProtoMessage() {}
 
 func (x *DeprecateModuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[11]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -848,7 +956,7 @@ func (x *DeprecateModuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateModuleRequest.ProtoReflect.Descriptor instead.
 func (*DeprecateModuleRequest) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{11}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeprecateModuleRequest) GetModuleId() string {
@@ -881,7 +989,7 @@ type DeprecateModuleResponse struct {
 
 func (x *DeprecateModuleResponse) Reset() {
 	*x = DeprecateModuleResponse{}
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[12]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +1001,7 @@ func (x *DeprecateModuleResponse) String() string {
 func (*DeprecateModuleResponse) ProtoMessage() {}
 
 func (x *DeprecateModuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_platform_v1_registry_dto_proto_msgTypes[12]
+	mi := &file_platform_v1_registry_dto_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +1014,7 @@ func (x *DeprecateModuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateModuleResponse.ProtoReflect.Descriptor instead.
 func (*DeprecateModuleResponse) Descriptor() ([]byte, []int) {
-	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{12}
+	return file_platform_v1_registry_dto_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeprecateModuleResponse) GetModule() *Module {
@@ -972,7 +1080,14 @@ const file_platform_v1_registry_dto_proto_rawDesc = "" +
 	"\x16suggested_dependencies\x18\x03 \x03(\v2-.aether.platform.v1.registry.ModuleDependencyR\x15suggestedDependencies\"\x9d\x01\n" +
 	"\x1cAddModuleDependenciesRequest\x12*\n" +
 	"\x11module_version_id\x18\x01 \x01(\tR\x0fmoduleVersionId\x12Q\n" +
-	"\fdependencies\x18\x02 \x03(\v2-.aether.platform.v1.registry.ModuleDependencyR\fdependencies\"\x88\x01\n" +
+	"\fdependencies\x18\x02 \x03(\v2-.aether.platform.v1.registry.ModuleDependencyR\fdependencies\"X\n" +
+	"\x12ListGitRefsRequest\x12\x1d\n" +
+	"\n" +
+	"git_source\x18\x01 \x01(\tR\tgitSource\x12#\n" +
+	"\rcredential_id\x18\x02 \x01(\tR\fcredentialId\"E\n" +
+	"\x13ListGitRefsResponse\x12\x1a\n" +
+	"\bbranches\x18\x01 \x03(\tR\bbranches\x12\x12\n" +
+	"\x04tags\x18\x02 \x03(\tR\x04tags\"\x88\x01\n" +
 	"\x1dAddModuleDependenciesResponse\x12\x14\n" +
 	"\x05added\x18\x01 \x01(\x05R\x05added\x12Q\n" +
 	"\fdependencies\x18\x02 \x03(\v2-.aether.platform.v1.registry.ModuleDependencyR\fdependencies\"\xd3\x01\n" +
@@ -1010,7 +1125,7 @@ func file_platform_v1_registry_dto_proto_rawDescGZIP() []byte {
 	return file_platform_v1_registry_dto_proto_rawDescData
 }
 
-var file_platform_v1_registry_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_platform_v1_registry_dto_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_platform_v1_registry_dto_proto_goTypes = []any{
 	(*Module)(nil),                        // 0: aether.platform.v1.registry.Module
 	(*ModuleVersion)(nil),                 // 1: aether.platform.v1.registry.ModuleVersion
@@ -1018,19 +1133,21 @@ var file_platform_v1_registry_dto_proto_goTypes = []any{
 	(*RegisterModuleRequest)(nil),         // 3: aether.platform.v1.registry.RegisterModuleRequest
 	(*RegisterModuleResponse)(nil),        // 4: aether.platform.v1.registry.RegisterModuleResponse
 	(*AddModuleDependenciesRequest)(nil),  // 5: aether.platform.v1.registry.AddModuleDependenciesRequest
-	(*AddModuleDependenciesResponse)(nil), // 6: aether.platform.v1.registry.AddModuleDependenciesResponse
-	(*ListModulesRequest)(nil),            // 7: aether.platform.v1.registry.ListModulesRequest
-	(*ListModulesResponse)(nil),           // 8: aether.platform.v1.registry.ListModulesResponse
-	(*GetModuleRequest)(nil),              // 9: aether.platform.v1.registry.GetModuleRequest
-	(*GetModuleResponse)(nil),             // 10: aether.platform.v1.registry.GetModuleResponse
-	(*DeprecateModuleRequest)(nil),        // 11: aether.platform.v1.registry.DeprecateModuleRequest
-	(*DeprecateModuleResponse)(nil),       // 12: aether.platform.v1.registry.DeprecateModuleResponse
-	(common.ModuleStatus)(0),              // 13: aether.platform.v1.common.ModuleStatus
-	(*common.PageRequest)(nil),            // 14: aether.platform.v1.common.PageRequest
-	(*common.PageResponse)(nil),           // 15: aether.platform.v1.common.PageResponse
+	(*ListGitRefsRequest)(nil),            // 6: aether.platform.v1.registry.ListGitRefsRequest
+	(*ListGitRefsResponse)(nil),           // 7: aether.platform.v1.registry.ListGitRefsResponse
+	(*AddModuleDependenciesResponse)(nil), // 8: aether.platform.v1.registry.AddModuleDependenciesResponse
+	(*ListModulesRequest)(nil),            // 9: aether.platform.v1.registry.ListModulesRequest
+	(*ListModulesResponse)(nil),           // 10: aether.platform.v1.registry.ListModulesResponse
+	(*GetModuleRequest)(nil),              // 11: aether.platform.v1.registry.GetModuleRequest
+	(*GetModuleResponse)(nil),             // 12: aether.platform.v1.registry.GetModuleResponse
+	(*DeprecateModuleRequest)(nil),        // 13: aether.platform.v1.registry.DeprecateModuleRequest
+	(*DeprecateModuleResponse)(nil),       // 14: aether.platform.v1.registry.DeprecateModuleResponse
+	(common.ModuleStatus)(0),              // 15: aether.platform.v1.common.ModuleStatus
+	(*common.PageRequest)(nil),            // 16: aether.platform.v1.common.PageRequest
+	(*common.PageResponse)(nil),           // 17: aether.platform.v1.common.PageResponse
 }
 var file_platform_v1_registry_dto_proto_depIdxs = []int32{
-	13, // 0: aether.platform.v1.registry.Module.status:type_name -> aether.platform.v1.common.ModuleStatus
+	15, // 0: aether.platform.v1.registry.Module.status:type_name -> aether.platform.v1.common.ModuleStatus
 	1,  // 1: aether.platform.v1.registry.Module.versions:type_name -> aether.platform.v1.registry.ModuleVersion
 	2,  // 2: aether.platform.v1.registry.ModuleVersion.dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
 	2,  // 3: aether.platform.v1.registry.RegisterModuleRequest.dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
@@ -1038,10 +1155,10 @@ var file_platform_v1_registry_dto_proto_depIdxs = []int32{
 	2,  // 5: aether.platform.v1.registry.RegisterModuleResponse.suggested_dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
 	2,  // 6: aether.platform.v1.registry.AddModuleDependenciesRequest.dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
 	2,  // 7: aether.platform.v1.registry.AddModuleDependenciesResponse.dependencies:type_name -> aether.platform.v1.registry.ModuleDependency
-	14, // 8: aether.platform.v1.registry.ListModulesRequest.pagination:type_name -> aether.platform.v1.common.PageRequest
-	13, // 9: aether.platform.v1.registry.ListModulesRequest.status_filter:type_name -> aether.platform.v1.common.ModuleStatus
+	16, // 8: aether.platform.v1.registry.ListModulesRequest.pagination:type_name -> aether.platform.v1.common.PageRequest
+	15, // 9: aether.platform.v1.registry.ListModulesRequest.status_filter:type_name -> aether.platform.v1.common.ModuleStatus
 	0,  // 10: aether.platform.v1.registry.ListModulesResponse.modules:type_name -> aether.platform.v1.registry.Module
-	15, // 11: aether.platform.v1.registry.ListModulesResponse.pagination:type_name -> aether.platform.v1.common.PageResponse
+	17, // 11: aether.platform.v1.registry.ListModulesResponse.pagination:type_name -> aether.platform.v1.common.PageResponse
 	0,  // 12: aether.platform.v1.registry.GetModuleResponse.module:type_name -> aether.platform.v1.registry.Module
 	0,  // 13: aether.platform.v1.registry.DeprecateModuleResponse.module:type_name -> aether.platform.v1.registry.Module
 	14, // [14:14] is the sub-list for method output_type
@@ -1062,7 +1179,7 @@ func file_platform_v1_registry_dto_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_platform_v1_registry_dto_proto_rawDesc), len(file_platform_v1_registry_dto_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

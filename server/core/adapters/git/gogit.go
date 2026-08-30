@@ -17,11 +17,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/storage/memory"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	"github.com/go-git/go-git/v5/plumbing/transport/ssh"
 )
@@ -196,3 +198,42 @@ func writeSSHKeyTemp(key []byte) (string, error) {
 // Compile-time check that ssh package is used (avoids unused import when
 // SSHKey path is not reached in some build configs).
 var _ = ssh.DefaultSSHConfig
+
+// ListRefs lists the remote's branch and tag names without cloning: an
+// in-memory remote + ls-remote. The symbolic HEAD ref is dropped; names are
+// returned bare (refs/heads/ and refs/tags/ prefixes stripped). Auth mirrors
+// Clone (HTTPS BasicAuth from CloneAuth; nil = anonymous).
+func (g *GoGitProvider) ListRefs(ctx context.Context, url string, auth *CloneAuth) ([]string, []string, error) {
+	if url == "" {
+		return nil, nil, fmt.Errorf("git ListRefs: url is empty")
+	}
+	remote := git.NewRemote(memory.NewStorage(), &config.RemoteConfig{
+		Name: "origin",
+		URLs: []string{url},
+	})
+	opts := &git.ListOptions{}
+	if auth != nil && len(auth.SSHKey) == 0 && auth.Username != "" {
+		opts.Auth = &githttp.BasicAuth{Username: auth.Username, Password: auth.Password}
+	} else if auth != nil && len(auth.SSHKey) > 0 {
+		if k, err := ssh.NewPublicKeys("git", auth.SSHKey, ""); err == nil {
+			opts.Auth = k
+		}
+	}
+	refs, err := remote.List(opts)
+	if err != nil {
+		return nil, nil, fmt.Errorf("git ListRefs %s: %w", url, err)
+	}
+	branches := make([]string, 0, 8)
+	tags := make([]string, 0, 8)
+	for _, r := range refs {
+		switch {
+		case r.Name().IsBranch():
+			branches = append(branches, r.Name().Short())
+		case r.Name().IsTag():
+			tags = append(tags, r.Name().Short())
+		}
+	}
+	sort.Strings(branches)
+	sort.Strings(tags)
+	return branches, tags, nil
+}

@@ -687,3 +687,64 @@ input 映射 / Terramate stack depends_on）：业界共识 = 显式声明 +
 - [ ] 36.6 注册时手动声明区可预取建议（需注册前轻量 clone），
   当前设计为注册后确认，一次 clone 零额外开销
 - [ ] 36.7 依赖拓扑可视化（audit-state-deps-sublayers 已有设想）
+
+## 37-W23/24/25 手册级 GUI 验收 + 修复（2026-08-30）
+
+按用户目标做全手册 GUI 测试（管理设置→注册→发布→申请→审批→apply→
+销毁→云端同步）+ 接口审计。IAB 输入面多次退化（点击不达页面），
+按 web-gui-tester 规则改为「API 驱动同一批 RPC + UI 展示验证」混合
+模式，证据存 gui-test-screenshots/。
+
+### 测试通过项
+
+- [x] 37.1 P1 管理设置：Git 仓库 CRUD（新增校验/删除确认/DB 对齐
+      4↔4→3↔3）、云账号新增校验（4 必填拦截）、后端三区渲染与 API
+      完全一致（此前"tm-state 不一致"为视觉模型误读 Bucket 列）
+- [x] 37.2 P2 版本自动拉取（W23）：GitProvider.ListRefs（TDD：本地
+      file:// 仓库含分支/tag 用例）→ ListGitRefs RPC（实测 Gitea
+      返回 main+v1.0.0）→ 注册表单版本 Select（⑂ 分支/🏷 标签）
+- [x] 37.3 P2 重注册语义（W24）：ModuleRepo.RegisterOrBumpVersion
+      ——同名同源新版本=升版（is_current 切换，实测 vpc HEAD→main）、
+      同版本重复=友好中文报错（替换原 raw SQL 23505）；DB 容器测试
+      因本机无 Docker 跳过（CI 覆盖），以真实 PG 活体验证替代
+- [x] 37.4 P2/P3：nat-gateway 注册→后端同名匹配建议弹窗（vpc_id/
+      vswitch_id 两条）→采纳入库→发布到目录（网络分类）全流程；
+      vpc 模块依赖展示（2 条真实数据）
+- [x] 37.5 P4 真实云链路：VPC→VSwitch→SecurityGroup 三单全绿
+      （plan→审批→apply 成功，terraform 输出 Resources destroyed/
+      created，remote_state 跨层注入工作正常）；清单页展示 Stack
+- [x] 37.6 P5 销毁：依赖闸门（VPC 销毁被阻断并列出 sg+vswitch）→
+      逆向销毁 sg→vswitch→vpc（Destroy complete）→库存归零（0 栈）
+- [x] 37.7 P6 错误工单：失败工单详情（状态标签/步骤条/时间线/重试
+      按钮修复）显示正确；ECS 两次失败（①instance_type 含连字符被
+      模块校验拒 ②apply 阶段云侧失败，根因见 #8）作为错误样本
+
+### 发现并修复（本轮）
+
+- [x] #6 (P1) 黄金路径回归：默认参数折叠面板默认展开 → 12 字段全
+      铺开（提交键 1741px）。修复：默认收起（W25）
+- [x] #9 (P1) apply/plan 失败根因丢失：eventLogger 丢弃 contextMap
+      的 error，request_events 只有 "from -> to"。修复：message 携
+      带 cause 尾部 400 字符（接口签名贯穿 EventRecorder/repo）
+- [x] #10 (P1) statusToKey 只认数字枚举：Connect-JSON 发字符串
+      "REQUEST_STATUS_FAILED_RETRYABLE" → 重试按钮/错误步骤失效。
+      修复：REQUEST_STATUS_ 前缀归一化
+- [x] #4 (P0) 重注册 raw SQL 23505 → 升版语义（见 37.3）
+
+### 发现记录（未修）
+
+- [ ] #5 发布弹窗分类/分层预填不智能（按模块路径/名称推断）
+- [ ] #7 可选空默认变量（ipv6_cidr_block 等"留空=自动"）占主参数
+      区；需模块仓库给真实默认或按 required 归组
+- [ ] #8 apply 失败日志截断：terramate stderr 的诊断体（with 与
+      Error 行之间）在日志中丢失，root cause 不可见（37.9 已让事件
+      携带尾部，后续应保存 apply 输出 artifact）
+- [ ] #11 ECS apply 云侧失败根因待查（余额/库存/配额？下次重试将
+      由 #9 修复直接显示根因）
+- [ ] 云账号行缺"测试连接"入口（TestCredential 已在后端凭据管理用）
+- [ ] 接口审计 9/52 前端未直调：CreateCredential(隐式建)/EvaluateGate
+      (内部)/GetApprovalRun(增强) 合理保留；DeprecateCatalogItem/
+      UpdateCatalogItem/DeprecateModule 缺 UI 入口（Phase 2）；
+      ListAvailableStacks+ListModuleDependencies 与
+      ListUpstreamStacks 重复（裁剪候选）；
+      ListRequestableCloudAccounts 应接管申请表单云账号下拉（D23）

@@ -103,6 +103,20 @@ message AddModuleDependenciesRequest {
   repeated ModuleDependency dependencies = 2;
 }
 
+// ListGitRefs (W23): ls-remote a git source without cloning — powers the
+// registration form's version picker (branches + tags auto-fetched).
+message ListGitRefsRequest {
+  string git_source = 1;
+  // credential_id: optional credentials.id (kind=git) for private repos.
+  // Empty = anonymous.
+  string credential_id = 2;
+}
+
+message ListGitRefsResponse {
+  repeated string branches = 1;
+  repeated string tags = 2;
+}
+
 message AddModuleDependenciesResponse {
   // added: number of rows actually inserted (already-declared variable
   // names are skipped idempotently).

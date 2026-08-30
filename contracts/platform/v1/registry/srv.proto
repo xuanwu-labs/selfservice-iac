@@ -21,4 +21,6 @@ service RegistryAdminService {
   // W22: append dependency declarations to an existing module version
   // (confirm registration-time suggestions / backfill older modules).
   rpc AddModuleDependencies(AddModuleDependenciesRequest) returns (AddModuleDependenciesResponse) {}
+  // W23: list remote branches/tags for the registration form's version picker.
+  rpc ListGitRefs(ListGitRefsRequest) returns (ListGitRefsResponse) {}
 }

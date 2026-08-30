@@ -20,6 +20,7 @@ package registry
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
@@ -208,8 +209,14 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 		VariablesContractJson: contractJSON,
 		IsCurrent:             true,
 	}
-	mod, _, err := s.moduleRepo.CreateWithVersion(ctx, modArg, verArg)
+	// W24: re-registering the same (name, git_source) bumps the version
+	// instead of failing with a raw unique-constraint error; the same
+	// version again returns a friendly sentinel.
+	mod, _, err := s.moduleRepo.RegisterOrBumpVersion(ctx, modArg, verArg)
 	if err != nil {
+		if errors.Is(err, repo.ErrModuleVersionAlreadyRegistered) {
+			return nil, fmt.Errorf("registry: 模块 %s@%s 已注册（同一 Git 源）。如需更新代码，请先在 Git 仓库打新 tag 或换分支再注册", in.Name, in.Version)
+		}
 		return nil, fmt.Errorf("registry: persist module+version: %w", err)
 	}
 
@@ -266,4 +273,25 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 		return nil, fmt.Errorf("registry: module persisted with status=validation_failed (query ListModules to find it): %w", extractErr)
 	}
 	return result, nil
+}
+
+// ListGitRefs lists a git source's branches and tags without cloning
+// (in-memory ls-remote). credentialID 0 = anonymous. Powers the registration
+// form's version picker (W23: 所见即所得 — the operator picks from what the
+// remote actually has instead of typing free text).
+func (s *RegistryService) ListGitRefs(ctx context.Context, gitSource string, credentialID int64) (branches, tags []string, err error) {
+	if gitSource == "" {
+		return nil, nil, fmt.Errorf("registry: git_source is required")
+	}
+	var cloneAuth *git.CloneAuth
+	if credentialID != 0 && s.resolver != nil {
+		cloneAuth, err = s.resolver.ResolveGit(ctx, credentialID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("registry: resolve git credential: %w", err)
+		}
+		if cloneAuth != nil {
+			defer secrets.ZeroBytes([]byte(cloneAuth.Password))
+		}
+	}
+	return s.git.ListRefs(ctx, gitSource, cloneAuth)
 }

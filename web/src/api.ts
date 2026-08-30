@@ -267,6 +267,14 @@ export interface RegisterModuleResult {
 // registerModule calls RegistryAdminService.RegisterModule and returns the new
 // module + module_version IDs so the caller can immediately publish. When
 // input.gitCredentialId is set, it is staged for the transport interceptor to
+// listGitRefs fetches a git source's branches + tags (ls-remote, backend
+// side) for the registration form's version picker — the operator picks
+// what the remote actually has instead of typing free text (W23).
+export async function listGitRefs(gitSource: string, credentialId?: string): Promise<{ branches: string[]; tags: string[] }> {
+  const resp = await registryClient.listGitRefs({ gitSource, credentialId: credentialId || '' })
+  return { branches: (resp.branches || []) as string[], tags: (resp.tags || []) as string[] }
+}
+
 // attach as an x-git-credential-id header on this RPC only.
 export async function registerModule(input: RegisterModuleInput): Promise<RegisterModuleResult> {
   if (input.gitCredentialId) {
@@ -1273,6 +1281,15 @@ export function statusToKey(status: string | number): RequestStatus {
         // through to a 'draft'-style default that the UI treats as in-progress.
         return 'draft'
     }
+  }
+  // W25 fix: Connect-JSON sends enum values as their full STRING names
+  // ("REQUEST_STATUS_FAILED_RETRYABLE"), not numbers — normalize the prefix
+  // so statusKey comparisons (retry button, step error states) work.
+  const s = String(status ?? '')
+  if (s.startsWith('REQUEST_STATUS_')) {
+    const key = s.replace('REQUEST_STATUS_', '').toLowerCase()
+    const known: RequestStatus[] = ['draft','submitted','generating','code_generated','planning','plan_ready','pending_approval','applying','reconciling','completed','succeeded','failed','failed_retryable','failed_terminal','rejected','cancelled','waiting_manual']
+    if ((known as string[]).includes(key)) return key as RequestStatus
   }
   return (status as RequestStatus) || 'draft'
 }

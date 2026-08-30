@@ -23,6 +23,7 @@ import type { ColumnsType } from 'antd/es/table'
 import {
   addModuleDependencies,
   fetchModules,
+  listGitRefs,
   getModuleDetail,
   listCatalogCategories,
   listModuleSources,
@@ -126,6 +127,18 @@ export default function ModulesPage() {
   // selectedSource tracks which preset was chosen (for credential lookup).
   // Null = manual URL entry.
   const [selectedSource, setSelectedSource] = useState<ModuleSource | null>(null)
+  // W23: remote refs auto-fetched for the version picker (ls-remote via
+  // backend ListGitRefs — the operator picks what the remote actually has).
+  const [gitRefs, setGitRefs] = useState<{ branches: string[]; tags: string[] } | null>(null)
+  const [refsLoading, setRefsLoading] = useState(false)
+  const fetchGitRefs = (gitUrl: string, credId?: string) => {
+    if (!gitUrl || !/^https?:\/\//.test(gitUrl) && !gitUrl.startsWith('git@')) return
+    setRefsLoading(true)
+    listGitRefs(gitUrl, credId)
+      .then(setGitRefs)
+      .catch(() => setGitRefs(null))
+      .finally(() => setRefsLoading(false))
+  }
   // W7 dynamic categories: fetched from catalog_categories table (admin-curated).
   // Replaces the hardcoded categoryOptions list.
   const [categories, setCategories] = useState<CatalogCategoryDef[]>([])
@@ -208,6 +221,7 @@ export default function ModulesPage() {
     if (src) {
       form.setFieldValue('manualToken', '')
       form.setFieldValue('manualTokenUsername', '')
+      fetchGitRefs(src.gitUrl, src.credentialId || undefined)
     }
   }
 
@@ -216,6 +230,7 @@ export default function ModulesPage() {
   const onGitSourceChange = (value: string) => {
     const matched = moduleSources.find((s) => s.gitUrl === value)
     setSelectedSource(matched || null)
+    fetchGitRefs(value, matched?.credentialId || undefined)
   }
 
   const handleRegister = async () => {
@@ -459,8 +474,23 @@ export default function ModulesPage() {
           <Form.Item label="模块路径" name="modulePath" rules={[{ required: true, message: '请填写模块路径' }]}>
             <Input placeholder="atomic/ecs" style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item label="版本/分支" name="version" tooltip="Git ref（tag/branch/commit）。留空则用默认分支 main">
-            <Input placeholder="留空=main 分支" style={{ width: 160 }} />
+          <Form.Item
+            label="版本/分支"
+            name="version"
+            tooltip="Git ref（tag/branch/commit）。选择 Git 源后自动拉取远端分支与标签；留空则用默认分支"
+          >
+            <Select
+              style={{ width: 180 }}
+              loading={refsLoading}
+              showSearch
+              allowClear
+              placeholder={refsLoading ? '拉取远端…' : '留空=默认分支'}
+              notFoundContent={refsLoading ? '拉取远端…' : '可手动输入分支/标签'}
+              options={[
+                ...(gitRefs?.branches ?? []).map((b) => ({ value: b, label: `⑂ ${b}` })),
+                ...(gitRefs?.tags ?? []).map((t) => ({ value: t, label: `🏷 ${t}` })),
+              ]}
+            />
           </Form.Item>
           <Form.Item label="显示名" name="displayName" rules={[{ required: true, message: '请填写显示名' }]}>
             <Input placeholder="rds-mysql" style={{ width: 160 }} />

@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AddModuleDependenciesRequest, AddModuleDependenciesResponse, DeprecateModuleRequest, DeprecateModuleResponse, GetModuleRequest, GetModuleResponse, ListModulesRequest, ListModulesResponse, RegisterModuleRequest, RegisterModuleResponse } from "./dto_pbjs";
+import { AddModuleDependenciesRequest, AddModuleDependenciesResponse, DeprecateModuleRequest, DeprecateModuleResponse, GetModuleRequest, GetModuleResponse, ListGitRefsRequest, ListGitRefsResponse, ListModulesRequest, ListModulesResponse, RegisterModuleRequest, RegisterModuleResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -66,6 +66,17 @@ export const RegistryAdminService = {
       name: "AddModuleDependencies",
       I: AddModuleDependenciesRequest,
       O: AddModuleDependenciesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * W23: list remote branches/tags for the registration form's version picker.
+     *
+     * @generated from rpc aether.platform.v1.registry.RegistryAdminService.ListGitRefs
+     */
+    listGitRefs: {
+      name: "ListGitRefs",
+      I: ListGitRefsRequest,
+      O: ListGitRefsResponse,
       kind: MethodKind.Unary,
     },
   }

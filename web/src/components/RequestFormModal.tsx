@@ -318,7 +318,9 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
                 </Button>
               </div>
               <Collapse
-                defaultActiveKey={['adv']}
+                // W25 golden-path fix: collapsed by default — the primary
+                // section stays minimal; defaults are still backfilled and
+                // editable by expanding this panel.
                 items={[
                 {
                   key: 'adv',

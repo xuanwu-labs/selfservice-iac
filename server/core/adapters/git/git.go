@@ -35,6 +35,9 @@ type GitProvider interface {
 	Fetch(ctx context.Context, dir string) error
 	// CommitSHA returns the resolved commit SHA for the current HEAD of dir.
 	CommitSHA(ctx context.Context, dir string) (string, error)
+	// ListRefs lists the remote's branch and tag names WITHOUT cloning
+	// (in-memory ls-remote). Feeds the registration form's version picker.
+	ListRefs(ctx context.Context, url string, auth *CloneAuth) (branches []string, tags []string, err error)
 }
 
 // NoopGit is the default stub. It fails loud to surface unconfigured adapters
@@ -54,4 +57,8 @@ func (NoopGit) Fetch(_ context.Context, _ string) error {
 // CommitSHA returns a structured error indicating the adapter is not configured.
 func (NoopGit) CommitSHA(_ context.Context, _ string) (string, error) {
 	return "", fmt.Errorf("git adapter not configured: set adapters.git.impl in config")
+}
+
+func (NoopGit) ListRefs(ctx context.Context, url string, auth *CloneAuth) ([]string, []string, error) {
+	return nil, nil, fmt.Errorf("git ListRefs: noop provider not configured")
 }

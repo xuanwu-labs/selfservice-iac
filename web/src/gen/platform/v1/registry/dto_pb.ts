@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file platform/v1/registry/dto.proto.
  */
 export const file_platform_v1_registry_dto: GenFile = /*@__PURE__*/
-  fileDesc("Ch5wbGF0Zm9ybS92MS9yZWdpc3RyeS9kdG8ucHJvdG8SG2FldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeSKoAgoGTW9kdWxlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKZ2l0X3NvdXJjZRgEIAEoCRIQCghwcm92aWRlchgFIAEoCRI3CgZzdGF0dXMYBiABKA4yJy5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLk1vZHVsZVN0YXR1cxI8Cgh2ZXJzaW9ucxgHIAMoCzIqLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGVWZXJzaW9uEhIKCmNyZWF0ZWRfYXQYCCABKAkSEgoKdXBkYXRlZF9hdBgJIAEoCRITCgttb2R1bGVfcGF0aBgKIAEoCRIVCg1vd25lcl90ZWFtX2lkGAsgASgJItABCg1Nb2R1bGVWZXJzaW9uEgoKAmlkGAcgASgJEg8KB3ZlcnNpb24YASABKAkSEgoKY29tbWl0X3NoYRgCIAEoCRIRCglwcm92aWRlcnMYAyADKAkSHwoXdmFyaWFibGVzX2NvbnRyYWN0X2pzb24YBCABKAkSQwoMZGVwZW5kZW5jaWVzGAUgAygLMi0uYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZURlcGVuZGVuY3kSFQoNcmVnaXN0ZXJlZF9hdBgGIAEoCSKZAQoQTW9kdWxlRGVwZW5kZW5jeRIVCg12YXJpYWJsZV9uYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhgKEGRlcGVuZHNfb25fbGF5ZXIYAyABKAkSGQoRZGVwZW5kc19vbl9tb2R1bGUYBCABKAkSEgoKb3V0cHV0X2tleRgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCCLiAQoVUmVnaXN0ZXJNb2R1bGVSZXF1ZXN0EhIKCmdpdF9zb3VyY2UYASABKAkSEwoLbW9kdWxlX3BhdGgYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRIQCghwcm92aWRlchgEIAEoCRIMCgRuYW1lGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEhUKDW93bmVyX3RlYW1faWQYByABKAkSQwoMZGVwZW5kZW5jaWVzGAggAygLMi0uYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZURlcGVuZGVuY3kitwEKFlJlZ2lzdGVyTW9kdWxlUmVzcG9uc2USMwoGbW9kdWxlGAEgASgLMiMuYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZRIZChFtb2R1bGVfdmVyc2lvbl9pZBgCIAEoCRJNChZzdWdnZXN0ZWRfZGVwZW5kZW5jaWVzGAMgAygLMi0uYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZURlcGVuZGVuY3kifgocQWRkTW9kdWxlRGVwZW5kZW5jaWVzUmVxdWVzdBIZChFtb2R1bGVfdmVyc2lvbl9pZBgBIAEoCRJDCgxkZXBlbmRlbmNpZXMYAiADKAsyLS5hZXRoZXIucGxhdGZvcm0udjEucmVnaXN0cnkuTW9kdWxlRGVwZW5kZW5jeSJzCh1BZGRNb2R1bGVEZXBlbmRlbmNpZXNSZXNwb25zZRINCgVhZGRlZBgBIAEoBRJDCgxkZXBlbmRlbmNpZXMYAiADKAsyLS5hZXRoZXIucGxhdGZvcm0udjEucmVnaXN0cnkuTW9kdWxlRGVwZW5kZW5jeSKpAQoSTGlzdE1vZHVsZXNSZXF1ZXN0EjoKCnBhZ2luYXRpb24YASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLlBhZ2VSZXF1ZXN0EhcKD3Byb3ZpZGVyX2ZpbHRlchgCIAEoCRI+Cg1zdGF0dXNfZmlsdGVyGAMgASgOMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5Nb2R1bGVTdGF0dXMiiAEKE0xpc3RNb2R1bGVzUmVzcG9uc2USNAoHbW9kdWxlcxgBIAMoCzIjLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGUSOwoKcGFnaW5hdGlvbhgCIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jb21tb24uUGFnZVJlc3BvbnNlIiUKEEdldE1vZHVsZVJlcXVlc3QSEQoJbW9kdWxlX2lkGAEgASgJIkgKEUdldE1vZHVsZVJlc3BvbnNlEjMKBm1vZHVsZRgBIAEoCzIjLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGUiTAoWRGVwcmVjYXRlTW9kdWxlUmVxdWVzdBIRCgltb2R1bGVfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIOCgZyZWFzb24YAyABKAkiTgoXRGVwcmVjYXRlTW9kdWxlUmVzcG9uc2USMwoGbW9kdWxlGAEgASgLMiMuYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZUJeWlxnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvcmVnaXN0cnk7cmVnaXN0cnl2MWIGcHJvdG8z", [file_platform_v1_common_dto, file_platform_v1_common_enum]);
+  fileDesc("Ch5wbGF0Zm9ybS92MS9yZWdpc3RyeS9kdG8ucHJvdG8SG2FldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeSKoAgoGTW9kdWxlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKZ2l0X3NvdXJjZRgEIAEoCRIQCghwcm92aWRlchgFIAEoCRI3CgZzdGF0dXMYBiABKA4yJy5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLk1vZHVsZVN0YXR1cxI8Cgh2ZXJzaW9ucxgHIAMoCzIqLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGVWZXJzaW9uEhIKCmNyZWF0ZWRfYXQYCCABKAkSEgoKdXBkYXRlZF9hdBgJIAEoCRITCgttb2R1bGVfcGF0aBgKIAEoCRIVCg1vd25lcl90ZWFtX2lkGAsgASgJItABCg1Nb2R1bGVWZXJzaW9uEgoKAmlkGAcgASgJEg8KB3ZlcnNpb24YASABKAkSEgoKY29tbWl0X3NoYRgCIAEoCRIRCglwcm92aWRlcnMYAyADKAkSHwoXdmFyaWFibGVzX2NvbnRyYWN0X2pzb24YBCABKAkSQwoMZGVwZW5kZW5jaWVzGAUgAygLMi0uYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZURlcGVuZGVuY3kSFQoNcmVnaXN0ZXJlZF9hdBgGIAEoCSKZAQoQTW9kdWxlRGVwZW5kZW5jeRIVCg12YXJpYWJsZV9uYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhgKEGRlcGVuZHNfb25fbGF5ZXIYAyABKAkSGQoRZGVwZW5kc19vbl9tb2R1bGUYBCABKAkSEgoKb3V0cHV0X2tleRgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCCLiAQoVUmVnaXN0ZXJNb2R1bGVSZXF1ZXN0EhIKCmdpdF9zb3VyY2UYASABKAkSEwoLbW9kdWxlX3BhdGgYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRIQCghwcm92aWRlchgEIAEoCRIMCgRuYW1lGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEhUKDW93bmVyX3RlYW1faWQYByABKAkSQwoMZGVwZW5kZW5jaWVzGAggAygLMi0uYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZURlcGVuZGVuY3kitwEKFlJlZ2lzdGVyTW9kdWxlUmVzcG9uc2USMwoGbW9kdWxlGAEgASgLMiMuYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZRIZChFtb2R1bGVfdmVyc2lvbl9pZBgCIAEoCRJNChZzdWdnZXN0ZWRfZGVwZW5kZW5jaWVzGAMgAygLMi0uYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZURlcGVuZGVuY3kifgocQWRkTW9kdWxlRGVwZW5kZW5jaWVzUmVxdWVzdBIZChFtb2R1bGVfdmVyc2lvbl9pZBgBIAEoCRJDCgxkZXBlbmRlbmNpZXMYAiADKAsyLS5hZXRoZXIucGxhdGZvcm0udjEucmVnaXN0cnkuTW9kdWxlRGVwZW5kZW5jeSI/ChJMaXN0R2l0UmVmc1JlcXVlc3QSEgoKZ2l0X3NvdXJjZRgBIAEoCRIVCg1jcmVkZW50aWFsX2lkGAIgASgJIjUKE0xpc3RHaXRSZWZzUmVzcG9uc2USEAoIYnJhbmNoZXMYASADKAkSDAoEdGFncxgCIAMoCSJzCh1BZGRNb2R1bGVEZXBlbmRlbmNpZXNSZXNwb25zZRINCgVhZGRlZBgBIAEoBRJDCgxkZXBlbmRlbmNpZXMYAiADKAsyLS5hZXRoZXIucGxhdGZvcm0udjEucmVnaXN0cnkuTW9kdWxlRGVwZW5kZW5jeSKpAQoSTGlzdE1vZHVsZXNSZXF1ZXN0EjoKCnBhZ2luYXRpb24YASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLlBhZ2VSZXF1ZXN0EhcKD3Byb3ZpZGVyX2ZpbHRlchgCIAEoCRI+Cg1zdGF0dXNfZmlsdGVyGAMgASgOMicuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5Nb2R1bGVTdGF0dXMiiAEKE0xpc3RNb2R1bGVzUmVzcG9uc2USNAoHbW9kdWxlcxgBIAMoCzIjLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGUSOwoKcGFnaW5hdGlvbhgCIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jb21tb24uUGFnZVJlc3BvbnNlIiUKEEdldE1vZHVsZVJlcXVlc3QSEQoJbW9kdWxlX2lkGAEgASgJIkgKEUdldE1vZHVsZVJlc3BvbnNlEjMKBm1vZHVsZRgBIAEoCzIjLmFldGhlci5wbGF0Zm9ybS52MS5yZWdpc3RyeS5Nb2R1bGUiTAoWRGVwcmVjYXRlTW9kdWxlUmVxdWVzdBIRCgltb2R1bGVfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIOCgZyZWFzb24YAyABKAkiTgoXRGVwcmVjYXRlTW9kdWxlUmVzcG9uc2USMwoGbW9kdWxlGAEgASgLMiMuYWV0aGVyLnBsYXRmb3JtLnYxLnJlZ2lzdHJ5Lk1vZHVsZUJeWlxnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvcmVnaXN0cnk7cmVnaXN0cnl2MWIGcHJvdG8z", [file_platform_v1_common_dto, file_platform_v1_common_enum]);
 
 /**
  * @generated from message aether.platform.v1.registry.Module
@@ -308,6 +308,56 @@ export const AddModuleDependenciesRequestSchema: GenMessage<AddModuleDependencie
   messageDesc(file_platform_v1_registry_dto, 5);
 
 /**
+ * ListGitRefs (W23): ls-remote a git source without cloning — powers the
+ * registration form's version picker (branches + tags auto-fetched).
+ *
+ * @generated from message aether.platform.v1.registry.ListGitRefsRequest
+ */
+export type ListGitRefsRequest = Message<"aether.platform.v1.registry.ListGitRefsRequest"> & {
+  /**
+   * @generated from field: string git_source = 1;
+   */
+  gitSource: string;
+
+  /**
+   * credential_id: optional credentials.id (kind=git) for private repos.
+   * Empty = anonymous.
+   *
+   * @generated from field: string credential_id = 2;
+   */
+  credentialId: string;
+};
+
+/**
+ * Describes the message aether.platform.v1.registry.ListGitRefsRequest.
+ * Use `create(ListGitRefsRequestSchema)` to create a new message.
+ */
+export const ListGitRefsRequestSchema: GenMessage<ListGitRefsRequest> = /*@__PURE__*/
+  messageDesc(file_platform_v1_registry_dto, 6);
+
+/**
+ * @generated from message aether.platform.v1.registry.ListGitRefsResponse
+ */
+export type ListGitRefsResponse = Message<"aether.platform.v1.registry.ListGitRefsResponse"> & {
+  /**
+   * @generated from field: repeated string branches = 1;
+   */
+  branches: string[];
+
+  /**
+   * @generated from field: repeated string tags = 2;
+   */
+  tags: string[];
+};
+
+/**
+ * Describes the message aether.platform.v1.registry.ListGitRefsResponse.
+ * Use `create(ListGitRefsResponseSchema)` to create a new message.
+ */
+export const ListGitRefsResponseSchema: GenMessage<ListGitRefsResponse> = /*@__PURE__*/
+  messageDesc(file_platform_v1_registry_dto, 7);
+
+/**
  * @generated from message aether.platform.v1.registry.AddModuleDependenciesResponse
  */
 export type AddModuleDependenciesResponse = Message<"aether.platform.v1.registry.AddModuleDependenciesResponse"> & {
@@ -330,7 +380,7 @@ export type AddModuleDependenciesResponse = Message<"aether.platform.v1.registry
  * Use `create(AddModuleDependenciesResponseSchema)` to create a new message.
  */
 export const AddModuleDependenciesResponseSchema: GenMessage<AddModuleDependenciesResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 6);
+  messageDesc(file_platform_v1_registry_dto, 8);
 
 /**
  * @generated from message aether.platform.v1.registry.ListModulesRequest
@@ -357,7 +407,7 @@ export type ListModulesRequest = Message<"aether.platform.v1.registry.ListModule
  * Use `create(ListModulesRequestSchema)` to create a new message.
  */
 export const ListModulesRequestSchema: GenMessage<ListModulesRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 7);
+  messageDesc(file_platform_v1_registry_dto, 9);
 
 /**
  * @generated from message aether.platform.v1.registry.ListModulesResponse
@@ -379,7 +429,7 @@ export type ListModulesResponse = Message<"aether.platform.v1.registry.ListModul
  * Use `create(ListModulesResponseSchema)` to create a new message.
  */
 export const ListModulesResponseSchema: GenMessage<ListModulesResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 8);
+  messageDesc(file_platform_v1_registry_dto, 10);
 
 /**
  * @generated from message aether.platform.v1.registry.GetModuleRequest
@@ -396,7 +446,7 @@ export type GetModuleRequest = Message<"aether.platform.v1.registry.GetModuleReq
  * Use `create(GetModuleRequestSchema)` to create a new message.
  */
 export const GetModuleRequestSchema: GenMessage<GetModuleRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 9);
+  messageDesc(file_platform_v1_registry_dto, 11);
 
 /**
  * @generated from message aether.platform.v1.registry.GetModuleResponse
@@ -413,7 +463,7 @@ export type GetModuleResponse = Message<"aether.platform.v1.registry.GetModuleRe
  * Use `create(GetModuleResponseSchema)` to create a new message.
  */
 export const GetModuleResponseSchema: GenMessage<GetModuleResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 10);
+  messageDesc(file_platform_v1_registry_dto, 12);
 
 /**
  * @generated from message aether.platform.v1.registry.DeprecateModuleRequest
@@ -440,7 +490,7 @@ export type DeprecateModuleRequest = Message<"aether.platform.v1.registry.Deprec
  * Use `create(DeprecateModuleRequestSchema)` to create a new message.
  */
 export const DeprecateModuleRequestSchema: GenMessage<DeprecateModuleRequest> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 11);
+  messageDesc(file_platform_v1_registry_dto, 13);
 
 /**
  * @generated from message aether.platform.v1.registry.DeprecateModuleResponse
@@ -457,5 +507,5 @@ export type DeprecateModuleResponse = Message<"aether.platform.v1.registry.Depre
  * Use `create(DeprecateModuleResponseSchema)` to create a new message.
  */
 export const DeprecateModuleResponseSchema: GenMessage<DeprecateModuleResponse> = /*@__PURE__*/
-  messageDesc(file_platform_v1_registry_dto, 12);
+  messageDesc(file_platform_v1_registry_dto, 14);
 

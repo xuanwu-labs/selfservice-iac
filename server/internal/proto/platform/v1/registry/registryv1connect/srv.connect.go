@@ -48,6 +48,9 @@ const (
 	// RegistryAdminServiceAddModuleDependenciesProcedure is the fully-qualified name of the
 	// RegistryAdminService's AddModuleDependencies RPC.
 	RegistryAdminServiceAddModuleDependenciesProcedure = "/aether.platform.v1.registry.RegistryAdminService/AddModuleDependencies"
+	// RegistryAdminServiceListGitRefsProcedure is the fully-qualified name of the
+	// RegistryAdminService's ListGitRefs RPC.
+	RegistryAdminServiceListGitRefsProcedure = "/aether.platform.v1.registry.RegistryAdminService/ListGitRefs"
 )
 
 // RegistryAdminServiceClient is a client for the aether.platform.v1.registry.RegistryAdminService
@@ -60,6 +63,8 @@ type RegistryAdminServiceClient interface {
 	// W22: append dependency declarations to an existing module version
 	// (confirm registration-time suggestions / backfill older modules).
 	AddModuleDependencies(context.Context, *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error)
+	// W23: list remote branches/tags for the registration form's version picker.
+	ListGitRefs(context.Context, *connect.Request[registry.ListGitRefsRequest]) (*connect.Response[registry.ListGitRefsResponse], error)
 }
 
 // NewRegistryAdminServiceClient constructs a client for the
@@ -104,6 +109,12 @@ func NewRegistryAdminServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(registryAdminServiceMethods.ByName("AddModuleDependencies")),
 			connect.WithClientOptions(opts...),
 		),
+		listGitRefs: connect.NewClient[registry.ListGitRefsRequest, registry.ListGitRefsResponse](
+			httpClient,
+			baseURL+RegistryAdminServiceListGitRefsProcedure,
+			connect.WithSchema(registryAdminServiceMethods.ByName("ListGitRefs")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -114,6 +125,7 @@ type registryAdminServiceClient struct {
 	getModule             *connect.Client[registry.GetModuleRequest, registry.GetModuleResponse]
 	deprecateModule       *connect.Client[registry.DeprecateModuleRequest, registry.DeprecateModuleResponse]
 	addModuleDependencies *connect.Client[registry.AddModuleDependenciesRequest, registry.AddModuleDependenciesResponse]
+	listGitRefs           *connect.Client[registry.ListGitRefsRequest, registry.ListGitRefsResponse]
 }
 
 // RegisterModule calls aether.platform.v1.registry.RegistryAdminService.RegisterModule.
@@ -142,6 +154,11 @@ func (c *registryAdminServiceClient) AddModuleDependencies(ctx context.Context, 
 	return c.addModuleDependencies.CallUnary(ctx, req)
 }
 
+// ListGitRefs calls aether.platform.v1.registry.RegistryAdminService.ListGitRefs.
+func (c *registryAdminServiceClient) ListGitRefs(ctx context.Context, req *connect.Request[registry.ListGitRefsRequest]) (*connect.Response[registry.ListGitRefsResponse], error) {
+	return c.listGitRefs.CallUnary(ctx, req)
+}
+
 // RegistryAdminServiceHandler is an implementation of the
 // aether.platform.v1.registry.RegistryAdminService service.
 type RegistryAdminServiceHandler interface {
@@ -152,6 +169,8 @@ type RegistryAdminServiceHandler interface {
 	// W22: append dependency declarations to an existing module version
 	// (confirm registration-time suggestions / backfill older modules).
 	AddModuleDependencies(context.Context, *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error)
+	// W23: list remote branches/tags for the registration form's version picker.
+	ListGitRefs(context.Context, *connect.Request[registry.ListGitRefsRequest]) (*connect.Response[registry.ListGitRefsResponse], error)
 }
 
 // NewRegistryAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -191,6 +210,12 @@ func NewRegistryAdminServiceHandler(svc RegistryAdminServiceHandler, opts ...con
 		connect.WithSchema(registryAdminServiceMethods.ByName("AddModuleDependencies")),
 		connect.WithHandlerOptions(opts...),
 	)
+	registryAdminServiceListGitRefsHandler := connect.NewUnaryHandler(
+		RegistryAdminServiceListGitRefsProcedure,
+		svc.ListGitRefs,
+		connect.WithSchema(registryAdminServiceMethods.ByName("ListGitRefs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aether.platform.v1.registry.RegistryAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RegistryAdminServiceRegisterModuleProcedure:
@@ -203,6 +228,8 @@ func NewRegistryAdminServiceHandler(svc RegistryAdminServiceHandler, opts ...con
 			registryAdminServiceDeprecateModuleHandler.ServeHTTP(w, r)
 		case RegistryAdminServiceAddModuleDependenciesProcedure:
 			registryAdminServiceAddModuleDependenciesHandler.ServeHTTP(w, r)
+		case RegistryAdminServiceListGitRefsProcedure:
+			registryAdminServiceListGitRefsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -230,4 +257,8 @@ func (UnimplementedRegistryAdminServiceHandler) DeprecateModule(context.Context,
 
 func (UnimplementedRegistryAdminServiceHandler) AddModuleDependencies(context.Context, *connect.Request[registry.AddModuleDependenciesRequest]) (*connect.Response[registry.AddModuleDependenciesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.registry.RegistryAdminService.AddModuleDependencies is not implemented"))
+}
+
+func (UnimplementedRegistryAdminServiceHandler) ListGitRefs(context.Context, *connect.Request[registry.ListGitRefsRequest]) (*connect.Response[registry.ListGitRefsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.registry.RegistryAdminService.ListGitRefs is not implemented"))
 }

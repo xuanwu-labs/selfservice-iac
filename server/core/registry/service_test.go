@@ -132,3 +132,7 @@ func copyDir(src, dst string) error {
 	}
 	return nil
 }
+
+func (f *fakeGitProvider) ListRefs(_ context.Context, _ string, _ *git.CloneAuth) ([]string, []string, error) {
+	return nil, nil, fmt.Errorf("fake provider: ListRefs not implemented")
+}

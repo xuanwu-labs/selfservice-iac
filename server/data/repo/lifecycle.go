@@ -146,7 +146,7 @@ func (r *LifecycleRepo) LogEvent(ctx context.Context, requestID int64, from, to,
 // RecordEvent implements orchestrator.EventRecorder (used by NewEventLogger).
 // It's the same INSERT as LogEvent but with the EventRecorder signature
 // (*string for from/to, time.Time for occurredAt).
-func (r *LifecycleRepo) RecordEvent(ctx context.Context, requestID int64, fromStatus, toStatus *string, actor string, occurredAt time.Time) error {
+func (r *LifecycleRepo) RecordEvent(ctx context.Context, requestID int64, fromStatus, toStatus *string, actor string, occurredAt time.Time, message string) error {
 	from, to := "", ""
 	if fromStatus != nil {
 		from = *fromStatus
@@ -154,10 +154,13 @@ func (r *LifecycleRepo) RecordEvent(ctx context.Context, requestID int64, fromSt
 	if toStatus != nil {
 		to = *toStatus
 	}
+	if message == "" {
+		message = fmt.Sprintf("%s -> %s", from, to)
+	}
 	_, err := r.pool.Exec(ctx,
 		`INSERT INTO request_events (id, request_id, event_type, stage, from_status, to_status, actor_id, actor_type, message, correlation_id)
 		 VALUES ($1, $2, 'state_transition', $3, $4, $5, $6, 'system', $7, '')`,
-		utils.GenerateID(), requestID, "pipeline", from, to, actor, fmt.Sprintf("%s -> %s", from, to))
+		utils.GenerateID(), requestID, "pipeline", from, to, actor, message)
 	return err
 }
 

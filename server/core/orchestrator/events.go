@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -12,7 +13,7 @@ import (
 // here keeps the orchestrator free of a data-layer import and lets tests use
 // the in-memory implementation below.
 type EventRecorder interface {
-	RecordEvent(ctx context.Context, requestID int64, fromStatus, toStatus *string, actor string, occurredAt time.Time) error
+	RecordEvent(ctx context.Context, requestID int64, fromStatus, toStatus *string, actor string, occurredAt time.Time, message string) error
 }
 
 // eventLogger is the default EventLogger: it adapts EventLogger.LogEvent's
@@ -31,7 +32,7 @@ func NewEventLogger(recorder EventRecorder) EventLogger {
 // LogEvent implements EventLogger. from / to are passed as pointers to the
 // recorder so it can store NULL when either side of the transition is absent
 // (e.g. a pure log line that is not a state_transition).
-func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, actor string, _ map[string]any) error {
+func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, actor string, contextMap map[string]any) error {
 	var fromPtr, toPtr *string
 	if from != "" {
 		fromPtr = strPtr(from)
@@ -39,7 +40,23 @@ func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, a
 	if to != "" {
 		toPtr = strPtr(to)
 	}
-	return l.recorder.RecordEvent(ctx, requestID, fromPtr, toPtr, actor, time.Now())
+	// W25 fix: the failure cause (contextMap["error"]) used to be dropped
+	// here — request_events carried only "from -> to" so the UI could never
+	// show WHY a plan/apply failed. Build "from -> to | cause-tail" instead.
+	msg := fmt.Sprintf("%s -> %s", from, to)
+	if cause, ok := contextMap["error"].(string); ok && cause != "" {
+		msg += " | " + tailRunes(cause, 400)
+	}
+	return l.recorder.RecordEvent(ctx, requestID, fromPtr, toPtr, actor, time.Now(), msg)
+}
+
+// tailRunes keeps the last n runes of s (error tails matter more than heads).
+func tailRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return "..." + string(r[len(r)-n:])
 }
 
 func strPtr(s string) *string { return &s }
@@ -61,10 +78,11 @@ type RecordedEvent struct {
 	ToStatus   *string
 	Actor      string
 	OccurredAt time.Time
+	Message    string
 }
 
 // RecordEvent appends to the in-memory log. Thread-safe.
-func (m *MemEventRecorder) RecordEvent(_ context.Context, requestID int64, from, to *string, actor string, occurredAt time.Time) error {
+func (m *MemEventRecorder) RecordEvent(_ context.Context, requestID int64, from, to *string, actor string, occurredAt time.Time, message string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.FailErr != nil {
@@ -76,6 +94,7 @@ func (m *MemEventRecorder) RecordEvent(_ context.Context, requestID int64, from,
 		ToStatus:   to,
 		Actor:      actor,
 		OccurredAt: occurredAt,
+		Message:    message,
 	})
 	return nil
 }

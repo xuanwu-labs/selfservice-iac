@@ -254,6 +254,34 @@ func (h *RegistryHandler) suggestDependencies(
 	return out, nil
 }
 
+// ListGitRefs lists a git source's branches and tags (ls-remote, no clone)
+// for the registration form's version picker (W23).
+func (h *RegistryHandler) ListGitRefs(
+	ctx context.Context,
+	req *connect.Request[registryv1.ListGitRefsRequest],
+) (*connect.Response[registryv1.ListGitRefsResponse], error) {
+	in := req.Msg
+	if in.GetGitSource() == "" {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			"git_source is required")
+	}
+	credID := int64(0)
+	if raw := in.GetCredentialId(); raw != "" {
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+				"credential_id must be a numeric snowflake ID, got %q", raw)
+		}
+		credID = v
+	}
+	branches, tags, err := h.svc.ListGitRefs(ctx, in.GetGitSource(), credID)
+	if err != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			"list git refs: %v", err)
+	}
+	return connect.NewResponse(&registryv1.ListGitRefsResponse{Branches: branches, Tags: tags}), nil
+}
+
 // AddModuleDependencies appends dependency declarations to an existing module
 // version (W22): the confirm path for registration-time suggestions and the
 // backfill path for modules registered before suggestions existed.
