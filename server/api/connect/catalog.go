@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	platformerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
 	catalogv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog"
@@ -68,7 +69,14 @@ func (h *CatalogHandler) GetCatalogItem(
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_CATALOG_ITEM_NOT_FOUND, connect.CodeNotFound,
 			"catalog item %q not found: %v", req.Msg.GetCatalogItemId(), err)
 	}
-	return connect.NewResponse(&catalogv1.GetCatalogItemResponse{Item: dbCatalogItemToProto(&ci)}), nil
+	item := dbCatalogItemToProto(&ci)
+	// W16 backfill: pre-fill the form with the EFFECTIVE baseline — S1
+	// module defaults (inside form_schema_json) overridden by S2 catalog
+	// defaults (defaults_json). The user sees and edits real values, never
+	// an empty form (Backstage/Spacelift/TFC pattern).
+	item.FormSchemaJson = compactJSONString(catalog.MergeDefaultsIntoSchema(
+		ci.FormSchemaJson, ci.DefaultsJson))
+	return connect.NewResponse(&catalogv1.GetCatalogItemResponse{Item: item}), nil
 }
 
 // dbCatalogItemToProto converts a sqlc-generated CatalogItem row to the proto

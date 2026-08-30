@@ -107,3 +107,19 @@ export function missingPrimaryFields(
   }
   return missing
 }
+
+/**
+ * The pre-fill map for the whole form: every property's backend-provided
+ * default (S1 module default already overridden by S2 catalog defaults at
+ * GetCatalogItem time). Drives both the initial backfill and the
+ * "restore defaults" action — the frontend never invents values.
+ */
+export function buildDefaultFormData(schema: {
+  properties?: Record<string, any>
+} | null | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [k, prop] of Object.entries(schema?.properties ?? {})) {
+    if (prop && prop.default !== undefined) out[k] = prop.default
+  }
+  return out
+}

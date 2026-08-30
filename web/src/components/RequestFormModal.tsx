@@ -13,11 +13,11 @@
 //   - Empty-string values are dropped at submit so module defaults apply
 //     verbatim (normalizeFormSubmit).
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Collapse, Form, Input, Modal, Select, Spin, Typography, message } from 'antd'
+import { Alert, Button, Collapse, Form, Input, Modal, Select, Spin, Typography, message } from 'antd'
 import FormRJSF from '@rjsf/antd'
 
 import { extractUpstreamSelections, unsatisfiableDependencies } from '../upstream'
-import { missingPrimaryFields, normalizeFormSubmit, splitGoldenSchema } from '../goldenForm'
+import { buildDefaultFormData, missingPrimaryFields, normalizeFormSubmit, splitGoldenSchema } from '../goldenForm'
 import type { RJSFSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import {
@@ -115,13 +115,15 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
 
   // Pre-fill advanced state from the backend defaults so the user sees (and
   // can edit) exactly what variables.tf declared.
+  // W16 backfill: the form opens PRE-FILLED with the effective baseline —
+  // backend defaults (S1 module default merged with S2 catalog defaults
+  // server-side at GetCatalogItem). Each section backfills from its own
+  // sub-schema so the values always come from the backend, never the client.
   useEffect(() => {
     if (!schema) return
-    const pre: Record<string, unknown> = {}
-    for (const [k, prop] of Object.entries<any>(schema.properties ?? {})) {
-      if (prop?.default !== undefined) pre[k] = prop.default
-    }
-    setAdvancedData(pre)
+    const g = splitGoldenSchema(schema)
+    setAdvancedData(buildDefaultFormData(g.advanced))
+    setPrimaryData(buildDefaultFormData(g.primary))
   }, [schema])
 
   const handleSubmit = async () => {
@@ -302,12 +304,25 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
           )}
 
           {schema && golden.advancedKeys.length > 0 && (
-            <Collapse
-              style={{ marginTop: 8 }}
-              items={[
+            <div style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <Text strong>参数（已回填默认值，可直接修改）</Text>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setAdvancedData(buildDefaultFormData(golden.advanced))
+                    setPrimaryData(buildDefaultFormData(golden.primary))
+                  }}
+                >
+                  恢复默认值
+                </Button>
+              </div>
+              <Collapse
+                defaultActiveKey={['adv']}
+                items={[
                 {
                   key: 'adv',
-                  label: `高级选项（${golden.advancedKeys.length} 项已预填模块默认值，可修改）`,
+                  label: `模块默认参数（${golden.advancedKeys.length} 项，来自 variables.tf / 目录默认）`,
                   children: (
                     <>
                       <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
@@ -327,8 +342,9 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
                     </>
                   ),
                 },
-              ]}
-            />
+                ]}
+              />
+            </div>
           )}
         </div>
       </Spin>

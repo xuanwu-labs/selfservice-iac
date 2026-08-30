@@ -476,3 +476,21 @@ openspec/config.yaml `rules.tdd`。
 - [ ] 29.7 部分模块（vpc）声明 `default=""` 却靠 validation 强制非空 ——
       契约自相矛盾。平台已按"空串默认=无可用默认"处理；长期应修模块
       variables.tf（去掉空默认）或提取器标注
+
+## 30-W16 表单默认值回填（2026-08-30，TDD，业界最优解对齐）
+
+用户要求：默认值必须回填可见，参考业界做法（Backstage scaffolder /
+Spacelift stack 配置 / Terraform Cloud 工作区变量 —— 表单展示"生效基线"
+而非空表单）。
+
+- [x] 30.1 后端 `MergeDefaultsIntoSchema`（core/catalog，2 测试）：
+      GetCatalogItem 返回的 form_schema_json 以 S1 模块默认（variables.tf
+      提取，已在 schema properties.default）为底，S2 目录默认
+      （defaults_json，发布时管理员配置）逐键覆盖 —— 前端拿到的即生效基线
+- [x] 30.2 前端 `buildDefaultFormData`（goldenForm.ts，+2 测试）：打开表单
+      即按分区回填（主区 + 模块默认参数面板），值全部来自后端 schema，
+      前端零业务数据原则不变
+- [x] 30.3 UX：默认参数面板**默认展开**（所见即所得）+ "恢复默认值"
+      一键按钮；面板标题标注来源（variables.tf / 目录默认）
+- [x] 30.4 GUI 验证：打开 VPC 申请 → create=true / enable_ipv6=true /
+      nexthop_type=Instance / vpc_description 已填全部直接可见可编辑

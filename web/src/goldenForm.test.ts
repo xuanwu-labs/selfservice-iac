@@ -75,3 +75,22 @@ describe('missingPrimaryFields（提交防呆）', () => {
     expect(missingPrimaryFields({}, p)).toEqual(['网段'])
   })
 })
+
+import { buildDefaultFormData } from './goldenForm'
+
+describe('buildDefaultFormData（回填：全部默认值来自后端 schema）', () => {
+  it('collects every property default, including empty strings', () => {
+    const d = buildDefaultFormData({
+      properties: {
+        create: { type: 'boolean', default: true },
+        vpc_name: { type: 'string', default: '' },
+        vpc_cidr: { type: 'string' }, // no default
+      },
+    })
+    expect(d).toEqual({ create: true, vpc_name: '' })
+  })
+
+  it('empty schema → empty map', () => {
+    expect(buildDefaultFormData(null)).toEqual({})
+  })
+})
