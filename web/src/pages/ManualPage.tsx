@@ -1,6 +1,7 @@
 // ManualPage: in-app operation manual (MVP acceptance guide). Mirrors
 // docs/mvp-操作手册.md — keep the two in sync when the flow changes.
 import { Card, Space, Steps, Typography, Alert } from 'antd'
+import { PageContainer } from '@ant-design/pro-components'
 import { Link } from 'react-router-dom'
 
 const { Title, Paragraph, Text } = Typography
@@ -16,8 +17,9 @@ const steps = [
 
 export default function ManualPage() {
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Alert
+    <PageContainer subTitle="MVP 验收操作指引">
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <Alert
         type="info"
         showIcon
         message="本页为 MVP 验收操作指引；完整版手册见 docs/mvp-操作手册.md"
@@ -63,6 +65,7 @@ export default function ManualPage() {
           </ul>
         </Paragraph>
       </Card>
-    </Space>
+      </Space>
+    </PageContainer>
   )
 }

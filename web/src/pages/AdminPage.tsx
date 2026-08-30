@@ -32,6 +32,7 @@ import {
   Typography,
   message,
 } from 'antd'
+import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import {
   type CloudAccount,
@@ -70,14 +71,16 @@ const { Text, Paragraph } = Typography
 
 export default function AdminPage() {
   return (
-    <Tabs
-      defaultActiveKey="git"
-      items={[
-        { key: 'git', label: 'Git 仓库', children: <GitReposTab /> },
-        { key: 'cloud', label: '云账号', children: <CloudAccountsTab /> },
-        { key: 'backends', label: '后端', children: <BackendsTab /> },
-      ]}
-    />
+    <PageContainer subTitle="Git 仓库、云账号与状态后端配置">
+      <Tabs
+        defaultActiveKey="git"
+        items={[
+          { key: 'git', label: 'Git 仓库', children: <GitReposTab /> },
+          { key: 'cloud', label: '云账号', children: <CloudAccountsTab /> },
+          { key: 'backends', label: '后端', children: <BackendsTab /> },
+        ]}
+      />
+    </PageContainer>
   )
 }
 

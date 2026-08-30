@@ -16,6 +16,7 @@ import {
   GlobalOutlined, CloudServerOutlined, AppstoreOutlined,
   ReloadOutlined, DeleteOutlined,
 } from '@ant-design/icons'
+import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
@@ -25,7 +26,7 @@ import type { StackResource } from '../api'
 dayjs.extend(relativeTime)
 dayjs.locale('zh-cn')
 
-const { Text, Paragraph } = Typography
+const { Text } = Typography
 
 interface LayerConfig {
   key: string
@@ -189,111 +190,110 @@ export default function LayerCatalogPage() {
   const total = stacks.length
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {loadError ? (
-        <Alert type="error" showIcon message="加载已部署资源失败" description={loadError} />
-      ) : null}
-
-      {/* 页头说明 + 刷新 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Paragraph type="secondary" style={{ margin: 0 }}>
-          当前运行的资源实例（Stack），按层分组 · 共 {total} 个
-        </Paragraph>
-        <Button icon={<ReloadOutlined />} size="small" onClick={load} loading={loading}>
+    <PageContainer
+      subTitle={`当前运行的资源实例（Stack），按层分组 · 共 ${total} 个`}
+      extra={[
+        <Button key="refresh" icon={<ReloadOutlined />} size="small" onClick={load} loading={loading}>
           刷新
-        </Button>
-      </div>
+        </Button>,
+      ]}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {loadError ? (
+          <Alert type="error" showIcon message="加载已部署资源失败" description={loadError} />
+        ) : null}
 
-      {total === 0 && !loading ? (
-        <Card>
-          <Empty
-            description={
-              <span>
-                暂无已部署资源<br />
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  提交申请工单并完成审批 + Apply 后，资源会出现在这里
-                </Text>
-              </span>
-            }
-          />
-        </Card>
-      ) : (
-        layerConfigs.map((cfg) => {
-          const layerStacks = stacks.filter((s) => s.layer === cfg.key)
-          return (
-            <Card
-              key={cfg.key}
-              styles={{ header: { borderBottom: 'none', background: 'transparent' } }}
-              title={
-                <Space size={10}>
-                  {cfg.icon}
-                  <span style={{ fontSize: 15 }}>{cfg.title}</span>
-                  <Tag
-                    style={{ borderRadius: 10, paddingInline: 8 }}
-                    color={layerStacks.length > 0 ? 'processing' : 'default'}
-                  >
-                    {layerStacks.length}
-                  </Tag>
-                  <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-                    {cfg.desc}
+        {total === 0 && !loading ? (
+          <Card>
+            <Empty
+              description={
+                <span>
+                  暂无已部署资源<br />
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    提交申请工单并完成审批 + Apply 后，资源会出现在这里
                   </Text>
-                </Space>
+                </span>
               }
-            >
-              <Table<StackResource>
-                rowKey="id"
-                size="middle"
-                loading={loading}
-                dataSource={layerStacks}
-                columns={columns}
-                pagination={false}
-                locale={{ emptyText: '本层暂无部署资源' }}
-              />
-            </Card>
-          )
-        })
-      )}
-
-      {/* W18: 高危销毁确认 —— 输入组件名解锁（GitHub 删除仓库同款模式）。
-          Phase 2 将叠加管理员短信 OTP（见 openspec §32 设计）。 */}
-      <Modal
-        title={<span style={{ color: '#cf1322' }}>高危操作：销毁资源</span>}
-        open={openDestroy}
-        onCancel={() => { setDestroyTarget(null); setConfirmName('') }}
-        footer={[
-          <Button key="cancel" onClick={() => { setDestroyTarget(null); setConfirmName('') }}>取消</Button>,
-          <Button
-            key="destroy"
-            danger
-            type="primary"
-            loading={destroying === destroyTarget?.id}
-            disabled={confirmName !== destroyTarget?.component}
-            onClick={() => destroyTarget && handleDestroy(destroyTarget)}
-          >
-            确认销毁
-          </Button>,
-        ]}
-      >
-        {destroyTarget && (
-          <>
-            <Alert
-              type="error"
-              showIcon
-              message={`将执行 terraform destroy：${destroyTarget.component}（${destroyTarget.env}）`}
-              description="云上资源将被真实删除，不可恢复。若存在下游依赖，平台会阻断并提示先销毁下游。"
-              style={{ marginBottom: 16 }}
             />
-            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-              请输入组件名 <Text code>{destroyTarget.component}</Text> 以确认：
-            </Text>
-            <Input
-              value={confirmName}
-              onChange={(e) => setConfirmName(e.target.value)}
-              placeholder={destroyTarget.component}
-            />
-          </>
+          </Card>
+        ) : (
+          layerConfigs.map((cfg) => {
+            const layerStacks = stacks.filter((s) => s.layer === cfg.key)
+            return (
+              <Card
+                key={cfg.key}
+                styles={{ header: { borderBottom: 'none', background: 'transparent' } }}
+                title={
+                  <Space size={10}>
+                    {cfg.icon}
+                    <span style={{ fontSize: 15 }}>{cfg.title}</span>
+                    <Tag
+                      style={{ borderRadius: 10, paddingInline: 8 }}
+                      color={layerStacks.length > 0 ? 'processing' : 'default'}
+                    >
+                      {layerStacks.length}
+                    </Tag>
+                    <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+                      {cfg.desc}
+                    </Text>
+                  </Space>
+                }
+              >
+                <Table<StackResource>
+                  rowKey="id"
+                  size="middle"
+                  loading={loading}
+                  dataSource={layerStacks}
+                  columns={columns}
+                  pagination={false}
+                  locale={{ emptyText: '本层暂无部署资源' }}
+                />
+              </Card>
+            )
+          })
         )}
-      </Modal>
-    </div>
+
+        {/* W18: 高危销毁确认 —— 输入组件名解锁（GitHub 删除仓库同款模式）。
+            Phase 2 将叠加管理员短信 OTP（见 openspec §32 设计）。 */}
+        <Modal
+          title={<span style={{ color: '#cf1322' }}>高危操作：销毁资源</span>}
+          open={openDestroy}
+          onCancel={() => { setDestroyTarget(null); setConfirmName('') }}
+          footer={[
+            <Button key="cancel" onClick={() => { setDestroyTarget(null); setConfirmName('') }}>取消</Button>,
+            <Button
+              key="destroy"
+              danger
+              type="primary"
+              loading={destroying === destroyTarget?.id}
+              disabled={confirmName !== destroyTarget?.component}
+              onClick={() => destroyTarget && handleDestroy(destroyTarget)}
+            >
+              确认销毁
+            </Button>,
+          ]}
+        >
+          {destroyTarget && (
+            <>
+              <Alert
+                type="error"
+                showIcon
+                message={`将执行 terraform destroy：${destroyTarget.component}（${destroyTarget.env}）`}
+                description="云上资源将被真实删除，不可恢复。若存在下游依赖，平台会阻断并提示先销毁下游。"
+                style={{ marginBottom: 16 }}
+              />
+              <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                请输入组件名 <Text code>{destroyTarget.component}</Text> 以确认：
+              </Text>
+              <Input
+                value={confirmName}
+                onChange={(e) => setConfirmName(e.target.value)}
+                placeholder={destroyTarget.component}
+              />
+            </>
+          )}
+        </Modal>
+      </div>
+    </PageContainer>
   )
 }

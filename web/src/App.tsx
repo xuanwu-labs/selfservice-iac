@@ -1,9 +1,9 @@
-// App shell (W19 enterprise redesign): Ant Design Pro layout — dark sidebar,
-// token-driven theme, page header with identity area. Same nav model as
-// before; visual system upgraded to the Pro standard (the look behind
-// Aliyun-style consoles).
-import { useEffect, useMemo, useState } from 'react'
-import { ConfigProvider, Select, Space, Tag, theme as antdTheme } from 'antd'
+// App shell (W19/W20 enterprise redesign): Ant Design Pro layout — dark
+// sidebar, token-driven theme, PageContainer page headers (per page), and a
+// single avatar dropdown carrying the MVP identity/team switcher (keeps the
+// top bar to one control instead of three).
+import { useEffect, useState } from 'react'
+import { Card, ConfigProvider, Divider, Dropdown, Select, Space, Typography, theme as antdTheme } from 'antd'
 import { ProLayout } from '@ant-design/pro-components'
 import {
   BookOutlined, AppstoreOutlined, BlockOutlined, ClusterOutlined,
@@ -22,6 +22,8 @@ import AdminPage from './pages/AdminPage'
 import ManualPage from './pages/ManualPage'
 import { listTeams, type Team } from './api'
 
+const { Text } = Typography
+
 const menuItems = [
   { path: '/catalog', name: '资源目录', icon: <AppstoreOutlined /> },
   { path: '/layers', name: '资源清单', icon: <BlockOutlined /> },
@@ -32,16 +34,12 @@ const menuItems = [
   { path: '/manual', name: '使用手册', icon: <BookOutlined /> },
 ]
 
-const titleMap: Record<string, string> = {
-  '/': '资源目录',
-  '/catalog': '资源目录',
-  '/layers': '资源清单',
-  '/modules': '模块仓库',
-  '/requests': '我的工单',
-  '/approvals': '审批中心',
-  '/admin': '管理设置',
-  '/manual': '使用手册',
-}
+const identityOptions = [
+  { label: 'admin · 平台运维', value: 'admin' },
+  { label: 'alice · 订单团队', value: 'alice' },
+  { label: 'bob · DBA 团队', value: 'bob' },
+  { label: 'carol · 中间件团队', value: 'carol' },
+]
 
 export default function App() {
   const navigate = useNavigate()
@@ -66,25 +64,32 @@ export default function App() {
     localStorage.setItem('aether_team_id', teamId)
   }
 
-  const pageTitle = useMemo(() => {
-    if (location.pathname.startsWith('/requests/')) return '工单详情'
-    return titleMap[location.pathname] ?? 'Aether IaC 自助平台'
-  }, [location.pathname])
-
   return (
     <ConfigProvider
       locale={zhCN}
       theme={{
         token: {
           // Enterprise token set: indigo primary (vs default blue), softer
-          // radius, neutral canvas, compact type scale.
+          // radius, neutral canvas, compact type scale, native font stack.
           colorPrimary: '#2f54eb',
           colorInfo: '#2f54eb',
           borderRadius: 8,
           colorBgLayout: '#f5f7fa',
           fontSize: 14,
+          fontFamily:
+            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif",
         },
         algorithm: antdTheme.defaultAlgorithm,
+        components: {
+          // Quieter table chrome: muted header labels on a near-white strip,
+          // no header separator line — the Linear/TFC-style data-dense look.
+          Table: {
+            headerBg: '#fafbfc',
+            headerColor: 'rgba(0,0,0,0.55)',
+            headerSplitColor: 'transparent',
+            cellPaddingBlock: 13,
+          },
+        },
       }}
     >
       <ProLayout
@@ -92,7 +97,11 @@ export default function App() {
         logo={<CloudServerOutlined style={{ fontSize: 26, color: '#fff' }} />}
         layout="mix"
         fixSiderbar
-        contentStyle={{ paddingInline: 24, paddingBlock: 16 }}
+        contentWidth="Fluid"
+        contentStyle={{ paddingInline: 0, paddingBlock: 0 }}
+        // route + location feed PageContainer's auto breadcrumb (per-page headers).
+        location={{ pathname: location.pathname }}
+        route={{ path: '/', routes: menuItems.map((m) => ({ path: m.path, name: m.name })) }}
         menu={{ request: async () => menuItems }}
         menuItemRender={(item, dom) => (
           <div onClick={() => item.path && navigate(item.path)}>{dom}</div>
@@ -110,40 +119,54 @@ export default function App() {
         avatarProps={{
           icon: <UserOutlined />,
           title: currentUser || '未登录',
-          render: (_props, dom) => dom,
+          render: (_props, dom) => (
+            <Dropdown
+              trigger={['click']}
+              placement="bottomRight"
+              dropdownRender={() => (
+                <Card size="small" style={{ width: 300, boxShadow: '0 6px 24px rgba(0,0,0,0.12)' }}>
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
+                    当前身份（MVP 演示账号）
+                  </Text>
+                  <Select
+                    style={{ width: '100%' }}
+                    placeholder="选择身份"
+                    value={currentUser || undefined}
+                    onChange={handleUserChange}
+                    options={identityOptions}
+                  />
+                  <Divider style={{ margin: '12px 0' }} />
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>
+                    所属团队
+                  </Text>
+                  <Select
+                    style={{ width: '100%' }}
+                    placeholder="选择团队"
+                    value={currentTeamId || undefined}
+                    onChange={handleTeamChange}
+                    options={teams.map((t) => ({ label: t.name, value: t.id }))}
+                  />
+                  <Divider style={{ margin: '12px 0' }} />
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    身份与团队决定申请权限与目录可见范围；正式登录（OIDC）在 Phase 2 接入。
+                  </Text>
+                </Card>
+              )}
+            >
+              {dom}
+            </Dropdown>
+          ),
         }}
         actionsRender={() => [
-          <Space key="identity" size={8}>
-            <Select
-              size="small"
-              showSearch={false}
-              style={{ width: 140 }}
-              placeholder="选择身份"
-              value={currentUser || undefined}
-              onChange={handleUserChange}
-              options={[
-                { label: 'admin · 平台运维', value: 'admin' },
-                { label: 'alice · 订单团队', value: 'alice' },
-                { label: 'bob · DBA 团队', value: 'bob' },
-                { label: 'carol · 中间件团队', value: 'carol' },
-              ]}
-            />
-            <Select
-              size="small"
-              showSearch={false}
-              style={{ width: 150 }}
-              placeholder="所属团队"
-              value={currentTeamId || undefined}
-              onChange={handleTeamChange}
-              options={teams.map((t) => ({ label: t.name, value: t.id }))}
-            />
-            {currentTeam ? <Tag color="geekblue">{currentTeam.name}</Tag> : null}
+          <Space key="team" size={6}>
+            {currentTeam ? (
+              <Text style={{ fontSize: 13, color: 'rgba(0,0,0,0.65)' }}>{currentTeam.name}</Text>
+            ) : (
+              <Text style={{ fontSize: 13, color: 'rgba(0,0,0,0.35)' }}>未选择团队</Text>
+            )}
           </Space>,
         ]}
       >
-        <div style={{ marginBottom: 12, color: 'rgba(0,0,0,0.45)', fontSize: 13 }}>
-          {pageTitle}
-        </div>
         <Routes>
           <Route path="/" element={<CatalogPage />} />
           <Route path="/catalog" element={<CatalogPage />} />

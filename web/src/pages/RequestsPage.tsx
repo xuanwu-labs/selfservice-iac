@@ -1,6 +1,7 @@
 import { fetchCatalogItems, listTeams } from '../api'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, Empty, Popconfirm, Space, Table, Tabs, Tag, message } from 'antd'
+import { Button, Card, Empty, Popconfirm, Space, Table, Tag, message } from 'antd'
+import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
 import { cancelRequest, fetchRequests, type Env, type IaCRequest, type RequestStatus } from '../api'
@@ -168,27 +169,29 @@ export default function RequestsPage() {
   ]
 
   return (
-    <>
-      <Tabs
-        activeKey={tab}
-        onChange={(k) => setTab(k as TabKey)}
-        items={[
-          { key: 'all', label: `全部 (${counts.all})` },
-          { key: 'pending', label: `待审批 (${counts.pending})` },
-          { key: 'in_progress', label: `进行中 (${counts.in_progress})` },
-          { key: 'done', label: `已完成 (${counts.done})` },
-        ]}
-      />
-      <Table<IaCRequest>
-        rowKey="id"
-        loading={loading}
-        dataSource={filtered}
-        columns={columns}
-        pagination={{ pageSize: 10 }}
-        locale={{
-          emptyText: <Empty description="暂无工单，请从服务目录申请资源" />,
-        }}
-      />
-    </>
+    <PageContainer
+      subTitle="跟踪申请、审批与执行进度"
+      tabActiveKey={tab}
+      onTabChange={(k) => setTab(k as TabKey)}
+      tabList={[
+        { key: 'all', tab: `全部 (${counts.all})` },
+        { key: 'pending', tab: `待审批 (${counts.pending})` },
+        { key: 'in_progress', tab: `进行中 (${counts.in_progress})` },
+        { key: 'done', tab: `已完成 (${counts.done})` },
+      ]}
+    >
+      <Card variant="borderless">
+        <Table<IaCRequest>
+          rowKey="id"
+          loading={loading}
+          dataSource={filtered}
+          columns={columns}
+          pagination={{ pageSize: 10 }}
+          locale={{
+            emptyText: <Empty description="暂无工单，请从服务目录申请资源" />,
+          }}
+        />
+      </Card>
+    </PageContainer>
   )
 }

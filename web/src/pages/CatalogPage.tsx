@@ -2,6 +2,7 @@ import { listTeams } from '../api'
 import { catalogStatusLabels, nonRequestableCatalogStatuses } from '../enums'
 import { useEffect, useMemo, useState } from 'react'
 import { Card, Col, Empty, Row, Select, Space, Statistic, Table, Tag, Button, Typography, message } from 'antd'
+import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -121,73 +122,75 @@ export default function CatalogPage() {
   ]
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Row gutter={[16, 16]}>
-        <Col xs={12} sm={8} md={6} lg={4}>
-          <Card variant="borderless" style={{ background: 'linear-gradient(135deg,#2f54eb14,#2f54eb05)' }}>
-            <Statistic
-              title={<span style={{ fontSize: 13 }}>目录总数</span>}
-              value={items.length}
-              prefix={<AppstoreOutlined style={{ color: '#2f54eb', marginRight: 6 }} />}
-              valueStyle={{ fontWeight: 700 }}
-            />
-          </Card>
-        </Col>
-        {categories.map((c, i) => (
-          <Col xs={12} sm={8} md={6} lg={4} key={c.logicalId}>
-            <Card variant="borderless">
+    <PageContainer subTitle="浏览并申请基础设施模块">
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <Row gutter={[16, 16]}>
+          <Col xs={12} sm={8} md={6} lg={4}>
+            <Card variant="borderless" style={{ background: 'linear-gradient(135deg,#2f54eb14,#2f54eb05)' }}>
               <Statistic
-                title={<span style={{ fontSize: 13 }}>{c.displayName}</span>}
-                value={categoryStats[c.logicalId] || 0}
-                prefix={<span style={{ marginRight: 6 }}>{categoryIcons[i % categoryIcons.length]}</span>}
-                valueStyle={{ fontWeight: 600 }}
+                title={<span style={{ fontSize: 13 }}>目录总数</span>}
+                value={items.length}
+                prefix={<AppstoreOutlined style={{ color: '#2f54eb', marginRight: 6 }} />}
+                valueStyle={{ fontWeight: 700 }}
               />
             </Card>
           </Col>
-        ))}
-      </Row>
+          {categories.map((c, i) => (
+            <Col xs={12} sm={8} md={6} lg={4} key={c.logicalId}>
+              <Card variant="borderless">
+                <Statistic
+                  title={<span style={{ fontSize: 13 }}>{c.displayName}</span>}
+                  value={categoryStats[c.logicalId] || 0}
+                  prefix={<span style={{ marginRight: 6 }}>{categoryIcons[i % categoryIcons.length]}</span>}
+                  valueStyle={{ fontWeight: 600 }}
+                />
+              </Card>
+            </Col>
+          ))}
+        </Row>
 
-      <Card
-        title="资源目录"
-        extra={
-          <Space>
-            <Text type="secondary">分类筛选：</Text>
-            <Select
-              value={category}
-              onChange={(v) => setCategory(v)}
-              style={{ width: 160 }}
-              options={[
-                { value: 'all', label: '全部' },
-                ...categories.map((c) => ({ value: c.logicalId, label: c.displayName })),
-              ]}
-            />
-          </Space>
-        }
-      >
-        <Table<CatalogItem>
-          rowKey="id"
-          loading={loading}
-          dataSource={filtered}
-          columns={columns}
-          pagination={{ pageSize: 10 }}
-          locale={{
-            emptyText: <Empty description="请先注册模块并发布到服务目录" />,
+        <Card
+          title="目录列表"
+          extra={
+            <Space>
+              <Text type="secondary">分类筛选：</Text>
+              <Select
+                value={category}
+                onChange={(v) => setCategory(v)}
+                style={{ width: 160 }}
+                options={[
+                  { value: 'all', label: '全部' },
+                  ...categories.map((c) => ({ value: c.logicalId, label: c.displayName })),
+                ]}
+              />
+            </Space>
+          }
+        >
+          <Table<CatalogItem>
+            rowKey="id"
+            loading={loading}
+            dataSource={filtered}
+            columns={columns}
+            pagination={{ pageSize: 10 }}
+            locale={{
+              emptyText: <Empty description="请先注册模块并发布到服务目录" />,
+            }}
+          />
+        </Card>
+
+        <RequestFormModal
+          open={modalOpen}
+          catalogItem={activeItem}
+          onCancel={() => setModalOpen(false)}
+          onSubmit={(requestId) => {
+            // P1-4: redirect to the requests list so the user can watch the new
+            // ticket advance. The detail / list pages poll every 5s, so the row
+            // appears within seconds.
+            message.success(`工单已提交（${requestId}），正在跳转到我的工单`)
+            navigate('/requests')
           }}
         />
-      </Card>
-
-      <RequestFormModal
-        open={modalOpen}
-        catalogItem={activeItem}
-        onCancel={() => setModalOpen(false)}
-        onSubmit={(requestId) => {
-          // P1-4: redirect to the requests list so the user can watch the new
-          // ticket advance. The detail / list pages poll every 5s, so the row
-          // appears within seconds.
-          message.success(`工单已提交（${requestId}），正在跳转到我的工单`)
-          navigate('/requests')
-        }}
-      />
-    </Space>
+      </Space>
+    </PageContainer>
   )
 }

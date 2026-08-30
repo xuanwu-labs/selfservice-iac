@@ -18,6 +18,7 @@ import {
   Typography,
   message,
 } from 'antd'
+import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import {
   fetchModules,
@@ -369,6 +370,7 @@ export default function ModulesPage() {
   )
 
   return (
+    <PageContainer subTitle="注册 Git 模块并发布到服务目录">
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Card title="注册新模块">
         <Form form={form} layout="inline" style={{ rowGap: 12 }}>
@@ -671,6 +673,7 @@ export default function ModulesPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Space>
+      </Space>
+    </PageContainer>
   )
 }

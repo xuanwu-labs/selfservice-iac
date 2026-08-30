@@ -1,9 +1,13 @@
 import { approvalRunStatusLabels, approvalRunStatusToKey } from '../enums'
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Card, Empty, Popconfirm, Space, Table, Tag, message } from 'antd'
+import { Badge, Button, Card, Empty, Popconfirm, Space, Table, Tag, Typography, message } from 'antd'
+import { ReloadOutlined } from '@ant-design/icons'
+import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
 import { decideApproval, fetchCatalogItems, fetchPendingApprovals, fetchRequests, type PendingApproval } from '../api'
+
+const { Text } = Typography
 
 export default function ApprovalPage() {
   const [items, setItems] = useState<PendingApproval[]>([])
@@ -99,23 +103,34 @@ export default function ApprovalPage() {
   ]
 
   return (
-    <Card
-      title={
-        <Badge count={items.length} offset={[12, 0]}>
-          <span>待审批工单</span>
-        </Badge>
-      }
+    <PageContainer
+      subTitle="待处理的资源变更申请"
+      extra={[
+        <Button key="refresh" icon={<ReloadOutlined />} size="small" onClick={load} loading={loading}>
+          刷新
+        </Button>,
+      ]}
     >
-      <Table<PendingApproval>
-        rowKey="runId"
-        loading={loading}
-        dataSource={items}
-        columns={columns}
-        pagination={{ pageSize: 10 }}
-        locale={{
-          emptyText: <Empty description="暂无待审批工单" />,
-        }}
-      />
-    </Card>
+      <Card
+        title={
+          <Space size={8}>
+            <span>待审批工单</span>
+            {items.length > 0 && <Badge count={items.length} style={{ backgroundColor: '#fa8c16' }} />}
+          </Space>
+        }
+        extra={<Text type="secondary" style={{ fontSize: 13 }}>批准后工单自动进入 Apply</Text>}
+      >
+        <Table<PendingApproval>
+          rowKey="runId"
+          loading={loading}
+          dataSource={items}
+          columns={columns}
+          pagination={{ pageSize: 10 }}
+          locale={{
+            emptyText: <Empty description="暂无待审批工单" />,
+          }}
+        />
+      </Card>
+    </PageContainer>
   )
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, Card, Col, Descriptions, Empty, Popconfirm, Row, Space, Steps, Tag, Timeline, Typography, message } from 'antd'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, Col, Descriptions, Empty, Popconfirm, Row, Space, Spin, Steps, Tag, Timeline, Typography, message } from 'antd'
+import { PageContainer } from '@ant-design/pro-components'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   decideApproval,
@@ -149,18 +149,23 @@ export default function RequestDetailPage() {
 
   if (error && !detail) {
     return (
-      <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/requests')}>
-          返回工单列表
-        </Button>
-        <Alert type="error" showIcon message="加载工单详情失败" description={error} />
-        <Button onClick={load}>重试</Button>
-      </Space>
+      <PageContainer title="工单详情" onBack={() => navigate('/requests')}>
+        <Space direction="vertical" size="large" style={{ width: '100%' }}>
+          <Alert type="error" showIcon message="加载工单详情失败" description={error} />
+          <Button onClick={load}>重试</Button>
+        </Space>
+      </PageContainer>
     )
   }
 
   if ((loading && !detail) || !detail) {
-    return <div style={{ padding: 24 }}>加载中...</div>
+    return (
+      <PageContainer title="工单详情" onBack={() => navigate('/requests')}>
+        <div style={{ padding: '80px 0', textAlign: 'center' }}>
+          <Spin size="large" />
+        </div>
+      </PageContainer>
+    )
   }
 
   // The detail payload exposes resource/env/team as label/value pairs in `info`;
@@ -176,14 +181,28 @@ export default function RequestDetailPage() {
   const statusKey = detail.statusKey
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/requests')}>
-        返回工单列表
-      </Button>
-
-      {error && (
-        <Alert type="warning" showIcon message="刷新失败（保留上次快照）" description={error} />
-      )}
+    <PageContainer
+      title={`工单 ${detail.id}`}
+      subTitle={`${catalogItem || '资源'}${env ? ` · ${env}` : ''}${team ? ` · ${team}` : ''}`}
+      onBack={() => navigate('/requests')}
+      extra={[
+        <Tag key="status" color={statusKey ? statusColor[statusKey] : undefined}>
+          {statusKey ? (statusLabel[statusKey] ?? detail.statusName) : detail.statusName}
+        </Tag>,
+      ]}
+      header={{
+        breadcrumb: {
+          items: [
+            { title: '我的工单', path: '/requests' },
+            { title: '工单详情', path: `/requests/${detail.id}` },
+          ],
+        },
+      }}
+    >
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        {error && (
+          <Alert type="warning" showIcon message="刷新失败（保留上次快照）" description={error} />
+        )}
 
       <Card loading={loading}>
         <Steps
@@ -252,6 +271,7 @@ export default function RequestDetailPage() {
           <Empty description="暂无 Plan 摘要（Plan 生成后将显示）" />
         )}
       </Card>
-    </Space>
+      </Space>
+    </PageContainer>
   )
 }
