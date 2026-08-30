@@ -43,3 +43,22 @@ describe('unsatisfiableDependencies (required deps must have candidates)', () =>
     ).toEqual([])
   })
 })
+
+import { filterFormDataBySchema } from './upstream'
+
+describe('filterFormDataBySchema (stale fallback-schema keys)', () => {
+  const schema = { properties: { vpc_cidr: { type: 'string' }, vpc_name: { type: 'string' } } }
+
+  it('drops keys absent from the schema properties', () => {
+    const got = filterFormDataBySchema(
+      { vpc_cidr: '10.0.0.0/16', vpc_name: 'x', name: '', notes: '' },
+      schema,
+    )
+    expect(got).toEqual({ vpc_cidr: '10.0.0.0/16', vpc_name: 'x' })
+  })
+
+  it('empty/missing schema yields empty output', () => {
+    expect(filterFormDataBySchema({ name: '' }, null)).toEqual({})
+    expect(filterFormDataBySchema({ name: '' }, {})).toEqual({})
+  })
+})

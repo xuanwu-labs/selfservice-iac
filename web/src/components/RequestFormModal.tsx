@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Form, Input, Modal, Select, Spin, Typography, message } from 'antd'
 import FormRJSF from '@rjsf/antd'
 
-import { extractUpstreamSelections, unsatisfiableDependencies } from '../upstream'
+import { extractUpstreamSelections, filterFormDataBySchema, unsatisfiableDependencies } from '../upstream'
 import type { RJSFSchema, RJSFValidationError } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import {
@@ -63,6 +63,12 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
   useEffect(() => {
     listTeams().then(setTeams).catch(() => {})
   }, [])
+
+  // W14: reset RJSF state when the target item changes — the old item's
+  // (or the fallback schema's) keys must not leak into the next submission.
+  useEffect(() => {
+    setRjsfFormData({})
+  }, [catalogItem?.id])
 
   // W9-5: load cloud accounts FILTERED by the current user's team.
   // When team is selected in the form, re-fetch only the granted accounts.
@@ -154,7 +160,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
         catalogItemId: catalogItem.id,
         envId: meta.env,
         teamId: meta.teamId,
-        formData: { ...rjsfFormData },
+        formData: filterFormDataBySchema(rjsfFormData, schema),
         selectedUpstreamStacks,
       })
       message.success(`已提交 ${catalogItem.name} 申请，工单号 ${result.requestId}`)

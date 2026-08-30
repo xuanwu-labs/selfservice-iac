@@ -62,7 +62,7 @@ export default function LayerCatalogPage() {
   const columns: ColumnsType<StackResource> = [
     { title: '组件', dataIndex: 'component', key: 'component' },
     { title: '环境', dataIndex: 'env', key: 'env', render: (e) => <Tag color="blue">{e}</Tag> },
-    { title: '团队', dataIndex: 'ownerTeamId', key: 'ownerTeamId', render: (t) => t ? <Tag color="purple">{t}</Tag> : '—' },
+    { title: '团队', dataIndex: 'ownerTeamId', key: 'ownerTeamId', render: (t) => t ? <Tag color="purple">{teamNames[t] ?? t}</Tag> : '—' },
     {
       title: '状态',
       dataIndex: 'migrationStatus',

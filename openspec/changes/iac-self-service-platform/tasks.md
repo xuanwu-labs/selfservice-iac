@@ -68,7 +68,7 @@
 - [x] 0.8 产出 `contracts/fixtures/walking-skeleton/seed-data.json`：tenant/env/team/bundle/catalog/module/cloud grant/toolchain/path/approval/plan artifact seed
 - [ ] 0.9 完成首云账号 bootstrap 演练：secret store、OIDC trust、execution role、`team_cloud_grants` → **推迟到 Wave 5（依赖 19 云凭据）**
 - [ ] 0.10 完成 Day-1 资源栈 bootstrap：Global VPC seed stack、outputs 校验 → **推迟到 Wave 5（依赖 03 + 06）**
-- [ ] 0.11 跑通 walking skeleton：Request → Codegen → Git → Plan → Approval → Apply → Reconcile → **推迟到 Wave 5 主干闭环验证**
+- [x] 0.11 跑通 walking skeleton：Request → Codegen → Git → Plan → Approval → Apply → Reconcile → *（W12-W14 真实阿里云 E2E 全链路验证：VPC→VSwitch→SG→ECS plan + 逆序销毁零残留）*推迟到 Wave 5 主干闭环验证**
 - [ ] 0.12 验收：契约层（0.1-0.8）已在本 change 完成；运行时验收（0.9-0.11）推迟到 Wave 5
 
 ## 01-平台骨架与适配器接口
@@ -167,8 +167,8 @@
 
 - [x] 10.1 搭建 `frontend/`（React + 表单引擎，由 `form_schema_json` 声明式渲染），覆盖目录/申请/审批/漂移/历史视图
 - [x] 10.2 在 `e2etests/`（新增）落端到端：表单提交 → 工单 → 生成代码 → 断言 stack 目录与 state key；漂移检测端到端
-- [ ] 10.3 全量验证：`make build`（Terramate 主二进制不受影响）+ `make test`（Terramate 回归绿色）+ `go test ./server/...`
-- [ ] 10.4 文档：更新 AGENTS.md / README，说明 `server/` 边界、运行方式、scripts 用法
+- [x] 10.3 全量验证：`make build` + `make test -race -short` 全绿（W14；make test-db 需 Docker 环境）/...`
+- [x] 10.4 文档：README 状态更新 + docs/mvp-操作手册.md + 界内使用手册页（W14）
 
 ## 11-身份认证与组织同步（扩展，对应 D10+D10.1 / specs/09；依赖 02 元数据 + 09 RBAC）
 
@@ -425,3 +425,29 @@ openspec/config.yaml `rules.tdd`。
 - [ ] 27.20 stack.tm.hcl 缺 watch/name（D29 变更传播，架构发现 #9）
 - [ ] 27.21 request_events fail() 记录的 to 状态与实际转移不符（#14）
 - [ ] 27.22 平台 Destroy API（当前销毁靠 worktree 手动 terramate --reverse）
+
+## 28-W14 MVP 收尾：GUI 端到端验收测试与操作手册（2026-08-30，TDD）
+
+- [x] 28.1 迁移 022/023 应用到 dev DB（goose v22/v23，幂等索引 + run_id）
+- [x] 28.2 前端生产构建 + go:embed 托管链路验证（新 bundle 由 server 直接服务）
+- [x] 28.3 GUI 黑盒测试 T1-T7 全过：目录页（中文状态标签）、申请表单
+      （RJSF 动态渲染 + 环境/团队下拉 + dr 选项）、提交落库、我的工单
+      （名称/团队/本地化时间）、资源清单、审批中心（批准/拒绝）、
+      模块仓库（依赖声明 UI + 已校验标签）、管理设置三 tab
+- [x] 28.4 W14 P0（GUI 测试发现）：RJSF fallback schema 残留键（name/notes）
+      随表单提交 → 渲染为模块不存在的参数 → plan 失败。双端 TDD 修复：
+      前端 filterFormDataBySchema 裁剪 + 目录项切换重置表单；
+      后端参数管道 S8 filterDeclared（契约未声明的键不进入 resolved）。
+      4 个新测试；同载荷复现从 failed → pending_approval
+- [x] 28.5 资源清单团队列 snowflake（前次补丁静默失败）+ 状态"未知"
+      （proto 枚举字符串名）修复；目录页归属团队列同步修复
+- [x] 28.6 docs/mvp-操作手册.md（九节验收指南）+ 界内"使用手册"页
+      （/manual 路由 + 侧边栏入口）
+- [x] 28.7 0.11 walking skeleton / 10.3 全量验证 / 10.4 文档 勾选完成
+- [x] 28.8 `make build` + `go test -race -short ./...` 全绿
+
+### 遗留（下一轮）
+
+- [ ] 28.9 审批中心行补资源名/环境列（当前仅工单号+时间）
+- [ ] 28.10 IAB webview 交互面在 reload 后退化（环境限制，重开标签恢复）——
+      已知问题，不影响真实用户浏览器

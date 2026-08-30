@@ -9,7 +9,19 @@
 // against the v2 runtime nor bundle. Importing from *_pb.ts gives full type
 // inference for createClient with no casts.
 import { createConnectTransport } from '@connectrpc/connect-web'
-import { catalogStatusToKey, moduleStatusToKey } from './enums'
+import { catalogStatusToKey, migrationStatusToKey, moduleStatusToKey } from './enums'
+
+// normalizeMigrationStatus accepts the numeric enum or its full/short proto
+// name ("STACK_MIGRATION_STATUS_STABLE" / "STABLE") and returns the short key.
+function normalizeMigrationStatus(v: number | string | undefined): string {
+  if (typeof v === 'number') return migrationStatusToKey(v)
+  if (typeof v === 'string' && v !== '') {
+    if (v.startsWith('STACK_MIGRATION_STATUS_')) return v.slice('STACK_MIGRATION_STATUS_'.length)
+    if (/^[A-Z_]+$/.test(v)) return v
+    return migrationStatusToKey(v)
+  }
+  return 'UNKNOWN'
+}
 import { createClient, type Interceptor } from '@connectrpc/connect'
 import { CatalogService, CatalogAdminService } from './gen/platform/v1/catalog/srv_pb.js'
 import { RegistryAdminService } from './gen/platform/v1/registry/srv_pb.js'
@@ -366,7 +378,9 @@ export async function listStacks(filter?: { layer?: string; env?: string; teamId
     repoPath: s.repoPath || '',
     stateKey: s.stateKey || '',
     pinnedCommit: s.pinnedCommit || '',
-    migrationStatus: s.migrationStatus || '',
+    // proto may deliver the enum as number OR name string depending on the
+    // transport encoding — normalize to the short KEY once (enums.ts).
+    migrationStatus: normalizeMigrationStatus(s.migrationStatus),
   }))
 }
 

@@ -46,3 +46,23 @@ export interface UpstreamDependency {
 export function unsatisfiableDependencies(deps: UpstreamDependency[]): UpstreamDependency[] {
   return (deps || []).filter((d) => d.required && (d.candidates?.length ?? 0) === 0)
 }
+
+/**
+ * Strips form keys that are NOT properties of the current JSON schema.
+ * RJSF initializes formData against a fallback schema (name/notes) before the
+ * real form_schema_json arrives; those stale keys would otherwise be
+ * submitted and render as Unsupported module arguments (W14, found by GUI
+ * E2E). Only keys present in schema.properties survive.
+ */
+export function filterFormDataBySchema(
+  formData: Record<string, unknown>,
+  schema: { properties?: Record<string, unknown> } | null | undefined,
+): Record<string, unknown> {
+  const props = schema?.properties
+  if (!props) return {}
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(formData || {})) {
+    if (k in props) out[k] = v
+  }
+  return out
+}

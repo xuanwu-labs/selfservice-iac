@@ -187,7 +187,7 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 	// It MUST NOT be injected into module args (would cause "Unsupported
 	// argument" in terraform plan for standard modules). Governance vars
 	// from caller (tags, etc.) are still applied.
-	resolved := resolveParams(in.Contract, in.Defaults, in.FormValues, in.Governance, in.Dependencies)
+	resolved := ResolveParams(in.Contract, in.Defaults, in.FormValues, in.Governance, in.Dependencies)
 
 	// Remove state_key from resolved if it leaked in (defensive — it shouldn't
 	// be there unless a module literally declares a variable named state_key,

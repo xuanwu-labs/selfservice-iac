@@ -1,3 +1,4 @@
+import { listTeams } from '../api'
 import { catalogStatusLabels, nonRequestableCatalogStatuses } from '../enums'
 import { useEffect, useMemo, useState } from 'react'
 import { Card, Col, Empty, Row, Select, Space, Statistic, Table, Tag, Button, Typography, message } from 'antd'
@@ -69,6 +70,14 @@ export default function CatalogPage() {
     setModalOpen(true)
   }
 
+  // W14: team NAME instead of the raw snowflake id (same as RequestsPage).
+  const [teamNames, setTeamNames] = useState<Record<string, string>>({})
+  useEffect(() => {
+    listTeams()
+      .then((ts) => setTeamNames(Object.fromEntries(ts.map((t) => [t.id, t.name]))))
+      .catch(() => {})
+  }, [])
+
   const columns: ColumnsType<CatalogItem> = [
     { title: '名称', dataIndex: 'name', key: 'name' },
     {
@@ -80,7 +89,7 @@ export default function CatalogPage() {
       onFilter: (value, record) => record.category === value,
     },
     { title: '分层', dataIndex: 'layer', key: 'layer' },
-    { title: '归属团队', dataIndex: 'owner', key: 'owner' },
+    { title: '归属团队', dataIndex: 'owner', key: 'owner', render: (id: string) => teamNames[id] ?? id },
     {
       title: '状态',
       dataIndex: 'status',

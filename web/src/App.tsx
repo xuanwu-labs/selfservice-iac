@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Layout, Menu, Tag, Space, Select, Typography } from 'antd'
-import {
+import { BookOutlined,
   AppstoreOutlined,
   BlockOutlined,
   ClusterOutlined,
@@ -18,6 +18,7 @@ import RequestsPage from './pages/RequestsPage'
 import ApprovalPage from './pages/ApprovalPage'
 import RequestDetailPage from './pages/RequestDetailPage'
 import AdminPage from './pages/AdminPage'
+import ManualPage from './pages/ManualPage'
 import { listTeams, type Team } from './api'
 
 const { Sider, Header, Content } = Layout
@@ -36,6 +37,7 @@ const menuItems: MenuItem[] = [
   { key: 'requests', label: '我的工单', icon: <FileTextOutlined />, path: '/requests' },
   { key: 'approvals', label: '审批中心', icon: <AuditOutlined />, path: '/approvals' },
   { key: 'admin', label: '管理设置', icon: <SettingOutlined />, path: '/admin' },
+  { key: 'manual', label: '使用手册', icon: <BookOutlined />, path: '/manual' },
 ]
 
 const titleMap: Record<string, string> = {
@@ -142,6 +144,7 @@ export default function App() {
             <Route path="/requests/:id" element={<RequestDetailPage />} />
             <Route path="/approvals" element={<ApprovalPage />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/manual" element={<ManualPage />} />
           </Routes>
         </Content>
       </Layout>
