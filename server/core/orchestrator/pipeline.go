@@ -251,7 +251,11 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 			// close out to succeeded (the apply already happened).
 			if p.stackRecorder != nil {
 				if err := p.stackRecorder.RecordStack(ctx, req); err != nil {
-					_ = err
+					// W17 audit #4: this failure was silently swallowed —
+					// applied stacks never reached the inventory. The
+					// request still succeeds (apply already happened), but
+					// the failure MUST be visible.
+					log.Printf("[pipeline] request %d: record stack failed (inventory will NOT show this stack): %v", req.ID, err)
 				}
 			}
 			// W12: push the generated code to the infra-repo (Gitea) so that

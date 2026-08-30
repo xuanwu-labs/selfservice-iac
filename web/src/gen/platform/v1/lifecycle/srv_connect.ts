@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CancelRequestRequest, CancelRequestResponse, CreateRequestRequest, CreateRequestResponse, DecideApprovalRequest, DecideApprovalResponse, EvaluateGateRequest, EvaluateGateResponse, GetApprovalRunRequest, GetApprovalRunResponse, GetArtifactRequest, GetArtifactResponse, GetRequestRequest, GetRequestResponse, ListPendingApprovalsRequest, ListPendingApprovalsResponse, ListRequestEventsRequest, ListRequestEventsResponse, ListRequestsRequest, ListRequestsResponse, ListStacksRequest, ListStacksResponse, ListUpstreamStacksRequest, ListUpstreamStacksResponse, StartApplyRequest, StartApplyResponse, StartPlanRequest, StartPlanResponse } from "./dto_pbjs";
+import { CancelRequestRequest, CancelRequestResponse, CreateRequestRequest, CreateRequestResponse, DecideApprovalRequest, DecideApprovalResponse, DestroyStackRequest, DestroyStackResponse, EvaluateGateRequest, EvaluateGateResponse, GetApprovalRunRequest, GetApprovalRunResponse, GetArtifactRequest, GetArtifactResponse, GetRequestRequest, GetRequestResponse, ListPendingApprovalsRequest, ListPendingApprovalsResponse, ListRequestEventsRequest, ListRequestEventsResponse, ListRequestsRequest, ListRequestsResponse, ListStacksRequest, ListStacksResponse, ListUpstreamStacksRequest, ListUpstreamStacksResponse, StartApplyRequest, StartApplyResponse, StartPlanRequest, StartPlanResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -156,6 +156,21 @@ export const LifecycleService = {
       name: "ListUpstreamStacks",
       I: ListUpstreamStacksRequest,
       O: ListUpstreamStacksResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * --- Stack lifecycle (W17: destroy from the UI) ---
+     * Destroys the cloud resources of a deployed stack (terraform destroy in
+     * the stack directory against the pinned infra-repo main) and removes the
+     * stack row from the inventory. Requires the caller to be a member of the
+     * owning team (or admin).
+     *
+     * @generated from rpc aether.platform.v1.lifecycle.LifecycleService.DestroyStack
+     */
+    destroyStack: {
+      name: "DestroyStack",
+      I: DestroyStackRequest,
+      O: DestroyStackResponse,
       kind: MethodKind.Unary,
     },
   }

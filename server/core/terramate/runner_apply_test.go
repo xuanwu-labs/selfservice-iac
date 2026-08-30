@@ -117,3 +117,47 @@ func TestRunApply_PropagatesNonStaleErrors(t *testing.T) {
 		t.Errorf("error must surface the terraform cause, got: %v", err)
 	}
 }
+
+// W17: DestroyStack runs terraform destroy in the stack dir with the same
+// credential injection as apply.
+func TestRunDestroy_ArgvAndEnv(t *testing.T) {
+	f := &fakeApplyAdapter{}
+	r := NewPlanApplyRunner(f, nil, "terraform")
+
+	out, err := r.RunDestroy(context.Background(), "/repo/global/vpc-dev", nil)
+	if err != nil {
+		t.Fatalf("RunDestroy: %v", err)
+	}
+	if out == nil {
+		t.Fatal("expected ApplyOutput")
+	}
+	if len(f.calls) < 2 {
+		t.Fatalf("expected init + destroy invocations, got %d", len(f.calls))
+	}
+	first := strings.Join(f.calls[0], " ")
+	if !strings.Contains(first, "init") {
+		t.Errorf("fresh worktree must init first, got %q", first)
+	}
+	argv := strings.Join(f.calls[1], " ")
+	if !strings.Contains(argv, "destroy") || !strings.Contains(argv, "-auto-approve") {
+		t.Errorf("expected `terraform destroy -auto-approve`, got %q", argv)
+	}
+}
+
+func TestRunDestroy_PropagatesFailure(t *testing.T) {
+	f := &fakeApplyAdapter{
+		results: []RunResult{{ExitCode: 0}, {ExitCode: 1, Stderr: "Error: deleting VPC: DependencyViolation"}},
+		errs:    []error{nil, fmt.Errorf("exit status 1")},
+	}
+	r := NewPlanApplyRunner(f, nil, "terraform")
+	out, err := r.RunDestroy(context.Background(), "/repo", nil)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "DependencyViolation") {
+		t.Errorf("error must surface the cause, got %v", err)
+	}
+	if out.ExitCode != 1 {
+		t.Errorf("expected failed output, got %+v", out)
+	}
+}

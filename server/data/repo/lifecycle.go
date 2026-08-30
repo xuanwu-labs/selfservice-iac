@@ -308,6 +308,30 @@ func execGit(ctx context.Context, dir string, args ...string) (string, error) {
 
 // --- (CodegenInputResolver + PlanCtxResolver moved to core/orchestrator/resolver.go) ---
 
+// PrepareMainWorktree checks out a scratch worktree of the bare repo's main
+// branch (absolute path) and returns its directory. Callers MUST call
+// RemoveMainWorktree when done (W17: destroy-from-the-UI).
+func (r *LifecycleRepo) PrepareMainWorktree(ctx context.Context, name string) (string, error) {
+	base := filepath.Join(r.worktreeRoot, "default")
+	repoDir := filepath.Join(base, "repo")
+	dir := filepath.Join(base, name)
+	os.RemoveAll(dir)
+	if out, err := execGit(ctx, repoDir, "worktree", "prune"); err != nil {
+		_ = out
+	}
+	if out, err := execGit(ctx, repoDir, "worktree", "add", "--detach", dir, "main"); err != nil {
+		return "", fmt.Errorf("lifecycle: worktree add: %s: %v", out, err)
+	}
+	return dir, nil
+}
+
+// RemoveMainWorktree removes a scratch worktree created by PrepareMainWorktree.
+func (r *LifecycleRepo) RemoveMainWorktree(ctx context.Context, dir string) {
+	os.RemoveAll(dir)
+	repoDir := filepath.Join(r.worktreeRoot, "default", "repo")
+	_, _ = execGit(ctx, repoDir, "worktree", "prune")
+}
+
 // --- StackRecorder (W8 P0-1) ---
 
 // RecordStack upserts a stacks row when a request reaches reconciling.
@@ -378,7 +402,7 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		   tenant_id, owner_team_id, repo_path, state_key, terramate_tags_json,
 		   layer_rule_set_version_id,
 		   pinned_commit, migration_status, version, created_at, updated_at)
-		 VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'stable', 0, now(), now())
+		 VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'stable', 0, now(), now())
 		 ON CONFLICT (stack_id) DO UPDATE SET
 		   pinned_commit = EXCLUDED.pinned_commit,
 		   updated_at = now()`,

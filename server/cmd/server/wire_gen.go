@@ -131,6 +131,8 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	approvalService := orchestrator.NewApprovalService(lifecycleRepo, eventLogger, lifecycleRepo)
 	// Lifecycle handler now drives real terraform plan/apply + approval.
 	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, approvalService)
+	// W17: destroy-from-the-UI collaborators (runner + worktree + cred resolution).
+	lifecycleHandler.SetDestroyCollaborators(planApplyRunner, lifecycleRepo, orchestratorResolver)
 
 	// Admin handler writes a row per Create/Delete/Save for compliance via the
 	// shared audit logger (registered on the bus above).

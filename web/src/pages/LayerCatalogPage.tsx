@@ -8,10 +8,10 @@
 // CatalogPage = "申请入口" (request entry — browse catalog, apply)
 // This page  = "我有哪些资源在运行" (what's running, grouped by layer)
 
-import { listTeams } from '../api'
+import { destroyStack, listTeams } from '../api'
 import { migrationStatusLabels, migrationStatusToKey } from '../enums'
 import { useEffect, useState } from 'react'
-import { Alert, Card, Col, Empty, Row, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Popconfirm, Row, Space, Table, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listStacks, type StackResource } from '../api'
 
@@ -36,6 +36,33 @@ export default function LayerCatalogPage() {
   // W13 F8: a failed listStacks must NOT render as "暂无已部署资源" — that
   // tells the user nothing is deployed when the RPC actually failed.
   const [loadError, setLoadError] = useState('')
+  // W17: destroy-from-the-UI
+  const [destroying, setDestroying] = useState<string | null>(null)
+  const load = () => {
+    setLoading(true)
+    listStacks()
+      .then((data) => {
+        setStacks(data)
+        setLoadError('')
+      })
+      .catch((err) => {
+        setStacks([])
+        setLoadError(String(err?.message ?? err))
+      })
+      .finally(() => setLoading(false))
+  }
+  const handleDestroy = async (record: StackResource) => {
+    setDestroying(record.id)
+    try {
+      await destroyStack(record.id)
+      message.success(`已销毁 ${record.component}（${record.env}）`)
+      load()
+    } catch (err: any) {
+      message.error(`销毁失败：${err?.message ?? err}`)
+    } finally {
+      setDestroying(null)
+    }
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -72,6 +99,23 @@ export default function LayerCatalogPage() {
         const color = key === 'STABLE' ? 'green' : key === 'DEPRECATED' ? 'red' : 'orange'
         return <Tag color={color}>{migrationStatusLabels[key] ?? String(s)}</Tag>
       },
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 90,
+      render: (_, record) => (
+        <Popconfirm
+          title={`确认销毁 ${record.component}（${record.env}）的云上资源？`}
+          description="将执行 terraform destroy，资源不可恢复；请先销毁依赖它的下游资源。"
+          okText="销毁"
+          okButtonProps={{ danger: true }}
+          cancelText="取消"
+          onConfirm={() => handleDestroy(record)}
+        >
+          <Button danger size="small" loading={destroying === record.id}>销毁</Button>
+        </Popconfirm>
+      ),
     },
     {
       title: '提交',

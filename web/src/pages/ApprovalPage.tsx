@@ -1,4 +1,4 @@
-import { approvalRunStatusLabels } from '../enums'
+import { approvalRunStatusLabels, approvalRunStatusToKey } from '../enums'
 import { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, Card, Empty, Popconfirm, Space, Table, Tag, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -75,10 +75,11 @@ export default function ApprovalPage() {
       },
     },
     { title: '审批状态', dataIndex: 'status', key: 'status', render: (s) => {
-        const color = s === 'APPROVED' ? 'green' : s === 'REJECTED' ? 'red' : 'orange'
-        return <Tag color={color}>{approvalRunStatusLabels[s] ?? s}</Tag>
+        // W17 fix: numeric enum arrives as "1" — normalize to the key first.
+        const key = approvalRunStatusToKey(s)
+        const color = key === 'APPROVED' ? 'green' : key === 'REJECTED' ? 'red' : 'orange'
+        return <Tag color={color}>{approvalRunStatusLabels[key] ?? s}</Tag>
       } },
-    { title: '发起时间', dataIndex: 'startedAt', key: 'startedAt', render: (v: string) => (v ? new Date(v).toLocaleString() : '—') },
     {
       title: '操作',
       key: 'action',

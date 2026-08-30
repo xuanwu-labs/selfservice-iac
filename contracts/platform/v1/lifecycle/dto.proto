@@ -395,3 +395,17 @@ message ListUpstreamStacksRequest {
 message ListUpstreamStacksResponse {
   repeated UpstreamStackCandidate dependencies = 1;
 }
+
+// --- RPC: DestroyStack ---
+
+message DestroyStackRequest {
+  // stack_id: the stacks.id snowflake (from ListStacks).
+  string stack_id = 1;
+}
+
+message DestroyStackResponse {
+  // stack_id that was destroyed.
+  string stack_id = 1;
+  // destroy stdout tail (for the UI to display what happened).
+  string output = 2;
+}

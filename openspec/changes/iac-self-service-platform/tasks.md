@@ -494,3 +494,51 @@ Spacelift stack 配置 / Terraform Cloud 工作区变量 —— 表单展示"生
       一键按钮；面板标题标注来源（variables.tf / 目录默认）
 - [x] 30.4 GUI 验证：打开 VPC 申请 → create=true / enable_ipv6=true /
       nexthop_type=Instance / vpc_description 已填全部直接可见可编辑
+
+## 31-W17 用户身份全流程实测 + 页面销毁 + 权限审计（2026-08-30）
+
+以用户身份按手册走全流程，实测发现并修复 4 个缺陷，销毁平台化上线。
+
+### 流程实测（GUI）
+
+- [x] 31.1 申请（黄金路径表单回填）→ 审批中心（资源名/环境列）→ 批准 →
+      apply SUCCEEDED → 阿里云真实 VPC（aether-golden-test）确认存在
+- [x] 31.2 页面销毁：资源清单行 → 二次确认 → 云上按 ID 查询 0 残留
+      （vpc/security-group/vswitch 三栈全清）
+
+### 缺陷修复（每项先复现）
+
+- [x] 31.3 **#1 僵尸审批单**：取消工单后审批单残留且不可关闭（批准/拒绝
+      均 failed_precondition）。修复：ListPendingApprovals JOIN requests
+      过滤非 pending_approval 状态
+- [x] 31.4 **#2 审批状态列显示裸数字 "1"**：approvalRunStatusToKey 归一
+- [x] 31.5 **#3 清单状态列永远"未知"**：ListStacks proto 构造漏设
+      MigrationStatus（永远 0）→ migrationStatusToProto 映射
+- [x] 31.6 **#4 RecordStack 静默失败（P0）**：W13 加 D26 列时 INSERT
+      18 列 17 值 → 自那以后所有 apply 成功的 stack 都没进清单（用户
+      "什么都没有"的根因）。修复占位符 + pipeline 记录错误不再吞 +
+      DB 测试（testdb）钉死；手工恢复受影响行
+
+### 销毁平台化（proto → 后端 → 前端）
+
+- [x] 31.7 proto `DestroyStack`（buf 生成前后端）；后端：scratch worktree
+      检出 main → RunDestroy（先 init 后 destroy，fake-adapter TDD 2 用例）
+      → 凭据注入同 apply → 成功删除 stacks 行；前端清单行"销毁"按钮
+      （Popconfirm 二次确认 + 危险色 + 下游依赖提示）
+
+### 权限归属审计结论
+
+| 控制点 | 状态 |
+|---|---|
+| 自审批防护 | ✅ 已实现（approver≠requester；OIDC 接入后强制） |
+| 目录可见性 | ✅ 本次补上（visibility_json 非空时校验请求团队） |
+| 云账号授权 | ✅ resolver 强制 team_cloud_grants（无授权无法取凭据，plan 失败） |
+| 审批者角色 RBAC | ⚠️ role_bindings 'approve' 校验未实现（代码注释自知，依赖 OIDC 身份） |
+| ListPendingApprovals 范围 | ⚠️ 返回全部（未按 approver 路由，注释自知） |
+| DestroyStack 归属校验 | ⚠️ 未校验调用者归属 owner team（dev 无身份；Phase 2 OIDC 后补） |
+
+### UX 发现（用户视角，已修/待办）
+
+- [x] 空栈销毁秒成功（行为正确但无"0 资源"提示）→ 可接受
+- [ ] 同路径重复申请会 UPDATE 既有 stack（语义合理但 UI 未提示"已存在同路径栈"）
+- [ ] IAB webview 交互面数分钟后退化（环境问题，重开标签恢复，不影响真实浏览器）

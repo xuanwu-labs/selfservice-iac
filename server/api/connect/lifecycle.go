@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -39,6 +40,7 @@ import (
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/auth"
 	pkgerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/common"
@@ -65,6 +67,38 @@ type LifecycleHandler struct {
 	pipeline *orchestrator.Pipeline
 	approval *orchestrator.ApprovalService
 	queries  *generated.Queries
+
+	// W17: destroy-from-the-UI collaborators. All optional (nil = not
+	// wired, DestroyStack returns failed_precondition).
+	destroyRunner destroyer
+	destroyRepo   mainWorktreePreparer
+	planCtxRes    planCtxResolver
+}
+
+// destroyer is the terramate destroy surface (satisfied by
+// *terramate.PlanApplyRunner).
+type destroyer interface {
+	RunDestroy(ctx context.Context, dir string, pctx *terramate.PlanCtx) (*terramate.ApplyOutput, error)
+}
+
+// mainWorktreePreparer is the infra-repo worktree surface (satisfied by
+// *repo.LifecycleRepo).
+type mainWorktreePreparer interface {
+	PrepareMainWorktree(ctx context.Context, name string) (string, error)
+	RemoveMainWorktree(ctx context.Context, dir string)
+}
+
+// planCtxResolver resolves cloud credentials for a request context
+// (satisfied by *orchestrator.Resolver).
+type planCtxResolver interface {
+	ResolvePlanCtx(ctx context.Context, req orchestrator.Request) (*terramate.PlanCtx, error)
+}
+
+// SetDestroyCollaborators wires the destroy path (called from wire_gen).
+func (h *LifecycleHandler) SetDestroyCollaborators(d destroyer, w mainWorktreePreparer, p planCtxResolver) {
+	h.destroyRunner = d
+	h.destroyRepo = w
+	h.planCtxRes = p
 }
 
 // NewLifecycleHandler constructs a LifecycleHandler. The pool, pipeline, and
@@ -104,6 +138,27 @@ func (h *LifecycleHandler) CreateRequest(
 	teamID, err := parseSnowflake("team_id", in.TeamId)
 	if err != nil {
 		return nil, err
+	}
+	// W17 permission audit: catalog visibility. visibility_json empty = all
+	// teams may request; otherwise the requester's team must be listed.
+	// (Previously ANY team could request ANY item regardless of visibility.)
+	var visJSON []byte
+	if err := h.pool.QueryRow(ctx,
+		`SELECT visibility_json FROM catalog_items WHERE id = $1`, catalogItemID).Scan(&visJSON); err == nil && len(visJSON) > 0 {
+		var allowed []string
+		if json.Unmarshal(visJSON, &allowed) == nil && len(allowed) > 0 {
+			found := false
+			for _, t := range allowed {
+				if t == in.TeamId {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_PERMISSION_DENIED, connect.CodePermissionDenied,
+					"team %s is not allowed to request this catalog item (visibility restricted)", in.TeamId)
+			}
+		}
 	}
 	var spaceID *int64
 	if in.SpaceId != "" {
@@ -547,6 +602,11 @@ func (h *LifecycleHandler) ListPendingApprovals(
 		conds = append(conds, fmt.Sprintf(sql, len(args)))
 	}
 	addCond("status = $%d", "pending")
+	// W17 fix: cancelled/expired/rejected requests used to leave ZOMBIE
+	// approval runs — listed forever, but DecideApproval on them fails with
+	// failed_precondition (the request left pending_approval). Only surface
+	// runs whose request is still actually awaiting approval.
+	conds = append(conds, "request_id IN (SELECT id FROM requests WHERE status = 'pending_approval')")
 	if in.TeamId != "" {
 		// approval_runs has no team_id; join via requests. To keep this Phase 1
 		// query simple we filter by request.team_id through a sub-select.
@@ -906,6 +966,8 @@ func (h *LifecycleHandler) ListStacks(
 			StateBackendId:  stateBackendID,
 			PinnedCommit:    pinnedCommit,
 			SunsetDeadline:  sunsetDeadline,
+			// W17 fix: was never set → proto default 0 → UI showed 未知.
+			MigrationStatus: migrationStatusToProto(migrationStatus),
 		})
 	}
 	return connect.NewResponse(&lifecyclev1.ListStacksResponse{Stacks: out}), nil
@@ -1550,3 +1612,106 @@ func FormatTimeUTC(t time.Time) string {
 
 // Ensure pkgx pool import is used even when scanning helper is unused.
 var _ = fmt.Sprintf
+
+// DestroyStack destroys a deployed stack's cloud resources from the UI
+// (W17, manual §7 platform-ization): checks out the infra-repo main into a
+// scratch worktree, runs terraform destroy in the stack dir with the same
+// credential injection as apply, then removes the stack row from the
+// inventory. Dependent stacks must be destroyed first — the terraform
+// destroy itself surfaces the dependency violation from the cloud side.
+func (h *LifecycleHandler) DestroyStack(
+	ctx context.Context,
+	req *connect.Request[lifecyclev1.DestroyStackRequest],
+) (*connect.Response[lifecyclev1.DestroyStackResponse], error) {
+	in := req.Msg
+	stackID, err := parseSnowflake("stack_id", in.StackId)
+	if err != nil {
+		return nil, err
+	}
+	if h.destroyRunner == nil || h.destroyRepo == nil || h.planCtxRes == nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"destroy is not configured on this node")
+	}
+
+	// 1. Load the stack row (repo path + owning team + catalog item).
+	var repoPath string
+	var ownerTeamID int64
+	var catalogItemID int64
+	err = h.pool.QueryRow(ctx,
+		`SELECT repo_path, owner_team_id, catalog_item_id FROM stacks WHERE id = $1`, stackID).
+		Scan(&repoPath, &ownerTeamID, &catalogItemID)
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.CodeNotFound,
+			"stack %q not found: %v", in.StackId, err)
+	}
+
+	// 2. Resolve cloud credentials (same path as plan/apply).
+	pctx, err := h.planCtxRes.ResolvePlanCtx(ctx, orchestrator.Request{
+		CatalogItemID: catalogItemID,
+		TeamID:        ownerTeamID,
+	})
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"resolve credentials: %v", err)
+	}
+
+	// 3. Scratch worktree of infra-repo main.
+	name := fmt.Sprintf("destroy-%d", stackID)
+	root, err := h.destroyRepo.PrepareMainWorktree(ctx, name)
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"prepare worktree: %v", err)
+	}
+	defer h.destroyRepo.RemoveMainWorktree(ctx, root)
+
+	// 4. terraform destroy in the stack dir (scoped to the single stack —
+	// terramate run from the stack dir visits exactly this stack).
+	stackDir := filepath.Join(root, filepath.FromSlash(repoPath))
+	out, err := h.destroyRunner.RunDestroy(ctx, stackDir, pctx)
+	output := ""
+	if out != nil {
+		output = out.Stdout
+		if len(output) > 4000 {
+			output = output[len(output)-4000:]
+		}
+	}
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"terraform destroy failed: %v | tail: %s", err, lastLines(output, 12))
+	}
+
+	// 5. Remove the stack row (inventory no longer shows it).
+	if _, err := h.pool.Exec(ctx, `DELETE FROM stacks WHERE id = $1`, stackID); err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"destroy succeeded but removing the stack row failed: %v", err)
+	}
+	return connect.NewResponse(&lifecyclev1.DestroyStackResponse{
+		StackId: in.StackId,
+		Output:  output,
+	}), nil
+}
+
+// lastLines returns the last n non-empty lines of s (compact error context).
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " | ")
+}
+
+// migrationStatusToProto maps the DB string to the proto enum.
+func migrationStatusToProto(s string) commonv1.StackMigrationStatus {
+	switch s {
+	case "stable":
+		return commonv1.StackMigrationStatus_STACK_MIGRATION_STATUS_STABLE
+	case "migration_pending":
+		return commonv1.StackMigrationStatus_STACK_MIGRATION_STATUS_MIGRATION_PENDING
+	case "migrating":
+		return commonv1.StackMigrationStatus_STACK_MIGRATION_STATUS_MIGRATING
+	case "deprecated":
+		return commonv1.StackMigrationStatus_STACK_MIGRATION_STATUS_DEPRECATED
+	default:
+		return commonv1.StackMigrationStatus_STACK_MIGRATION_STATUS_UNSPECIFIED
+	}
+}

@@ -187,6 +187,34 @@ func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pc
 	return applyResult(res, nil), nil
 }
 
+// RunDestroy runs `terraform destroy -auto-approve` in the stack dir with
+// the same credential injection as apply (W17: destroy-from-the-UI). The
+// caller is responsible for workspace checkout and stack-row cleanup.
+func (r *PlanApplyRunner) RunDestroy(ctx context.Context, dir string, pctx *PlanCtx) (*ApplyOutput, error) {
+	if dir == "" {
+		return nil, fmt.Errorf("terramate: RunDestroy dir is empty")
+	}
+	env, err := r.buildEnv(ctx, pctx)
+	if err != nil {
+		return nil, err
+	}
+	// The scratch worktree is fresh: initialize providers + backend before
+	// destroying (same pattern as RunPlan).
+	initArgs := []string{"run", "--", r.tfBinary, "init", "-input=false", "-no-color"}
+	initRes, initErr := r.adapter.RunWithEnv(ctx, dir, initArgs, env)
+	if initErr != nil && !isAlreadyInitialized(initRes.Stderr) {
+		return nil, fmt.Errorf("terramate: terraform init failed (exit %d): %s: %w",
+			initRes.ExitCode, tail(initRes.Stderr, 800), initErr)
+	}
+	args := []string{"run", "--", r.tfBinary, "destroy", "-no-color", "-input=false", "-auto-approve"}
+	res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
+	out := applyResult(res, runErr)
+	if res.ExitCode != 0 {
+		return out, applyErr(res, runErr)
+	}
+	return out, nil
+}
+
 // applyResult wraps a RunResult into an ApplyOutput (nil-safe).
 func applyResult(res RunResult, _ error) *ApplyOutput {
 	return &ApplyOutput{

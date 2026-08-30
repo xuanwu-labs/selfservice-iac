@@ -109,18 +109,15 @@
 - 每行：组件 / 环境 / 团队名 / 状态（稳定/待迁移…）/ 提交号。
 - 加载失败会显示红色告警（不会误报"暂无资源"）。
 
-## 7. 验收后清理（销毁链路）
+## 7. 销毁资源（页面操作，W17 已平台化）
 
-MVP 的销毁通过 infra 仓库执行（平台化 Destroy API 在排期中）：
+1. 左侧菜单 → **资源清单**。
+2. 找到目标 Stack 行（按层分组）→ 点 **销毁**。
+3. 二次确认弹窗（红色警示：terraform destroy 不可恢复、请先销毁下游依赖）→ 点 **销毁**。
+4. 平台执行：检出 infra 仓库 main → 在该 Stack 目录 `terraform init + destroy`（凭据注入同 apply）→ 成功后清单行消失。
+5. **请先销毁下游**：若仍有资源依赖它，云侧会报 DependencyViolation，错误信息会完整展示。
 
-```bash
-cd <infra-repo-worktree>   # 例如 E:/Iac/selfservice-iac/tmp/workspaces/default/repo 的 worktree
-terramate run --reverse -- terraform init -input=false
-terramate run --reverse -- terraform destroy -auto-approve
-# 凭据: ALICLOUD_ACCESS_KEY/SECRET_KEY + AWS_ACCESS_KEY_ID/SECRET_KEY(状态后端)
-```
-
-按依赖逆序销毁（子资源先于父资源），已验证 VPC→VSwitch→SG 全链零残留。
+已实测：VPC（真实云资源）页面销毁 → 阿里云控制台/API 按 ID 查询为 0，全链零残留。
 
 ---
 
