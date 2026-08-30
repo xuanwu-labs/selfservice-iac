@@ -69,12 +69,14 @@ export default function App() {
       locale={zhCN}
       theme={{
         token: {
-          // Enterprise token set: indigo primary (vs default blue), softer
-          // radius, neutral canvas, compact type scale, native font stack.
+          // Unified LIGHT enterprise theme (W21): one canvas family — white
+          // chrome (header + sider) on a neutral layout background, indigo
+          // accents, hairline borders. No mixed dark/light zones.
           colorPrimary: '#2f54eb',
           colorInfo: '#2f54eb',
           borderRadius: 8,
-          colorBgLayout: '#f5f7fa',
+          colorBgLayout: '#f5f6f8',
+          colorBorderSecondary: 'rgba(0,0,0,0.06)',
           fontSize: 14,
           fontFamily:
             "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif",
@@ -94,9 +96,10 @@ export default function App() {
     >
       <ProLayout
         title="Aether IaC"
-        logo={<CloudServerOutlined style={{ fontSize: 26, color: '#fff' }} />}
+        logo={<CloudServerOutlined style={{ fontSize: 24, color: '#2f54eb' }} />}
         layout="mix"
         fixSiderbar
+        fixedHeader
         contentWidth="Fluid"
         contentStyle={{ paddingInline: 0, paddingBlock: 0 }}
         // route + location feed PageContainer's auto breadcrumb (per-page headers).
@@ -108,13 +111,21 @@ export default function App() {
         )}
         token={{
           sider: {
-            colorMenuBackground: '#111a2c',
-            colorTextMenu: 'rgba(255,255,255,0.68)',
-            colorTextMenuSelected: '#fff',
-            colorBgMenuItemSelected: 'rgba(47,84,235,0.55)',
-            colorTextMenuItemHover: '#fff',
+            colorMenuBackground: '#ffffff',
+            colorTextMenu: 'rgba(0,0,0,0.62)',
+            colorTextMenuSecondary: 'rgba(0,0,0,0.45)',
+            colorTextMenuSelected: '#2f54eb',
+            colorTextMenuActive: '#2f54eb',
+            colorBgMenuItemSelected: '#eef2ff',
+            colorBgMenuItemHover: 'rgba(0,0,0,0.03)',
+            colorTextMenuItemHover: '#2f54eb',
+            colorMenuItemDivider: 'rgba(0,0,0,0.06)',
           },
-          header: { colorBgHeader: 'rgba(255,255,255,0.92)', colorHeaderTitle: '#111a2c' },
+          header: {
+            colorBgHeader: '#ffffff',
+            colorHeaderTitle: '#111a2c',
+            colorBgMenuItemHover: 'rgba(0,0,0,0.03)',
+          },
         }}
         avatarProps={{
           icon: <UserOutlined />,
