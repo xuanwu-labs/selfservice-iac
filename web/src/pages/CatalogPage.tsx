@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Card, Col, Empty, Row, Select, Space, Statistic, Table, Tag, Button, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
+import {
+  AppstoreOutlined, DatabaseOutlined, CloudServerOutlined, HddOutlined,
+  DeploymentUnitOutlined, ApiOutlined,
+} from '@ant-design/icons'
 import { fetchCatalogItems, listCatalogCategories, type CatalogCategoryDef, type CatalogItem, type CatalogStatus } from '../api'
 import RequestFormModal from '../components/RequestFormModal'
 
@@ -12,6 +16,15 @@ const { Text } = Typography
 // categoryLabels is now populated dynamically from the backend (catalog_categories
 // table). Fallback to the slug itself when no display name is found.
 const fallbackLabel = (slug: string): string => slug
+
+// W19: category stat-card icons (cycled by position; purely visual).
+const categoryIcons = [
+  <DatabaseOutlined style={{ color: '#13c2c2' }} />,
+  <CloudServerOutlined style={{ color: '#722ed1' }} />,
+  <DeploymentUnitOutlined style={{ color: '#52c41a' }} />,
+  <HddOutlined style={{ color: '#fa8c16' }} />,
+  <ApiOutlined style={{ color: '#eb2f96' }} />,
+]
 
 // W13 F2: status keys are the proto enum names (enums.ts) — the old string
 // keys ('published' never existed, values were numeric "2") never matched.
@@ -109,16 +122,26 @@ export default function CatalogPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Row gutter={16}>
-        <Col>
-          <Card>
-            <Statistic title="目录总数" value={items.length} />
+      <Row gutter={[16, 16]}>
+        <Col xs={12} sm={8} md={6} lg={4}>
+          <Card variant="borderless" style={{ background: 'linear-gradient(135deg,#2f54eb14,#2f54eb05)' }}>
+            <Statistic
+              title={<span style={{ fontSize: 13 }}>目录总数</span>}
+              value={items.length}
+              prefix={<AppstoreOutlined style={{ color: '#2f54eb', marginRight: 6 }} />}
+              valueStyle={{ fontWeight: 700 }}
+            />
           </Card>
         </Col>
-        {categories.map((c) => (
-          <Col key={c.logicalId}>
-            <Card>
-              <Statistic title={c.displayName} value={categoryStats[c.logicalId] || 0} />
+        {categories.map((c, i) => (
+          <Col xs={12} sm={8} md={6} lg={4} key={c.logicalId}>
+            <Card variant="borderless">
+              <Statistic
+                title={<span style={{ fontSize: 13 }}>{c.displayName}</span>}
+                value={categoryStats[c.logicalId] || 0}
+                prefix={<span style={{ marginRight: 6 }}>{categoryIcons[i % categoryIcons.length]}</span>}
+                valueStyle={{ fontWeight: 600 }}
+              />
             </Card>
           </Col>
         ))}

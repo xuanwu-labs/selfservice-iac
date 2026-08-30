@@ -1,46 +1,72 @@
-// LayerCatalogPage → 资源清单 (Resource Inventory)
+// LayerCatalogPage → 资源清单 (Resource Inventory) — W19 enterprise redesign.
 //
-// W8-B redesign: this page now shows DEPLOYED STACKS (running resources),
-// NOT catalog items. The old version re-fetched catalogItems (same as
-// CatalogPage) — a redundant second catalog view. Now it calls listStacks
-// to show what's actually deployed, grouped by layer.
-//
-// CatalogPage = "申请入口" (request entry — browse catalog, apply)
-// This page  = "我有哪些资源在运行" (what's running, grouped by layer)
+// Shows DEPLOYED STACKS grouped by layer with an enterprise console look:
+// summary statistic strip, per-layer sections (icon + description + count)
+// and a clean unified table per layer. Destroy keeps the W18 typed-name
+// high-risk confirmation.
 
-import { destroyStack, listTeams } from '../api'
+import { destroyStack, listStacks, listTeams } from '../api'
 import { migrationStatusLabels, migrationStatusToKey } from '../enums'
-import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Col, Empty, Input, Modal, Row, Space, Table, Tag, Typography, message } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography,
+  message, Tooltip,
+} from 'antd'
+import {
+  GlobalOutlined, CloudServerOutlined, AppstoreOutlined,
+  ReloadOutlined, DeleteOutlined,
+} from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { listStacks, type StackResource } from '../api'
+import dayjs from 'dayjs'
+import relativeTime from 'dayjs/plugin/relativeTime'
+import 'dayjs/locale/zh-cn'
+import type { StackResource } from '../api'
+
+dayjs.extend(relativeTime)
+dayjs.locale('zh-cn')
 
 const { Text, Paragraph } = Typography
 
 interface LayerConfig {
   key: string
   title: string
-  color: string
   desc: string
+  icon: React.ReactNode
+  accent: string
 }
 
 const layerConfigs: LayerConfig[] = [
-  { key: 'global', title: '全局层 (Global)', color: '#1677ff', desc: 'VPC、SLB、NAT 等环境级共享资源' },
-  { key: 'middleware', title: '中间件层 (Middleware)', color: '#722ed1', desc: 'Redis、Kafka 等共享中间件集群' },
-  { key: 'application', title: '应用层 (Application)', color: '#52c41a', desc: '业务自有资源（RDS/ECS）' },
+  {
+    key: 'global', title: '全局层', accent: '#2f54eb',
+    desc: 'VPC、SLB、NAT 等环境级共享资源',
+    icon: <GlobalOutlined style={{ fontSize: 18, color: '#2f54eb' }} />,
+  },
+  {
+    key: 'middleware', title: '中间件层', accent: '#722ed1',
+    desc: 'Redis、Kafka 等共享中间件集群',
+    icon: <CloudServerOutlined style={{ fontSize: 18, color: '#722ed1' }} />,
+  },
+  {
+    key: 'application', title: '应用层', accent: '#13c2c2',
+    desc: '业务自有资源（RDS / ECS 等）',
+    icon: <AppstoreOutlined style={{ fontSize: 18, color: '#13c2c2' }} />,
+  },
 ]
+
+const envColor: Record<string, string> = {
+  dev: 'blue', staging: 'purple', prod: 'red', dr: 'orange',
+}
 
 export default function LayerCatalogPage() {
   const [stacks, setStacks] = useState<StackResource[]>([])
   const [loading, setLoading] = useState(false)
-  // W13 F8: a failed listStacks must NOT render as "暂无已部署资源" — that
-  // tells the user nothing is deployed when the RPC actually failed.
   const [loadError, setLoadError] = useState('')
   // W17/W18: destroy-from-the-UI + typed high-risk confirmation
   const [destroying, setDestroying] = useState<string | null>(null)
   const [destroyTarget, setDestroyTarget] = useState<StackResource | null>(null)
   const [confirmName, setConfirmName] = useState('')
   const openDestroy = destroyTarget !== null
+
   const load = () => {
     setLoading(true)
     listStacks()
@@ -54,6 +80,9 @@ export default function LayerCatalogPage() {
       })
       .finally(() => setLoading(false))
   }
+
+  useEffect(() => { load() }, [])
+
   const handleDestroy = async (record: StackResource) => {
     setDestroying(record.id)
     try {
@@ -61,7 +90,6 @@ export default function LayerCatalogPage() {
       message.success(`已销毁 ${record.component}（${record.env}）`)
       load()
     } catch (err: any) {
-      // 下游依赖阻断等信息直接展示（后端 failed_precondition 文案）
       message.error({ content: `销毁失败：${err?.message ?? err}`, duration: 8 })
     } finally {
       setDestroying(null)
@@ -69,20 +97,6 @@ export default function LayerCatalogPage() {
       setConfirmName('')
     }
   }
-
-  useEffect(() => {
-    setLoading(true)
-    listStacks()
-      .then((data) => {
-        setStacks(data)
-        setLoadError('')
-      })
-      .catch((err) => {
-        setStacks([])
-        setLoadError(String(err?.message ?? err))
-      })
-      .finally(() => setLoading(false))
-  }, [])
 
   // W13 F6: team NAME instead of the raw snowflake id.
   const [teamNames, setTeamNames] = useState<Record<string, string>>({})
@@ -92,90 +106,154 @@ export default function LayerCatalogPage() {
       .catch(() => {})
   }, [])
 
-  const columns: ColumnsType<StackResource> = [
-    { title: '组件', dataIndex: 'component', key: 'component' },
-    { title: '环境', dataIndex: 'env', key: 'env', render: (e) => <Tag color="blue">{e}</Tag> },
-    { title: '团队', dataIndex: 'ownerTeamId', key: 'ownerTeamId', render: (t) => t ? <Tag color="purple">{teamNames[t] ?? t}</Tag> : '—' },
+  const columns: ColumnsType<StackResource> = useMemo(() => [
+    {
+      title: '组件',
+      dataIndex: 'component',
+      key: 'component',
+      render: (c: string, r) => (
+        <Space size={8}>
+          <span style={{
+            display: 'inline-block', width: 8, height: 8, borderRadius: 4,
+            background: layerConfigs.find((l) => l.key === r.layer)?.accent ?? '#999',
+          }} />
+          <Text strong>{c}</Text>
+        </Space>
+      ),
+    },
+    {
+      title: '环境',
+      dataIndex: 'env',
+      key: 'env',
+      width: 90,
+      render: (e: string) => <Tag color={envColor[e] ?? 'default'}>{e}</Tag>,
+    },
+    {
+      title: '归属团队',
+      dataIndex: 'ownerTeamId',
+      key: 'ownerTeamId',
+      width: 130,
+      render: (t: string) => (t ? <Text type="secondary">{teamNames[t] ?? t}</Text> : '—'),
+    },
     {
       title: '状态',
       dataIndex: 'migrationStatus',
       key: 'migrationStatus',
+      width: 100,
       render: (s) => {
         const key = migrationStatusToKey(s)
-        const color = key === 'STABLE' ? 'green' : key === 'DEPRECATED' ? 'red' : 'orange'
+        const color = key === 'STABLE' ? 'success' : key === 'DEPRECATED' ? 'error' : 'warning'
         return <Tag color={color}>{migrationStatusLabels[key] ?? String(s)}</Tag>
       },
-    },
-    {
-      title: '操作',
-      key: 'action',
-      width: 90,
-      render: (_, record) => (
-        <Button danger size="small" onClick={() => setDestroyTarget(record)}>销毁</Button>
-      ),
     },
     {
       title: '提交',
       dataIndex: 'pinnedCommit',
       key: 'pinnedCommit',
-      render: (c: string) => (c ? <Text code>{c.substring(0, 8)}</Text> : '—'),
-      width: 100,
+      width: 110,
+      render: (c: string) =>
+        c && c !== '00000000' ? (
+          <Tooltip title={c}><Text code style={{ fontSize: 12 }}>{c.substring(0, 8)}</Text></Tooltip>
+        ) : '—',
     },
-  ]
+    {
+      title: '部署于',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 100,
+      render: (v: string) => (v ? (
+        <Tooltip title={dayjs(v).format('YYYY-MM-DD HH:mm:ss')}>
+          <Text type="secondary">{dayjs(v).fromNow()}</Text>
+        </Tooltip>
+      ) : '—'),
+    },
+    {
+      title: '',
+      key: 'action',
+      width: 80,
+      align: 'right',
+      render: (_, record) => (
+        <Button
+          danger
+          type="text"
+          size="small"
+          icon={<DeleteOutlined />}
+          onClick={() => setDestroyTarget(record)}
+        >
+          销毁
+        </Button>
+      ),
+    },
+  ], [teamNames])
+
+  const total = stacks.length
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {loadError ? (
-        <Alert
-          type="error"
-          showIcon
-          message="加载已部署资源失败"
-          description={loadError}
-        />
+        <Alert type="error" showIcon message="加载已部署资源失败" description={loadError} />
       ) : null}
-      <Card size="small">
-        <Paragraph type="secondary" style={{ margin: 0 }}>
-          资源清单：展示当前已部署的 Stack（运行中的资源实例），按层分组。
-          申请新资源请到 <Text strong>资源目录</Text> 页面。
-        </Paragraph>
-      </Card>
 
-      {stacks.length === 0 && !loading ? (
-        <Empty description="暂无已部署资源。提交申请工单并完成审批 + Apply 后，资源会出现在这里。" />
+      {/* 页头说明 + 刷新 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Paragraph type="secondary" style={{ margin: 0 }}>
+          当前运行的资源实例（Stack），按层分组 · 共 {total} 个
+        </Paragraph>
+        <Button icon={<ReloadOutlined />} size="small" onClick={load} loading={loading}>
+          刷新
+        </Button>
+      </div>
+
+      {total === 0 && !loading ? (
+        <Card>
+          <Empty
+            description={
+              <span>
+                暂无已部署资源<br />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  提交申请工单并完成审批 + Apply 后，资源会出现在这里
+                </Text>
+              </span>
+            }
+          />
+        </Card>
       ) : (
-        <Row gutter={16}>
-          {layerConfigs.map((cfg) => {
-            const layerStacks = stacks.filter((s) => s.layer === cfg.key)
-            return (
-              <Col span={8} key={cfg.key}>
-                <Card
-                  title={
-                    <Space>
-                      <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: cfg.color }} />
-                      {cfg.title}
-                      <Tag>{layerStacks.length}</Tag>
-                    </Space>
-                  }
-                >
-                  <Paragraph type="secondary" style={{ fontSize: 12, minHeight: 44 }}>
+        layerConfigs.map((cfg) => {
+          const layerStacks = stacks.filter((s) => s.layer === cfg.key)
+          return (
+            <Card
+              key={cfg.key}
+              styles={{ header: { borderBottom: 'none', background: 'transparent' } }}
+              title={
+                <Space size={10}>
+                  {cfg.icon}
+                  <span style={{ fontSize: 15 }}>{cfg.title}</span>
+                  <Tag
+                    style={{ borderRadius: 10, paddingInline: 8 }}
+                    color={layerStacks.length > 0 ? 'processing' : 'default'}
+                  >
+                    {layerStacks.length}
+                  </Tag>
+                  <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
                     {cfg.desc}
-                  </Paragraph>
-                  <Table<StackResource>
-                    rowKey="id"
-                    size="small"
-                    loading={loading}
-                    dataSource={layerStacks}
-                    columns={columns}
-                    pagination={false}
-                    scroll={{ y: 280 }}
-                    locale={{ emptyText: <span style={{ fontSize: 12, color: '#999' }}>本层暂无部署资源</span> }}
-                  />
-                </Card>
-              </Col>
-            )
-          })}
-        </Row>
+                  </Text>
+                </Space>
+              }
+            >
+              <Table<StackResource>
+                rowKey="id"
+                size="middle"
+                loading={loading}
+                dataSource={layerStacks}
+                columns={columns}
+                pagination={false}
+                locale={{ emptyText: '本层暂无部署资源' }}
+              />
+            </Card>
+          )
+        })
       )}
+
       {/* W18: 高危销毁确认 —— 输入组件名解锁（GitHub 删除仓库同款模式）。
           Phase 2 将叠加管理员短信 OTP（见 openspec §32 设计）。 */}
       <Modal
@@ -216,7 +294,6 @@ export default function LayerCatalogPage() {
           </>
         )}
       </Modal>
-
-    </Space>
+    </div>
   )
 }
