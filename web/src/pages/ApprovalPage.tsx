@@ -3,12 +3,28 @@ import { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, Card, Empty, Popconfirm, Space, Table, Tag, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
-import { decideApproval, fetchPendingApprovals, type PendingApproval } from '../api'
+import { decideApproval, fetchCatalogItems, fetchPendingApprovals, fetchRequests, type PendingApproval } from '../api'
 
 export default function ApprovalPage() {
   const [items, setItems] = useState<PendingApproval[]>([])
   const [loading, setLoading] = useState(false)
+  // W15: resource name + env per pending request (was bare requestId+time).
+  const [requestMeta, setRequestMeta] = useState<Record<string, { catalogItem: string; env: string }>>({})
+  const [catalogNames, setCatalogNames] = useState<Record<string, string>>({})
   const navigate = useNavigate()
+
+  useEffect(() => {
+    fetchRequests()
+      .then((reqs) => {
+        const meta: Record<string, { catalogItem: string; env: string }> = {}
+        for (const r of reqs) meta[r.id] = { catalogItem: r.catalogItem, env: r.env }
+        setRequestMeta(meta)
+      })
+      .catch(() => {})
+    fetchCatalogItems()
+      .then((items2) => setCatalogNames(Object.fromEntries(items2.map((i) => [i.id, i.name]))))
+      .catch(() => {})
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -41,6 +57,23 @@ export default function ApprovalPage() {
 
   const columns: ColumnsType<PendingApproval> = [
     { title: '工单号', dataIndex: 'requestId', key: 'requestId' },
+    {
+      title: '资源',
+      key: 'resource',
+      render: (_, r) => {
+        const meta = requestMeta[r.requestId]
+        const name = meta ? (catalogNames[meta.catalogItem] ?? meta.catalogItem) : ''
+        return name ? <Tag color="blue">{name}</Tag> : '—'
+      },
+    },
+    {
+      title: '环境',
+      key: 'env',
+      render: (_, r) => {
+        const env = requestMeta[r.requestId]?.env
+        return env ? <Tag>{env}</Tag> : '—'
+      },
+    },
     { title: '审批状态', dataIndex: 'status', key: 'status', render: (s) => {
         const color = s === 'APPROVED' ? 'green' : s === 'REJECTED' ? 'red' : 'orange'
         return <Tag color={color}>{approvalRunStatusLabels[s] ?? s}</Tag>

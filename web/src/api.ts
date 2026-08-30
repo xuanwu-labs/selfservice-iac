@@ -970,16 +970,34 @@ export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
 
   // Build the timeline from real events (newest first → reverse so oldest is
   // first for chronological display). Fall back to a single submit row.
+  const names = await idNameLookups()
   const events = await fetchRequestEvents(id)
-  const timeline = events.length
-    ? [...events]
-        .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1))
-        .map((ev) => ({
-          color: ev.toStatus === 'SUCCEEDED' ? 'green' : 'blue',
-          content: ev.message || ev.stage || ev.eventType || ev.toStatus || '状态变更',
-          time: ev.occurredAt,
-        }))
-    : [{ color: 'green', content: '提交工单', time: r.createdAt }]
+  // W15: human-readable transition content, adjacent duplicates collapsed,
+  // localized timestamps (the raw "submitted -> generating" + duplicate
+  // rows + ISO strings were the #1 acceptance complaint).
+  const rawEvents = [...events].sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1))
+  const seen = new Set<string>()
+  const timeline = rawEvents.length
+    ? rawEvents
+        .map((ev) => {
+          const shortFrom = ev.fromStatus ? String(ev.fromStatus).replace('REQUEST_STATUS_', '').toUpperCase() : ''
+          const shortTo = ev.toStatus ? String(ev.toStatus).replace('REQUEST_STATUS_', '').toUpperCase() : ''
+          const from = shortFrom ? (requestStatusCN[shortFrom] ?? shortFrom) : ''
+          const to = shortTo ? (requestStatusCN[shortTo] ?? shortTo) : ''
+          return {
+            color: ev.toStatus === 'SUCCEEDED' ? 'green' : ev.toStatus?.includes('FAILED') ? 'red' : 'blue',
+            content: from && to && from !== to ? `${from} → ${to}` : ev.message || to || '状态变更',
+            key: `${ev.fromStatus}|${ev.toStatus}|${ev.stage ?? ''}`,
+            time: ev.occurredAt ? new Date(ev.occurredAt).toLocaleString() : '',
+          }
+        })
+        .filter((ev) => {
+          if (seen.has(ev.key)) return false
+          seen.add(ev.key)
+          return true
+        })
+        .map(({ key, ...rest }) => rest)
+    : [{ color: 'green', content: '提交工单', time: r.createdAt ? new Date(r.createdAt).toLocaleString() : '' }]
 
   // Try to fetch the plan diff summary. getArtifact requires a plan_artifact_id
   // from the request; when missing/empty the backend rejects it, so guard.
@@ -1009,9 +1027,9 @@ export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
     timeline,
     planDiff,
     info: [
-      { label: '资源', value: r.catalogItem },
+      { label: '资源', value: names.catalogs[r.catalogItem] ?? r.catalogItem },
       { label: '环境', value: r.env },
-      { label: '团队', value: r.team },
+      { label: '团队', value: names.teams[r.team] ?? r.team },
       { label: '状态', value: statusName },
     ],
   }
@@ -1213,6 +1231,37 @@ function mapCatalogItem(item: any): CatalogItem {
     // W13 F2: toString() produced "3" and no page comparison ever matched.
     status: catalogStatusToKey(item.status),
   }
+}
+
+// W15: Chinese short labels for the request-status timeline.
+const requestStatusCN: Record<string, string> = {
+  SUBMITTED: '已提交', GENERATING: '代码生成', PLANNING: '执行 Plan', PLAN_READY: 'Plan 完成',
+  PENDING_APPROVAL: '待审批', APPLYING: '执行 Apply', RECONCILING: '对账', SUCCEEDED: '已完成',
+  RECONCILE_PENDING: '待对账', REJECTED: '已拒绝', CANCELLED: '已取消', EXPIRED: '已过期',
+  FAILED_RETRYABLE: '失败(可重试)', FAILED_TERMINAL: '失败(终态)', WAITING_MANUAL: '等待人工处理',
+  BLOCKED_POLICY: '策略阻断', PENDING_ADMISSION: '待准入',
+}
+
+// W15: id→name caches so detail pages show NAMES, not snowflakes. Best-effort:
+// fetched once per session, falls back to the raw id when lookup fails.
+let catalogNameCache: Record<string, string> | null = null
+let teamNameCache: Record<string, string> | null = null
+async function idNameLookups(): Promise<{ catalogs: Record<string, string>; teams: Record<string, string> }> {
+  if (!catalogNameCache) {
+    try {
+      catalogNameCache = Object.fromEntries((await fetchCatalogItems()).map((i) => [i.id, i.name]))
+    } catch {
+      catalogNameCache = {}
+    }
+  }
+  if (!teamNameCache) {
+    try {
+      teamNameCache = Object.fromEntries((await listTeams()).map((t) => [t.id, t.name]))
+    } catch {
+      teamNameCache = {}
+    }
+  }
+  return { catalogs: catalogNameCache, teams: teamNameCache }
 }
 
 function mapRequest(req: any): IaCRequest {

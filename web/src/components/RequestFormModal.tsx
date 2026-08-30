@@ -1,9 +1,24 @@
+// RequestFormModal: golden-path request form (W15).
+//
+// Design contract (product decision 2026-08-30):
+//   - The frontend stores ZERO business data. Every field, every default and
+//     every required flag comes from the backend's form_schema_json — which
+//     itself was extracted from the atomic module's variables.tf at
+//     registration. No fallback schema is fabricated client-side (the old
+//     fallback caused the W14 stale-key leak).
+//   - Golden path: the user fills ONLY "required without default" fields
+//     (primary section). Everything else renders pre-filled with the
+//     module's own defaults, collapsed under "advanced" — editable, but out
+//     of the critical path.
+//   - Empty-string values are dropped at submit so module defaults apply
+//     verbatim (normalizeFormSubmit).
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Form, Input, Modal, Select, Spin, Typography, message } from 'antd'
+import { Alert, Collapse, Form, Input, Modal, Select, Spin, Typography, message } from 'antd'
 import FormRJSF from '@rjsf/antd'
 
-import { extractUpstreamSelections, filterFormDataBySchema, unsatisfiableDependencies } from '../upstream'
-import type { RJSFSchema, RJSFValidationError } from '@rjsf/utils'
+import { extractUpstreamSelections, unsatisfiableDependencies } from '../upstream'
+import { missingPrimaryFields, normalizeFormSubmit, splitGoldenSchema } from '../goldenForm'
+import type { RJSFSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import {
   createRequest,
@@ -31,21 +46,7 @@ interface RequestFormModalProps {
 interface MetaForm {
   env: Env
   teamId: string
-  cloudAccountId: string // W6: UI-only for now (request proto has no field yet)
-}
-
-// Default JSON schema used when the backend has not produced a form_schema_json
-// for this catalog item. Lets the operator still submit a request (the values
-// become free-form text inputs).
-const fallbackSchema: RJSFSchema = {
-  $schema: 'http://json-schema.org/draft-07/schema#',
-  title: '参数',
-  type: 'object',
-  properties: {
-    name: { type: 'string', title: '资源名称', default: '' },
-    notes: { type: 'string', title: '备注', default: '' },
-  },
-  required: ['name'],
+  cloudAccountId: string // UI-only for now (request proto has no field yet)
 }
 
 export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit }: RequestFormModalProps) {
@@ -53,59 +54,30 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
   const [detail, setDetail] = useState<CatalogItemDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [rjsfFormData, setRjsfFormData] = useState<Record<string, unknown>>({})
-  // W6: teams + cloud accounts come from Admin config for the dropdowns.
+  // Golden-path split state: primary (must fill) vs advanced (module defaults).
+  const [primaryData, setPrimaryData] = useState<Record<string, unknown>>({})
+  const [advancedData, setAdvancedData] = useState<Record<string, unknown>>({})
   const [teams, setTeams] = useState<Team[]>([])
   const [cloudAccounts, setCloudAccounts] = useState<CloudAccount[]>([])
   const [upstreamDeps, setUpstreamDeps] = useState<UpstreamStackCandidate[]>([])
 
-  // Load teams once.
   useEffect(() => {
     listTeams().then(setTeams).catch(() => {})
   }, [])
 
-  // W14: reset RJSF state when the target item changes — the old item's
-  // (or the fallback schema's) keys must not leak into the next submission.
   useEffect(() => {
-    setRjsfFormData({})
-  }, [catalogItem?.id])
+    if (open) listCloudAccounts().then(setCloudAccounts).catch(() => setCloudAccounts([]))
+  }, [open])
 
-  // W9-5: load cloud accounts FILTERED by the current user's team.
-  // When team is selected in the form, re-fetch only the granted accounts.
-  const watchTeamId = Form.useWatch('teamId', metaForm)
   useEffect(() => {
-    if (watchTeamId) {
-      // ListCloudAccounts(team_id) returns only accounts the team is granted.
-      listCloudAccounts(watchTeamId).then(setCloudAccounts).catch(() => setCloudAccounts([]))
-    } else {
-      // No team selected yet — show all (or empty).
-      listCloudAccounts().then(setCloudAccounts).catch(() => setCloudAccounts([]))
-    }
-  }, [watchTeamId])
-
-  // Load the catalog item detail (with form_schema_json) whenever the target
-  // changes / the modal opens.
-  useEffect(() => {
-    if (!open || !catalogItem?.id) {
-      setDetail(null)
-      setRjsfFormData({})
-      return
-    }
+    if (!open || !catalogItem?.id) return
     setLoading(true)
     getCatalogItemDetail(catalogItem.id)
-      .then((d) => {
-        setDetail(d)
-        setLoading(false)
-      })
-      .catch((err: any) => {
-        message.error(`加载表单 schema 失败：${err?.message ?? err}`)
-        setLoading(false)
-      })
-    // W11: load upstream stack candidates for dependency resolution.
-    setUpstreamDeps([])
+      .then(setDetail)
+      .catch(() => setDetail(null))
+      .finally(() => setLoading(false))
   }, [open, catalogItem?.id])
 
-  // W11: when env is selected, fetch upstream stack candidates.
   const watchEnv = Form.useWatch('env', metaForm)
   useEffect(() => {
     if (catalogItem?.id && watchEnv) {
@@ -115,18 +87,42 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
     }
   }, [catalogItem?.id, watchEnv])
 
-  // Parse form_schema_json into a RJSF schema. Falls back when missing/invalid.
-  const schema: RJSFSchema = useMemo(() => {
+  // The form schema comes from the backend ONLY (extracted from the module's
+  // variables.tf at registration). No client-side fallback: without a schema
+  // we tell the user instead of inventing fields.
+  const schema: RJSFSchema | null = useMemo(() => {
     const raw = detail?.formSchemaJson
-    if (!raw) return fallbackSchema
+    if (!raw) return null
     try {
       const parsed = JSON.parse(raw)
-      if (parsed && typeof parsed === 'object') return parsed as RJSFSchema
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed.properties ?? {}).length > 0) {
+        return parsed as RJSFSchema
+      }
     } catch {
-      // fall through to fallback
+      // fall through to null
     }
-    return fallbackSchema
+    return null
   }, [detail?.formSchemaJson])
+
+  // Golden split is recomputed from the backend schema — never stored.
+  const golden = useMemo(() => splitGoldenSchema(schema), [schema])
+
+  // Reset form state when the target item changes.
+  useEffect(() => {
+    setPrimaryData({})
+    setAdvancedData({})
+  }, [catalogItem?.id])
+
+  // Pre-fill advanced state from the backend defaults so the user sees (and
+  // can edit) exactly what variables.tf declared.
+  useEffect(() => {
+    if (!schema) return
+    const pre: Record<string, unknown> = {}
+    for (const [k, prop] of Object.entries<any>(schema.properties ?? {})) {
+      if (prop?.default !== undefined) pre[k] = prop.default
+    }
+    setAdvancedData(pre)
+  }, [schema])
 
   const handleSubmit = async () => {
     if (!catalogItem?.id) return
@@ -134,12 +130,18 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
     try {
       meta = await metaForm.validateFields()
     } catch {
-      // validation handled by Form
       return
     }
-    // W13 F1: a REQUIRED dependency with zero candidates cannot be resolved
-    // server-side — block here with guidance instead of letting the request
-    // die at generating time.
+
+    // Golden-path guard: every required-without-default field must be filled.
+    // (The old flow bypassed RJSF validation entirely — empty required values
+    // reached terraform and failed the plan.)
+    const missing = missingPrimaryFields(primaryData, golden.primary)
+    if (missing.length > 0) {
+      message.error(`请填写必填参数：${missing.join('、')}`)
+      return
+    }
+
     const unsatisfied = unsatisfiableDependencies(upstreamDeps)
     if (unsatisfied.length > 0) {
       message.error(
@@ -152,21 +154,21 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
 
     setSubmitting(true)
     try {
-      // W11/W13 F1: upstream selections travel via the proto field
-      // selectedUpstreamStacks keyed by BARE variable names — never merged
-      // into form_values with the __upstream_ prefix.
       const selectedUpstreamStacks = extractUpstreamSelections(meta as unknown as Record<string, unknown>)
+      const merged = { ...advancedData, ...primaryData }
       const result = await createRequest({
         catalogItemId: catalogItem.id,
         envId: meta.env,
         teamId: meta.teamId,
-        formData: filterFormDataBySchema(rjsfFormData, schema),
+        // Drop empty strings (module defaults apply) and keys outside the schema.
+        formData: normalizeFormSubmit(merged, schema),
         selectedUpstreamStacks,
       })
       message.success(`已提交 ${catalogItem.name} 申请，工单号 ${result.requestId}`)
       onSubmit?.(result.requestId)
       metaForm.resetFields()
-      setRjsfFormData({})
+      setPrimaryData({})
+      setAdvancedData({})
       onCancel()
     } catch (err: any) {
       message.error(`提交失败：${err?.message ?? err}`)
@@ -175,16 +177,19 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
     }
   }
 
+  const resetAndCancel = () => {
+    metaForm.resetFields()
+    setPrimaryData({})
+    setAdvancedData({})
+    onCancel()
+  }
+
   return (
     <Modal
       title={`申请资源 · ${catalogItem?.name ?? ''}`}
       open={open}
       onOk={handleSubmit}
-      onCancel={() => {
-        metaForm.resetFields()
-        setRjsfFormData({})
-        onCancel()
-      }}
+      onCancel={resetAndCancel}
       okText="提交申请"
       cancelText="取消"
       width={720}
@@ -207,21 +212,17 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
               ]}
             />
           </Form.Item>
-          <Form.Item
-            label="团队"
-            name="teamId"
-            rules={[{ required: true, message: '请选择团队' }]}
-          >
+          <Form.Item label="团队" name="teamId" rules={[{ required: true, message: '请选择团队' }]}>
             <Select
               placeholder="请选择团队"
-              options={teams.map((t) => ({ label: `${t.name} (${t.slug})`, value: t.id }))}
-              notFoundContent="暂无团队（请先在管理设置创建）"
+              options={teams.map((t) => ({ label: t.name, value: t.id }))}
+              onChange={(v) => localStorage.setItem('aether_team_id', String(v))}
             />
           </Form.Item>
           <Form.Item
             label="目标云账号"
             name="cloudAccountId"
-            tooltip="W6 预留：选目标云账号。当前请求 proto 暂未带此字段，Executor 落地后生效。"
+            tooltip="云账号在管理设置 → 云账号 中配置；平台按团队授权自动注入凭据"
           >
             <Select
               allowClear
@@ -260,7 +261,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
                 <Select
                   placeholder={`选择 ${dep.dependsOnModule}（共 ${dep.candidates.length} 个可用）`}
                   options={dep.candidates.map((s) => ({
-                    label: `${s.component} — ${s.env} (${s.stateKey})`,
+                    label: `${s.component} — ${s.env}`,
                     value: s.id,
                   }))}
                 />
@@ -270,34 +271,65 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
         </Form>
 
         <div style={{ marginTop: 8 }}>
-          <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-            本表单由模块契约的 <Text code>form_schema_json</Text> 通过 RJSF 动态渲染，平台按 JSON Schema 校验。
-          </Text>
-          {detail?.formSchemaJson ? null : (
+          {schema ? null : (
             <Alert
-              type="info"
+              type="warning"
               showIcon
               style={{ marginBottom: 8 }}
-              message="该目录项未提供 form_schema_json"
-              description="使用通用兜底表单提交。请在管理端为该模块发布时配置表单 schema。"
+              message="该目录项暂无表单契约"
+              description="模块注册时未能从 variables.tf 提取表单 schema，无法提交申请。请重新注册模块。"
             />
           )}
-          <FormRJSF
-            schema={schema}
-            validator={validator}
-            formData={rjsfFormData}
-            onChange={(e) => setRjsfFormData(e.formData as Record<string, unknown>)}
-            onError={(errors: RJSFValidationError[]) =>
-              message.warning(`表单存在 ${errors.length} 个校验错误`)
-            }
-            showErrorList={false}
-          >
-            {/* RJSF renders its own submit button by default; we hide it and
-                drive submission through the Modal footer's OK button. */}
-            <div style={{ display: 'none' }}>
-              <button type="submit" />
-            </div>
-          </FormRJSF>
+
+          {schema && Object.keys(golden.primary.properties).length > 0 && (
+            <>
+              <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                参数填写（带 * 为必填）
+              </Text>
+              <FormRJSF
+                schema={golden.primary as RJSFSchema}
+                validator={validator}
+                formData={primaryData}
+                onChange={(e) => setPrimaryData(e.formData as Record<string, unknown>)}
+                showErrorList={false}
+                liveValidate
+              >
+                <div style={{ display: 'none' }}>
+                  <button type="submit" />
+                </div>
+              </FormRJSF>
+            </>
+          )}
+
+          {schema && golden.advancedKeys.length > 0 && (
+            <Collapse
+              style={{ marginTop: 8 }}
+              items={[
+                {
+                  key: 'adv',
+                  label: `高级选项（${golden.advancedKeys.length} 项已预填模块默认值，可修改）`,
+                  children: (
+                    <>
+                      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                        默认值提取自模块 variables.tf，留空即沿用模块默认。
+                      </Text>
+                      <FormRJSF
+                        schema={golden.advanced as RJSFSchema}
+                        validator={validator}
+                        formData={advancedData}
+                        onChange={(e) => setAdvancedData(e.formData as Record<string, unknown>)}
+                        showErrorList={false}
+                      >
+                        <div style={{ display: 'none' }}>
+                          <button type="submit" />
+                        </div>
+                      </FormRJSF>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
         </div>
       </Spin>
     </Modal>

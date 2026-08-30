@@ -310,6 +310,9 @@ func moduleRowToProto(m *moduleRow) *registryv1.Module {
 			Version:      m.Version,
 			CommitSha:    m.CommitSHA,
 			RegisteredAt: out.CreatedAt,
+			// W15 fix: the SQL fetches the contract but the proto conversion
+			// dropped it — the 契约/变量数 UI stayed permanently empty.
+			VariablesContractJson: string(m.ContractJSON),
 		}}
 	}
 	return out
