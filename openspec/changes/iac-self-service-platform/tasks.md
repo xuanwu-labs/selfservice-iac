@@ -846,3 +846,32 @@ spawn 零上下文 general-purpose agent（仅手册 + API 调用说明作为替
 
 - [ ] C8 异步化本体（D20 Executor Phase 2）
 - [ ] C10 proto3 空列表序列化（客户端兼容即可）
+
+## 41-W31 第二轮零上下文回归 + 阻塞清障（2026-08-31）
+
+第二轮零上下文 agent（带 R1-R7 回归清单）跑走查：R1/R2/R6 确认修复；
+主链路被**环境故障**阻塞——服务进程 PATH 丢失 git（重启命令单引号
+导致 $PATH 未展开的人为运维错误），已用双引号重启并加 git 路径。
+
+本轮修复（agent 新发现）：
+
+- [x] R3 脱敏尾冒号漏洞：git 错误文本格式 "E:\repo:" 带尾冒号，
+      basename 守卫直接原样返回——TrimRight 分隔符后再取末段；
+      回归用例覆盖
+- [x] R5 404 文案：销毁不存在栈从英文 ORM 原文改中文
+      （资源栈 X 不存在或已销毁，reason=REQUEST_NOT_FOUND）
+- [x] R1 语义对齐：团队不存在分支 reason 从 INTERNAL_ERROR 改
+      SCHEMA_INVALID（与 invalid_argument 匹配）
+- [x] C4 收尾：存量重名账号改名 legacy-bootstrap-ak
+      （历史迁移账号（勿用）），entitled 列表不再重名
+- [x] git PATH 写入启动命令（运维修正）
+
+### 第二轮新发现（记录）
+
+- [ ] 管理面匿名可读：无 X-Aether-User 头可 ListTeams/
+      ListCloudAccounts 返回 200（前端已带头发送；RBAC 匿名策略
+      属 OIDC/RBAC Phase 2，前端身份头已就绪）
+- [ ] GetApprovalRun 404 英文 + reason 复用 REQUEST_NOT_FOUND
+- [ ] 历史失败工单（修复前）事件 message 为空——不可追溯，仅记录
+- [ ] 手册 §1.3 MinIO encrypt 描述与配置面不一致（运行时注入 skip
+      参数，界面不可见）——手册需注明"运行时行为"

@@ -234,7 +234,7 @@ func (h *LifecycleHandler) CreateRequest(
 	// W29 (agent-found C1): same friendly guard for team_id (was a raw FK error).
 	var teamExists bool
 	if err := h.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM teams WHERE id = $1 AND deleted_at IS NULL)`, teamID).Scan(&teamExists); err != nil || !teamExists {
-		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"团队 %q 不存在，请刷新后重选", in.TeamId)
 	}
 
@@ -1740,8 +1740,8 @@ func (h *LifecycleHandler) DestroyStack(
 		`SELECT repo_path, owner_team_id, catalog_item_id, env, component FROM stacks WHERE id = $1`, stackID).
 		Scan(&repoPath, &ownerTeamID, &catalogItemID, &stackEnv, &stackComponent)
 	if err != nil {
-		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.CodeNotFound,
-			"stack %q not found: %v", in.StackId, err)
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_REQUEST_NOT_FOUND, connect.CodeNotFound,
+			"资源栈 %q 不存在或已销毁", in.StackId)
 	}
 
 	// W30 (agent-found C5): API-level high-risk confirmation. The caller must

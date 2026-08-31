@@ -135,6 +135,9 @@ var backslashFragmentRe = regexp.MustCompile(`[^\s":\\]+(?:\\[^\s":\\]*)+`)
 
 func scrubPaths(s string) string {
 	basename := func(m string) string {
+		// Trailing separators/colons are common in error text ("E:epo:"),
+		// and a bare LastIndexAny would return the match unchanged.
+		m = strings.TrimRight(m, `\/:`)
 		i := strings.LastIndexAny(m, `\/:`)
 		if i < 0 || i == len(m)-1 {
 			return m
