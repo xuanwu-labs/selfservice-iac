@@ -127,6 +127,25 @@ func NewLifecycleHandler(
 
 // CreateRequest inserts a new request row and kicks the Pipeline. Per P1-5,
 // the call is idempotent within a 24h window keyed on
+// shouldReplay decides whether an idempotency-key hit returns the existing
+// request (W29, agent-found C6). Replaying in-flight/terminal-with-live-stack
+// requests protects against double submits. But a TERMINAL request whose stack
+// no longer exists (destroyed) must NOT replay — the user is legitimately
+// re-requesting the same resource and used to be silently blocked.
+func (h *LifecycleHandler) shouldReplay(ctx context.Context, existing generated.Request, catalogItemID int64) bool {
+	switch existing.Status {
+	case "succeeded", "failed_terminal", "cancelled", "rejected":
+		// Terminal: replay only while the deployed stack still exists.
+		var alive bool
+		if err := h.pool.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM stacks WHERE catalog_item_id = $1 AND env = $2 AND tenant_id = $3 AND owner_team_id = $4)`,
+			catalogItemID, existing.EnvID, existing.TenantID, existing.TeamID).Scan(&alive); err == nil && !alive {
+			return false // stack destroyed → allow a fresh request
+		}
+	}
+	return true
+}
+
 // sha256(actor + catalog_item_id + form_hash + day): a replay returns the
 // existing request without re-submitting.
 func (h *LifecycleHandler) CreateRequest(
@@ -146,9 +165,20 @@ func (h *LifecycleHandler) CreateRequest(
 	// W17 permission audit: catalog visibility. visibility_json empty = all
 	// teams may request; otherwise the requester's team must be listed.
 	// (Previously ANY team could request ANY item regardless of visibility.)
+	// W29 (agent-found C1): a bogus catalog id used to fall through to the
+	// INSERT and surface as a raw FK SQLSTATE 23503 INTERNAL_ERROR. Validate
+	// existence up-front and return a friendly NOT_FOUND. The same read also
+	// fetches form_schema_json for server-side required validation (B4).
 	var visJSON []byte
-	if err := h.pool.QueryRow(ctx,
-		`SELECT visibility_json FROM catalog_items WHERE id = $1`, catalogItemID).Scan(&visJSON); err == nil && len(visJSON) > 0 {
+	var formSchemaJSON []byte
+	itemErr := h.pool.QueryRow(ctx,
+		`SELECT visibility_json, form_schema_json FROM catalog_items WHERE id = $1 AND deleted_at IS NULL`, catalogItemID).
+		Scan(&visJSON, &formSchemaJSON)
+	if itemErr != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_CATALOG_ITEM_NOT_FOUND, connect.CodeNotFound,
+			"目录项 %q 不存在或已删除", in.CatalogItemId)
+	}
+	if len(visJSON) > 0 {
 		var allowed []string
 		if json.Unmarshal(visJSON, &allowed) == nil && len(allowed) > 0 {
 			found := false
@@ -201,6 +231,45 @@ func (h *LifecycleHandler) CreateRequest(
 	// Subject for idempotency + requester_id attribution. Read from ctx
 	// (set by the Connect Auth interceptor); fall back to "" when no auth.
 	subject := auth.SubjectFromContext(ctx)
+	// W29 (agent-found C1): same friendly guard for team_id (was a raw FK error).
+	var teamExists bool
+	if err := h.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM teams WHERE id = $1 AND deleted_at IS NULL)`, teamID).Scan(&teamExists); err != nil || !teamExists {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			"团队 %q 不存在，请刷新后重选", in.TeamId)
+	}
+
+	// W29 (agent-found B4): server-side golden-form guard. An empty submit
+	// used to sail through codegen + a ~20s plan just to die at terraform
+	// validation. Mirror the frontend rule: every schema property with no
+	// usable default (missing or empty-string) must arrive non-empty.
+	if len(formSchemaJSON) > 0 && string(formSchemaJSON) != `""` {
+		var schema struct {
+			Properties map[string]struct {
+				Default     any    `json:"default"`
+				Description string `json:"description"`
+			} `json:"properties"`
+		}
+		if json.Unmarshal(formSchemaJSON, &schema) == nil && len(schema.Properties) > 0 {
+			missing := make([]string, 0, 4)
+			for name, prop := range schema.Properties {
+				hasDefault := prop.Default != nil && prop.Default != ""
+				// Module convention: descriptions saying "留空"/"为空" mark
+				// the field as legitimately emptyable ("留空则由系统自动分配",
+				// "为空则归属默认资源组") — the provider treats "" as "use the
+				// cloud default".
+				emptyable := strings.Contains(prop.Description, "留空") || strings.Contains(prop.Description, "为空")
+				v, ok := formValues[name]
+				if !hasDefault && !emptyable && (!ok || v == "") {
+					missing = append(missing, name)
+				}
+			}
+			if len(missing) > 0 {
+				return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
+					"缺少必填参数：%s（这些字段无模块默认值，必须填写）", strings.Join(missing, "、"))
+			}
+		}
+	}
+
 	idempotencyKey := buildIdempotencyKey(subject, in.CatalogItemId, formHash)
 
 	// Idempotency replay: if a request with this key exists, return it.
@@ -208,10 +277,20 @@ func (h *LifecycleHandler) CreateRequest(
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
 			"check idempotency: %v", err)
 	} else if ok {
-		return connect.NewResponse(&lifecyclev1.CreateRequestResponse{
-			Request:       dbRequestToProto(&existing),
-			CorrelationId: existing.CorrelationID,
-		}), nil
+		if h.shouldReplay(ctx, existing, catalogItemID) {
+			return connect.NewResponse(&lifecyclev1.CreateRequestResponse{
+				Request:       dbRequestToProto(&existing),
+				CorrelationId: existing.CorrelationID,
+			}), nil
+		}
+		// W29 C6: rebuild path — the old request is terminal and its stack is
+		// destroyed. Release the stale idempotency key so the fresh INSERT
+		// doesn't trip uq_requests_idempotency_key_active.
+		if _, err := h.pool.Exec(ctx,
+			`UPDATE requests SET idempotency_key = 'stale-' || id::text, updated_at = now() WHERE id = $1`, existing.ID); err != nil {
+			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+				"release stale idempotency key: %v", err)
+		}
 	}
 
 	// Insert.

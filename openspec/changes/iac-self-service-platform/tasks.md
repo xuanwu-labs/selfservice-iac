@@ -787,3 +787,39 @@ input 映射 / Terramate stack depends_on）：业界共识 = 显式声明 +
 - [x] 上游链重建 vpc2/vsw2/sg2 三单全绿 + 逆向三销 + 库存归零
 - [ ] 表单云账号下拉的 GUI 点选联动因 IAB 输入退化未截图（后端
       live-proven + 前端构建通过）
+
+## 39-W29 零上下文手册走查 + 服务端硬化（2026-08-31）
+
+用户要求：测试必须由"没有上下文、只拿手册"的 agent 执行才准确。
+spawn 零上下文 general-purpose agent（仅手册 + API 调用说明作为替代
+手），完整走查 §0-§9 并实测 VPC 全链（申请 16.8s→审批 apply 12s→
+清单→销毁 23.9s→零残留）。报告 12 项手册缺口 + 10 项平台摩擦，
+其中 6 项为有上下文者从未踩到的盲区。本轮修复 4 项高价值项：
+
+- [x] C1 伪造 ID 裸 SQL：CreateRequest 前置校验目录/团队存在性
+      （CATALOG_ITEM_NOT_FOUND 400 / 团队不存在 400）。修复中挖出
+      并修掉 `''::jsonb` 非法字面量（空串不是合法 JSON——曾导致
+      合法目录也被误判 404）
+- [x] B4 空表单跑 22 秒 plan 才失败：服务端黄金表单校验（无默认值
+      字段必填；描述含"留空/为空"视为可空——模块仓库双措辞约定）。
+      实测空表单 86ms 被拒，仅列真正必填的 vpc_cidr/vpc_name
+- [x] C9 失败事件重复行：fail() 先记因再 advance() 又记一行——新增
+      advanceWithCause 单次记录
+- [x] C6 幂等重放挡死重建：terminal+栈已销毁时放行新建（shouldReplay
+      判定 + 释放旧 idempotency key 墓碑值 'stale-{id}'，列 NOT NULL
+      不能置空）。实测：建→重放同 ID→毁→重建得新工单→取消清理，
+      库存归零
+- [x] 手册补齐 5 处：自审批 403 规则（§4 置顶警告）、身份头/环境 ID/
+      幂等行为（§8）、云账号下拉为预选展示（§3.1）、取消工单路径
+      （§5）、服务端必填拦截（§3.1）
+- [x] 全测试 35 包绿
+
+### 零上下文走查其余发现（记录，未修）
+
+- [ ] B10 resolved_params_json 未回填（D28 溯源承诺未兑现）
+- [ ] C2 错误信息泄露服务器内部路径（E:\、terraform.exe 路径）
+- [ ] C5 DestroyStack API 无二次确认语义（confirm_component/token）
+- [ ] C8 CreateRequest/审批/销毁同步长请求（17-24s）应异步化
+- [ ] C4 云账号重名无法区分（应展示 accountId）
+- [ ] C10 空列表序列化不一致（proto3 默认行为，客户端兼容即可）
+- [ ] contracts/identity 空目录（身份契约占位未填）

@@ -516,6 +516,27 @@ func (p *Pipeline) advance(ctx context.Context, req Request, event Event, actor 
 	return nil
 }
 
+// advanceWithCause is advance for failure transitions: it logs ONE event
+// carrying the failure cause. Previously fail() logged a cause row AND
+// advance() logged a generic duplicate — every failure showed twice in the
+// timeline (W29, agent-found C9).
+func (p *Pipeline) advanceWithCause(ctx context.Context, req Request, event Event, actor string, cause error) error {
+	next, err := Transition(req.Status, event)
+	if err != nil {
+		return fmt.Errorf("orchestrator: transition %q + %s: %w", req.Status, event, err)
+	}
+	if err := p.store.UpdateStatus(ctx, req.ID, next, req.Version); err != nil {
+		return fmt.Errorf("orchestrator: update status %d %q->%q: %w", req.ID, req.Status, next, err)
+	}
+	if p.events != nil {
+		_ = p.events.LogEvent(ctx, req.ID, req.Status, next, actor, map[string]any{
+			"event": string(event),
+			"error": cause.Error(),
+		})
+	}
+	return nil
+}
+
 // fail transitions the request to a failure state and returns a wrapped error
 // describing the original failure. The failure event (gen_fail / plan_fail /
 // apply_*) selects the target state via Transition; the returned error lets
@@ -523,13 +544,7 @@ func (p *Pipeline) advance(ctx context.Context, req Request, event Event, actor 
 func (p *Pipeline) fail(ctx context.Context, req Request, event Event, actor string, cause error) error {
 	// Log the failure cause BEFORE advancing so the operator can see WHY it
 	// failed in request_events (not just that it transitioned).
-	if p.events != nil {
-		_ = p.events.LogEvent(ctx, req.ID, req.Status, "failed_retryable", actor, map[string]any{
-			"event": string(event),
-			"error": cause.Error(),
-		})
-	}
-	if advErr := p.advance(ctx, req, event, actor); advErr != nil {
+	if advErr := p.advanceWithCause(ctx, req, event, actor, cause); advErr != nil {
 		return fmt.Errorf("orchestrator: status=%q event=%s cause=%v; advance failed: %w",
 			req.Status, event, cause, advErr)
 	}
