@@ -875,3 +875,27 @@ spawn 零上下文 general-purpose agent（仅手册 + API 调用说明作为替
 - [ ] 历史失败工单（修复前）事件 message 为空——不可追溯，仅记录
 - [ ] 手册 §1.3 MinIO encrypt 描述与配置面不一致（运行时注入 skip
       参数，界面不可见）——手册需注明"运行时行为"
+
+## 42-W31 第三轮零上下文（动态用例）全绿（2026-08-31）
+
+第三轮零上下文 agent 补测上轮被阻塞的动态用例 D1-D5 **全部通过**：
+
+- [x] D1 VPC 真实云全链：提交 21s→自审批 403→审批 11s→apply 12s→
+      清单→销毁 28s（destroy plan 含真实云资源 ID
+      vpc-bp1q4e8czpz4ztftlze3d）→归零；全程 1m49s
+- [x] D2 销毁确认三态：缺失/错误 confirm_component 均 400 且栈未误删，
+      正确值销毁成功
+- [x] D3 幂等双验证：进行中/成功重放同工单号；销毁后重发新建工单
+      （随后取消），行为与手册 §8 一致
+- [x] D4 resolved_params_json 非空（component/cardinality/
+      form_values/dependencies 结构可审计）
+- [x] D5 失败根因：not-a-cidr 15s 内 plan 失败，时间线完整保留
+      terraform 校验错误（含中文规则文案），零本机路径泄露，
+      零重复事件行
+
+W32 尾巴清理（agent 两处小发现）：GetArtifact 不再回传本机 worktree
+路径；resolved_params_json proto 注释对齐实际结构（细粒度 per-var
+溯源标注 Phase 2）。
+
+三轮零上下文累计：27 项发现 → 修复 20 项，其余 7 项均为已排期
+Phase 2（RBAC 匿名策略/异步化/proto3 序列化等）。

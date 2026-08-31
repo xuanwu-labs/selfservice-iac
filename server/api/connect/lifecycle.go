@@ -1326,7 +1326,8 @@ func dbArtifactToProto(p *generated.PlanArtifact) *lifecyclev1.PlanArtifact {
 		RequestId:            strconv.FormatInt(p.RequestID, 10),
 		Status:               artifactStatusToProto(p.Status),
 		PlanHash:             p.PlanHash,
-		StorageUri:           p.StorageUri,
+		// W32 (agent-found leak): storage_uri is a host-local worktree path; not surfaced.
+		StorageUri:           "",
 		Sha256:               p.Sha256,
 		PinnedCommit:         p.PinnedCommit,
 		ToolchainProfileHash: p.ToolchainProfileHash,

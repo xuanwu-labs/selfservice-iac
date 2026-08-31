@@ -40,9 +40,9 @@ message LifecycleRequest {
   // status (e.g. "codegen", "plan", "apply"). Coarse-grained UI hint;
   // the authoritative state is `status` + `version` (docs/00 GetRequest).
   string current_stage = 20;
-  // resolved_params_json: D28 provenance audit. Each resolved variable
-  // carries {value, source, rank, overridden_from, user_attempted_override}.
-  // Approvers need this to understand "where did this vpc_id come from".
+  // resolved_params_json: D28 provenance snapshot persisted at codegen:
+  // {component, cardinality, form_values, dependencies, defaults, governance}.
+  // (Finer per-variable {value, source, rank} provenance is Phase 2.)
   string resolved_params_json = 21;
 }
 
