@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file platform/v1/cloud/dto.proto.
  */
 export const file_platform_v1_cloud_dto: GenFile = /*@__PURE__*/
-  fileDesc("ChtwbGF0Zm9ybS92MS9jbG91ZC9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5jbG91ZCK0AQoMQ2xvdWRBY2NvdW50EgoKAmlkGAEgASgJEjoKCHByb3ZpZGVyGAIgASgOMiguYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZFByb3ZpZGVyEgwKBG5hbWUYAyABKAkSPQoGc3RhdHVzGAQgASgOMi0uYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZEFjY291bnRTdGF0dXMSDwoHcmVnaW9ucxgFIAMoCSJyCiNMaXN0UmVxdWVzdGFibGVDbG91ZEFjY291bnRzUmVxdWVzdBI6CgpwYWdpbmF0aW9uGAEgASgLMiYuYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5QYWdlUmVxdWVzdBIPCgd0ZWFtX2lkGAIgASgJIp0BCiRMaXN0UmVxdWVzdGFibGVDbG91ZEFjY291bnRzUmVzcG9uc2USOAoIYWNjb3VudHMYASADKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuY2xvdWQuQ2xvdWRBY2NvdW50EjsKCnBhZ2luYXRpb24YAiABKAsyJy5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLlBhZ2VSZXNwb25zZUJYWlZnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvY2xvdWQ7Y2xvdWR2MWIGcHJvdG8z", [file_platform_v1_common_dto, file_platform_v1_common_enum]);
+  fileDesc("ChtwbGF0Zm9ybS92MS9jbG91ZC9kdG8ucHJvdG8SGGFldGhlci5wbGF0Zm9ybS52MS5jbG91ZCLIAQoMQ2xvdWRBY2NvdW50EgoKAmlkGAEgASgJEjoKCHByb3ZpZGVyGAIgASgOMiguYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZFByb3ZpZGVyEgwKBG5hbWUYAyABKAkSPQoGc3RhdHVzGAQgASgOMi0uYWV0aGVyLnBsYXRmb3JtLnYxLmNvbW1vbi5DbG91ZEFjY291bnRTdGF0dXMSDwoHcmVnaW9ucxgFIAMoCRISCgphY2NvdW50X2lkGAYgASgJInIKI0xpc3RSZXF1ZXN0YWJsZUNsb3VkQWNjb3VudHNSZXF1ZXN0EjoKCnBhZ2luYXRpb24YASABKAsyJi5hZXRoZXIucGxhdGZvcm0udjEuY29tbW9uLlBhZ2VSZXF1ZXN0Eg8KB3RlYW1faWQYAiABKAkinQEKJExpc3RSZXF1ZXN0YWJsZUNsb3VkQWNjb3VudHNSZXNwb25zZRI4CghhY2NvdW50cxgBIAMoCzImLmFldGhlci5wbGF0Zm9ybS52MS5jbG91ZC5DbG91ZEFjY291bnQSOwoKcGFnaW5hdGlvbhgCIAEoCzInLmFldGhlci5wbGF0Zm9ybS52MS5jb21tb24uUGFnZVJlc3BvbnNlQlhaVmdpdGh1Yi5jb20veHVhbnd1LWxhYnMvc2VsZnNlcnZpY2UtaWFjL3NlcnZlci9pbnRlcm5hbC9wcm90by9wbGF0Zm9ybS92MS9jbG91ZDtjbG91ZHYxYgZwcm90bzM", [file_platform_v1_common_dto, file_platform_v1_common_enum]);
 
 /**
  * @generated from message aether.platform.v1.cloud.CloudAccount
@@ -44,6 +44,14 @@ export type CloudAccount = Message<"aether.platform.v1.cloud.CloudAccount"> & {
    * @generated from field: repeated string regions = 5;
    */
   regions: string[];
+
+  /**
+   * account_id (W30): the cloud-side account UID — surfaces in labels so
+   * same-named accounts stay distinguishable (agent-found C4).
+   *
+   * @generated from field: string account_id = 6;
+   */
+  accountId: string;
 };
 
 /**

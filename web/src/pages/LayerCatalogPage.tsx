@@ -87,7 +87,7 @@ export default function LayerCatalogPage() {
   const handleDestroy = async (record: StackResource) => {
     setDestroying(record.id)
     try {
-      await destroyStack(record.id)
+      await destroyStack(record.id, record.component)
       message.success(`已销毁 ${record.component}（${record.env}）`)
       load()
     } catch (err: any) {

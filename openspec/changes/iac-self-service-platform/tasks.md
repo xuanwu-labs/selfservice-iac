@@ -823,3 +823,26 @@ spawn 零上下文 general-purpose agent（仅手册 + API 调用说明作为替
 - [ ] C4 云账号重名无法区分（应展示 accountId）
 - [ ] C10 空列表序列化不一致（proto3 默认行为，客户端兼容即可）
 - [ ] contracts/identity 空目录（身份契约占位未填）
+
+## 40-W30 零上下文发现清零（第二轮）（2026-08-31）
+
+§39 遗留 7 项，本轮修复 5 项：
+
+- [x] B10 resolved_params_json：数据一直在库（agent 那单 285 字节），
+      仅 proto 未映射——dbRequestToProto 补映射，实测审批侧可见
+      defaults/form_values/governance 溯源
+- [x] C2 路径泄露：事件消息两遍脱敏（盘符路径 + 残余反斜杠段 → 末段
+      文件名），服务器日志保留原文；TDD 用例（含空格路径）
+- [x] C5 销毁 API 确认语义：DestroyStack.confirm_component（须等于组件
+      名，缺失/不符 400 拒绝）；UI 输入组件名弹窗现作为 API token 传递；
+      手册 §7 补 API 等价物说明
+- [x] C4 账号可区分：entitlement 返回 accountId（修 pgx COALESCE 列名
+      映射 bug），申请表单账号标签显示 `名称 · 云账号ID`；实测
+      alicloud-prod | aliyun-main
+- [x] C8 手册补接口超时提示（同步长请求 ≥90s）；identity 空目录补
+      README 占位（X-Aether-User MVP 约定 + Phase 2 OIDC）
+
+### 仍未修（记录）
+
+- [ ] C8 异步化本体（D20 Executor Phase 2）
+- [ ] C10 proto3 空列表序列化（客户端兼容即可）

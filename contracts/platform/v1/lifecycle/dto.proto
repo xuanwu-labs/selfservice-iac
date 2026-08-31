@@ -401,6 +401,11 @@ message ListUpstreamStacksResponse {
 message DestroyStackRequest {
   // stack_id: the stacks.id snowflake (from ListStacks).
   string stack_id = 1;
+  // confirm_component (W30): high-risk confirmation at the API level — must
+  // equal the stack's component name (the UI's typed-name modal sends it).
+  // Rejected otherwise, so a bare API call can no longer destroy a stack
+  // without echoing what it is destroying (agent-found C5).
+  string confirm_component = 2;
 }
 
 message DestroyStackResponse {

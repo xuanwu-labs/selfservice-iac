@@ -237,7 +237,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
               allowClear
               placeholder="选择云账号（可选，Executor 落地后生效）"
               options={cloudAccounts.map((c) => ({
-                label: `${c.name} (${c.provider}${c.defaultRegion ? ' / ' + c.defaultRegion : ''})`,
+                label: `${c.name}${c.accountId ? ' · ' + c.accountId : ''} (${c.provider}${c.defaultRegion ? ' / ' + c.defaultRegion : ''})`,
                 value: c.id,
               }))}
               notFoundContent={watchedTeamId ? "当前团队无可用云账号（需管理员在管理设置授权）" : "请先选择团队"}

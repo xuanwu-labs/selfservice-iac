@@ -35,9 +35,10 @@ func NewEntitlementHandler(pool *pgxpool.Pool) *EntitlementHandler {
 }
 
 type requestableAccountRow struct {
-	ID     int64  `db:"id"`
-	Name   string `db:"name"`
-	Status string `db:"status"`
+	ID        int64  `db:"id"`
+	Name      string `db:"name"`
+	Status    string `db:"status"`
+	AccountID string `db:"account_id"`
 }
 
 // ListRequestableCloudAccounts returns the cloud accounts the given team is
@@ -57,7 +58,7 @@ func (h *EntitlementHandler) ListRequestableCloudAccounts(
 		return connect.NewResponse(&cloudv1.ListRequestableCloudAccountsResponse{}), nil
 	}
 	rows, err := h.pool.Query(ctx,
-		`SELECT DISTINCT ca.id, ca.name, ca.status
+		`SELECT DISTINCT ca.id, ca.name, ca.status, COALESCE(ca.account_id, '') AS account_id
 		 FROM team_cloud_grants g
 		 JOIN cloud_accounts ca ON ca.id = g.cloud_account_id
 		 WHERE g.team_id = $1 AND g.enabled = TRUE AND ca.status = 'active'
@@ -75,9 +76,10 @@ func (h *EntitlementHandler) ListRequestableCloudAccounts(
 	out := make([]*cloudv1.CloudAccount, 0, len(accts))
 	for _, a := range accts {
 		out = append(out, &cloudv1.CloudAccount{
-			Id:     strconv.FormatInt(a.ID, 10),
-			Name:   a.Name,
-			Status: commonv1.CloudAccountStatus_CLOUD_ACCOUNT_STATUS_ACTIVE,
+			Id:        strconv.FormatInt(a.ID, 10),
+			Name:      a.Name,
+			Status:    commonv1.CloudAccountStatus_CLOUD_ACCOUNT_STATUS_ACTIVE,
+			AccountId: a.AccountID,
 		})
 	}
 	return connect.NewResponse(&cloudv1.ListRequestableCloudAccountsResponse{Accounts: out}), nil

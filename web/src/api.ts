@@ -443,8 +443,8 @@ export async function listStacks(filter?: { layer?: string; env?: string; teamId
 
 // W17: destroy a deployed stack from the UI (terraform destroy in the stack
 // dir + inventory row cleanup). Returns the destroy stdout tail.
-export async function destroyStack(stackId: string): Promise<{ stackId: string; output: string }> {
-  const resp = await lifecycleClient.destroyStack({ stackId })
+export async function destroyStack(stackId: string, confirmComponent: string): Promise<{ stackId: string; output: string }> {
+  const resp = await lifecycleClient.destroyStack({ stackId, confirmComponent })
   return { stackId: resp.stackId || stackId, output: resp.output || '' }
 }
 

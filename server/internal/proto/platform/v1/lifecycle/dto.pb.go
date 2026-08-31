@@ -2931,9 +2931,14 @@ func (x *ListUpstreamStacksResponse) GetDependencies() []*UpstreamStackCandidate
 type DestroyStackRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// stack_id: the stacks.id snowflake (from ListStacks).
-	StackId       string `protobuf:"bytes,1,opt,name=stack_id,json=stackId,proto3" json:"stack_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	StackId string `protobuf:"bytes,1,opt,name=stack_id,json=stackId,proto3" json:"stack_id,omitempty"`
+	// confirm_component (W30): high-risk confirmation at the API level — must
+	// equal the stack's component name (the UI's typed-name modal sends it).
+	// Rejected otherwise, so a bare API call can no longer destroy a stack
+	// without echoing what it is destroying (agent-found C5).
+	ConfirmComponent string `protobuf:"bytes,2,opt,name=confirm_component,json=confirmComponent,proto3" json:"confirm_component,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DestroyStackRequest) Reset() {
@@ -2969,6 +2974,13 @@ func (*DestroyStackRequest) Descriptor() ([]byte, []int) {
 func (x *DestroyStackRequest) GetStackId() string {
 	if x != nil {
 		return x.StackId
+	}
+	return ""
+}
+
+func (x *DestroyStackRequest) GetConfirmComponent() string {
+	if x != nil {
+		return x.ConfirmComponent
 	}
 	return ""
 }
@@ -3311,9 +3323,10 @@ const file_platform_v1_lifecycle_dto_proto_rawDesc = "" +
 	"\x0fcatalog_item_id\x18\x01 \x01(\tR\rcatalogItemId\x12\x10\n" +
 	"\x03env\x18\x02 \x01(\tR\x03env\"v\n" +
 	"\x1aListUpstreamStacksResponse\x12X\n" +
-	"\fdependencies\x18\x01 \x03(\v24.aether.platform.v1.lifecycle.UpstreamStackCandidateR\fdependencies\"0\n" +
+	"\fdependencies\x18\x01 \x03(\v24.aether.platform.v1.lifecycle.UpstreamStackCandidateR\fdependencies\"]\n" +
 	"\x13DestroyStackRequest\x12\x19\n" +
-	"\bstack_id\x18\x01 \x01(\tR\astackId\"I\n" +
+	"\bstack_id\x18\x01 \x01(\tR\astackId\x12+\n" +
+	"\x11confirm_component\x18\x02 \x01(\tR\x10confirmComponent\"I\n" +
 	"\x14DestroyStackResponse\x12\x19\n" +
 	"\bstack_id\x18\x01 \x01(\tR\astackId\x12\x16\n" +
 	"\x06output\x18\x02 \x01(\tR\x06outputB`Z^github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle;lifecyclev1b\x06proto3"

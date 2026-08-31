@@ -19,6 +19,9 @@ message CloudAccount {
   string name = 3;
   aether.platform.v1.common.CloudAccountStatus status = 4;
   repeated string regions = 5;
+  // account_id (W30): the cloud-side account UID — surfaces in labels so
+  // same-named accounts stay distinguishable (agent-found C4).
+  string account_id = 6;
 }
 
 // --- RPC: EntitlementService (Server) ---

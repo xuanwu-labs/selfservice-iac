@@ -1305,6 +1305,11 @@ func dbRequestToProto(r *generated.Request) *lifecyclev1.LifecycleRequest {
 	if len(r.FormValuesJson) > 0 {
 		_ = json.Unmarshal(r.FormValuesJson, &out.FormValues)
 	}
+	// W30 (agent-found B10): the D28 provenance snapshot was persisted but
+	// never mapped into the proto — approvers couldn't see parameter sources.
+	if len(r.ResolvedParamsJson) > 0 {
+		out.ResolvedParamsJson = string(r.ResolvedParamsJson)
+	}
 	if r.CreatedAt.Valid {
 		out.CreatedAt = r.CreatedAt.Time.UTC().Format(time.RFC3339Nano)
 	}
@@ -1728,15 +1733,27 @@ func (h *LifecycleHandler) DestroyStack(
 	}
 
 	// 1. Load the stack row (repo path + owning team + catalog item).
-	var repoPath, stackEnv string
+	var repoPath, stackEnv, stackComponent string
 	var ownerTeamID int64
 	var catalogItemID int64
 	err = h.pool.QueryRow(ctx,
-		`SELECT repo_path, owner_team_id, catalog_item_id, env FROM stacks WHERE id = $1`, stackID).
-		Scan(&repoPath, &ownerTeamID, &catalogItemID, &stackEnv)
+		`SELECT repo_path, owner_team_id, catalog_item_id, env, component FROM stacks WHERE id = $1`, stackID).
+		Scan(&repoPath, &ownerTeamID, &catalogItemID, &stackEnv, &stackComponent)
 	if err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.CodeNotFound,
 			"stack %q not found: %v", in.StackId, err)
+	}
+
+	// W30 (agent-found C5): API-level high-risk confirmation. The caller must
+	// echo the component name — the same token the UI's typed-name modal
+	// collects — so a bare scripted call can no longer destroy a stack.
+	if in.ConfirmComponent == "" {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"高危操作：请提供 confirm_component（须等于组件名 %q）后重试", stackComponent)
+	}
+	if in.ConfirmComponent != stackComponent {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"confirm_component %q 与组件名 %q 不一致，已拒绝销毁", in.ConfirmComponent, stackComponent)
 	}
 
 	// W18 dependency gate: block the destroy while DEPLOYED downstream

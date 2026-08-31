@@ -2,7 +2,9 @@ package orchestrator
 
 import (
 	"context"
+	"regexp"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -45,9 +47,11 @@ func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, a
 	// show WHY a plan/apply failed. Build "from -> to | cause-tail" instead.
 	msg := fmt.Sprintf("%s -> %s", from, to)
 	if cause, ok := contextMap["error"].(string); ok && cause != "" {
-		// runner already bounds plan/apply failures via headTail (~1KB total), so
-	// keep enough to retain the preserved head (the concrete API error).
-	msg += " | " + tailRunes(cause, 1600)
+		// Runner already bounds plan/apply failures via headTail; keep enough
+		// to retain the preserved head (the concrete API error). W30 C2:
+		// local absolute paths are scrubbed from the user-facing copy (server
+		// logs keep the raw text for operators).
+		msg += " | " + scrubPaths(tailRunes(cause, 1600))
 	}
 	return l.recorder.RecordEvent(ctx, requestID, fromPtr, toPtr, actor, time.Now(), msg)
 }
@@ -118,4 +122,25 @@ func (m *MemEventRecorder) Count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.Events)
+}
+
+// scrubPaths collapses Windows absolute paths in user-facing event text down
+// to their final segment (keeps stack context, drops host filesystem layout
+// like E:\Iac\...\terramate.exe). Two passes: (1) drive-prefixed paths
+// (D:\develop tools\...terraform.exe — spaces stop the match mid-path), then
+// (2) the leftover backslash fragments (tools\terramate\terraform.exe).
+var windowsPathRe = regexp.MustCompile(`[A-Za-z]:\\[^\s"]*`)
+
+var backslashFragmentRe = regexp.MustCompile(`[^\s":\\]+(?:\\[^\s":\\]*)+`)
+
+func scrubPaths(s string) string {
+	basename := func(m string) string {
+		i := strings.LastIndexAny(m, `\/:`)
+		if i < 0 || i == len(m)-1 {
+			return m
+		}
+		return m[i+1:]
+	}
+	s = windowsPathRe.ReplaceAllStringFunc(s, basename)
+	return backslashFragmentRe.ReplaceAllStringFunc(s, basename)
 }
