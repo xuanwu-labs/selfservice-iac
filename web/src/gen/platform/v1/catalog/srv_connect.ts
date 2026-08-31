@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { DeprecateCatalogItemRequest, DeprecateCatalogItemResponse, GetCatalogItemRequest, GetCatalogItemResponse, ListItemsRequest, ListItemsResponse, PublishCatalogItemRequest, PublishCatalogItemResponse, UpdateCatalogItemRequest, UpdateCatalogItemResponse } from "./dto_pbjs";
+import { GetCatalogItemRequest, GetCatalogItemResponse, ListItemsRequest, ListItemsResponse, PublishCatalogItemRequest, PublishCatalogItemResponse } from "./dto_pbjs";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -58,24 +58,6 @@ export const CatalogAdminService = {
       name: "PublishCatalogItem",
       I: PublishCatalogItemRequest,
       O: PublishCatalogItemResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc aether.platform.v1.catalog.CatalogAdminService.UpdateCatalogItem
-     */
-    updateCatalogItem: {
-      name: "UpdateCatalogItem",
-      I: UpdateCatalogItemRequest,
-      O: UpdateCatalogItemResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc aether.platform.v1.catalog.CatalogAdminService.DeprecateCatalogItem
-     */
-    deprecateCatalogItem: {
-      name: "DeprecateCatalogItem",
-      I: DeprecateCatalogItemRequest,
-      O: DeprecateCatalogItemResponse,
       kind: MethodKind.Unary,
     },
   }

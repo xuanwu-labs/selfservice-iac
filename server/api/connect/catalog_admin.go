@@ -1,9 +1,8 @@
 // Package connect implements Connect-RPC handlers for Aether's business APIs.
 //
 // catalog_admin.go implements CatalogAdminServiceHandler (operator-facing,
-// requires admin role): PublishCatalogItem + UpdateCatalogItem +
-// DeprecateCatalogItem. Per catalog/srv.proto these mutating RPCs are on
-// CatalogAdminService (NOT CatalogService) so they get a separate handler.
+// requires admin role). UpdateCatalogItem / DeprecateCatalogItem are
+// Phase-2 (proto-trimmed until a UI entry exists).
 
 package connect
 

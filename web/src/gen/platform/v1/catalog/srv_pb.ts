@@ -4,14 +4,14 @@
 
 import type { GenFile, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { DeprecateCatalogItemRequestSchema, DeprecateCatalogItemResponseSchema, GetCatalogItemRequestSchema, GetCatalogItemResponseSchema, ListItemsRequestSchema, ListItemsResponseSchema, PublishCatalogItemRequestSchema, PublishCatalogItemResponseSchema, UpdateCatalogItemRequestSchema, UpdateCatalogItemResponseSchema } from "./dto_pb.js";
+import type { GetCatalogItemRequestSchema, GetCatalogItemResponseSchema, ListItemsRequestSchema, ListItemsResponseSchema, PublishCatalogItemRequestSchema, PublishCatalogItemResponseSchema } from "./dto_pb.js";
 import { file_platform_v1_catalog_dto } from "./dto_pb.js";
 
 /**
  * Describes the file platform/v1/catalog/srv.proto.
  */
 export const file_platform_v1_catalog_srv: GenFile = /*@__PURE__*/
-  fileDesc("Ch1wbGF0Zm9ybS92MS9jYXRhbG9nL3Nydi5wcm90bxIaYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cy9wEKDkNhdGFsb2dTZXJ2aWNlEmoKCUxpc3RJdGVtcxIsLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkxpc3RJdGVtc1JlcXVlc3QaLS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5MaXN0SXRlbXNSZXNwb25zZSIAEnkKDkdldENhdGFsb2dJdGVtEjEuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXF1ZXN0GjIuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXNwb25zZSIAMrADChNDYXRhbG9nQWRtaW5TZXJ2aWNlEoUBChJQdWJsaXNoQ2F0YWxvZ0l0ZW0SNS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5QdWJsaXNoQ2F0YWxvZ0l0ZW1SZXF1ZXN0GjYuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuUHVibGlzaENhdGFsb2dJdGVtUmVzcG9uc2UiABKCAQoRVXBkYXRlQ2F0YWxvZ0l0ZW0SNC5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5VcGRhdGVDYXRhbG9nSXRlbVJlcXVlc3QaNS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5VcGRhdGVDYXRhbG9nSXRlbVJlc3BvbnNlIgASiwEKFERlcHJlY2F0ZUNhdGFsb2dJdGVtEjcuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuRGVwcmVjYXRlQ2F0YWxvZ0l0ZW1SZXF1ZXN0GjguYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuRGVwcmVjYXRlQ2F0YWxvZ0l0ZW1SZXNwb25zZSIAQlxaWmdpdGh1Yi5jb20veHVhbnd1LWxhYnMvc2VsZnNlcnZpY2UtaWFjL3NlcnZlci9pbnRlcm5hbC9wcm90by9wbGF0Zm9ybS92MS9jYXRhbG9nO2NhdGFsb2d2MWIGcHJvdG8z", [file_platform_v1_catalog_dto]);
+  fileDesc("Ch1wbGF0Zm9ybS92MS9jYXRhbG9nL3Nydi5wcm90bxIaYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cy9wEKDkNhdGFsb2dTZXJ2aWNlEmoKCUxpc3RJdGVtcxIsLmFldGhlci5wbGF0Zm9ybS52MS5jYXRhbG9nLkxpc3RJdGVtc1JlcXVlc3QaLS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5MaXN0SXRlbXNSZXNwb25zZSIAEnkKDkdldENhdGFsb2dJdGVtEjEuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXF1ZXN0GjIuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuR2V0Q2F0YWxvZ0l0ZW1SZXNwb25zZSIAMp0BChNDYXRhbG9nQWRtaW5TZXJ2aWNlEoUBChJQdWJsaXNoQ2F0YWxvZ0l0ZW0SNS5hZXRoZXIucGxhdGZvcm0udjEuY2F0YWxvZy5QdWJsaXNoQ2F0YWxvZ0l0ZW1SZXF1ZXN0GjYuYWV0aGVyLnBsYXRmb3JtLnYxLmNhdGFsb2cuUHVibGlzaENhdGFsb2dJdGVtUmVzcG9uc2UiAEJcWlpnaXRodWIuY29tL3h1YW53dS1sYWJzL3NlbGZzZXJ2aWNlLWlhYy9zZXJ2ZXIvaW50ZXJuYWwvcHJvdG8vcGxhdGZvcm0vdjEvY2F0YWxvZztjYXRhbG9ndjFiBnByb3RvMw", [file_platform_v1_catalog_dto]);
 
 /**
  * ============================================================
@@ -59,22 +59,6 @@ export const CatalogAdminService: GenService<{
     methodKind: "unary";
     input: typeof PublishCatalogItemRequestSchema;
     output: typeof PublishCatalogItemResponseSchema;
-  },
-  /**
-   * @generated from rpc aether.platform.v1.catalog.CatalogAdminService.UpdateCatalogItem
-   */
-  updateCatalogItem: {
-    methodKind: "unary";
-    input: typeof UpdateCatalogItemRequestSchema;
-    output: typeof UpdateCatalogItemResponseSchema;
-  },
-  /**
-   * @generated from rpc aether.platform.v1.catalog.CatalogAdminService.DeprecateCatalogItem
-   */
-  deprecateCatalogItem: {
-    methodKind: "unary";
-    input: typeof DeprecateCatalogItemRequestSchema;
-    output: typeof DeprecateCatalogItemResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_platform_v1_catalog_srv, 1);

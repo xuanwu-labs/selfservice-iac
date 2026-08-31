@@ -27,37 +27,27 @@ const file_platform_v1_catalog_srv_proto_rawDesc = "" +
 	"\x1dplatform/v1/catalog/srv.proto\x12\x1aaether.platform.v1.catalog\x1a\x1dplatform/v1/catalog/dto.proto2\xf7\x01\n" +
 	"\x0eCatalogService\x12j\n" +
 	"\tListItems\x12,.aether.platform.v1.catalog.ListItemsRequest\x1a-.aether.platform.v1.catalog.ListItemsResponse\"\x00\x12y\n" +
-	"\x0eGetCatalogItem\x121.aether.platform.v1.catalog.GetCatalogItemRequest\x1a2.aether.platform.v1.catalog.GetCatalogItemResponse\"\x002\xb0\x03\n" +
+	"\x0eGetCatalogItem\x121.aether.platform.v1.catalog.GetCatalogItemRequest\x1a2.aether.platform.v1.catalog.GetCatalogItemResponse\"\x002\x9d\x01\n" +
 	"\x13CatalogAdminService\x12\x85\x01\n" +
-	"\x12PublishCatalogItem\x125.aether.platform.v1.catalog.PublishCatalogItemRequest\x1a6.aether.platform.v1.catalog.PublishCatalogItemResponse\"\x00\x12\x82\x01\n" +
-	"\x11UpdateCatalogItem\x124.aether.platform.v1.catalog.UpdateCatalogItemRequest\x1a5.aether.platform.v1.catalog.UpdateCatalogItemResponse\"\x00\x12\x8b\x01\n" +
-	"\x14DeprecateCatalogItem\x127.aether.platform.v1.catalog.DeprecateCatalogItemRequest\x1a8.aether.platform.v1.catalog.DeprecateCatalogItemResponse\"\x00B\\ZZgithub.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog;catalogv1b\x06proto3"
+	"\x12PublishCatalogItem\x125.aether.platform.v1.catalog.PublishCatalogItemRequest\x1a6.aether.platform.v1.catalog.PublishCatalogItemResponse\"\x00B\\ZZgithub.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog;catalogv1b\x06proto3"
 
 var file_platform_v1_catalog_srv_proto_goTypes = []any{
-	(*ListItemsRequest)(nil),             // 0: aether.platform.v1.catalog.ListItemsRequest
-	(*GetCatalogItemRequest)(nil),        // 1: aether.platform.v1.catalog.GetCatalogItemRequest
-	(*PublishCatalogItemRequest)(nil),    // 2: aether.platform.v1.catalog.PublishCatalogItemRequest
-	(*UpdateCatalogItemRequest)(nil),     // 3: aether.platform.v1.catalog.UpdateCatalogItemRequest
-	(*DeprecateCatalogItemRequest)(nil),  // 4: aether.platform.v1.catalog.DeprecateCatalogItemRequest
-	(*ListItemsResponse)(nil),            // 5: aether.platform.v1.catalog.ListItemsResponse
-	(*GetCatalogItemResponse)(nil),       // 6: aether.platform.v1.catalog.GetCatalogItemResponse
-	(*PublishCatalogItemResponse)(nil),   // 7: aether.platform.v1.catalog.PublishCatalogItemResponse
-	(*UpdateCatalogItemResponse)(nil),    // 8: aether.platform.v1.catalog.UpdateCatalogItemResponse
-	(*DeprecateCatalogItemResponse)(nil), // 9: aether.platform.v1.catalog.DeprecateCatalogItemResponse
+	(*ListItemsRequest)(nil),           // 0: aether.platform.v1.catalog.ListItemsRequest
+	(*GetCatalogItemRequest)(nil),      // 1: aether.platform.v1.catalog.GetCatalogItemRequest
+	(*PublishCatalogItemRequest)(nil),  // 2: aether.platform.v1.catalog.PublishCatalogItemRequest
+	(*ListItemsResponse)(nil),          // 3: aether.platform.v1.catalog.ListItemsResponse
+	(*GetCatalogItemResponse)(nil),     // 4: aether.platform.v1.catalog.GetCatalogItemResponse
+	(*PublishCatalogItemResponse)(nil), // 5: aether.platform.v1.catalog.PublishCatalogItemResponse
 }
 var file_platform_v1_catalog_srv_proto_depIdxs = []int32{
 	0, // 0: aether.platform.v1.catalog.CatalogService.ListItems:input_type -> aether.platform.v1.catalog.ListItemsRequest
 	1, // 1: aether.platform.v1.catalog.CatalogService.GetCatalogItem:input_type -> aether.platform.v1.catalog.GetCatalogItemRequest
 	2, // 2: aether.platform.v1.catalog.CatalogAdminService.PublishCatalogItem:input_type -> aether.platform.v1.catalog.PublishCatalogItemRequest
-	3, // 3: aether.platform.v1.catalog.CatalogAdminService.UpdateCatalogItem:input_type -> aether.platform.v1.catalog.UpdateCatalogItemRequest
-	4, // 4: aether.platform.v1.catalog.CatalogAdminService.DeprecateCatalogItem:input_type -> aether.platform.v1.catalog.DeprecateCatalogItemRequest
-	5, // 5: aether.platform.v1.catalog.CatalogService.ListItems:output_type -> aether.platform.v1.catalog.ListItemsResponse
-	6, // 6: aether.platform.v1.catalog.CatalogService.GetCatalogItem:output_type -> aether.platform.v1.catalog.GetCatalogItemResponse
-	7, // 7: aether.platform.v1.catalog.CatalogAdminService.PublishCatalogItem:output_type -> aether.platform.v1.catalog.PublishCatalogItemResponse
-	8, // 8: aether.platform.v1.catalog.CatalogAdminService.UpdateCatalogItem:output_type -> aether.platform.v1.catalog.UpdateCatalogItemResponse
-	9, // 9: aether.platform.v1.catalog.CatalogAdminService.DeprecateCatalogItem:output_type -> aether.platform.v1.catalog.DeprecateCatalogItemResponse
-	5, // [5:10] is the sub-list for method output_type
-	0, // [0:5] is the sub-list for method input_type
+	3, // 3: aether.platform.v1.catalog.CatalogService.ListItems:output_type -> aether.platform.v1.catalog.ListItemsResponse
+	4, // 4: aether.platform.v1.catalog.CatalogService.GetCatalogItem:output_type -> aether.platform.v1.catalog.GetCatalogItemResponse
+	5, // 5: aether.platform.v1.catalog.CatalogAdminService.PublishCatalogItem:output_type -> aether.platform.v1.catalog.PublishCatalogItemResponse
+	3, // [3:6] is the sub-list for method output_type
+	0, // [0:3] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

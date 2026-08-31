@@ -45,7 +45,7 @@ const baseUrl = import.meta.env.DEV ? 'http://localhost:8080' : ''
 // backend resolves the id → CloneAuth at clone time.
 let pendingGitCredentialId = ''
 
-export function setPendingGitCredentialId(id: string) {
+function setPendingGitCredentialId(id: string) {
   pendingGitCredentialId = id
 }
 
@@ -499,6 +499,7 @@ export interface Credential {
   lastUsedAt: string
   createdAt: string
 }
+
 
 export async function createCredential(input: {
   kind: string
@@ -1252,7 +1253,7 @@ export interface RequestEvent {
 // fetchRequestEvents calls LifecycleService.ListRequestEvents and maps each
 // LifecycleEvent into the frontend RequestEvent shape. Errors are swallowed
 // (returns []) because events are best-effort enrichment for the timeline.
-export async function fetchRequestEvents(requestId: string): Promise<RequestEvent[]> {
+async function fetchRequestEvents(requestId: string): Promise<RequestEvent[]> {
   try {
     const resp = await lifecycleClient.listRequestEvents({ requestId, pageSize: 100 })
     return (resp.events || []).map((ev: any) => ({
@@ -1275,7 +1276,7 @@ export async function fetchRequestEvents(requestId: string): Promise<RequestEven
 // stringified number from mapRequest) into the human-facing RequestStatus key
 // the pages render as Tags. Returns the raw value when unknown so the UI can
 // surface unexpected backend values instead of hiding them.
-export function statusToKey(status: string | number): RequestStatus {
+function statusToKey(status: string | number): RequestStatus {
   const num = typeof status === 'number' ? status : Number(status)
   if (!Number.isNaN(num)) {
     switch (num as ProtoRequestStatus) {
@@ -1322,7 +1323,7 @@ export function statusToKey(status: string | number): RequestStatus {
 // statusToName converts a backend status (numeric enum) into the SCREAMING_SNAKE
 // name used to derive steps + timeline labels on the detail page. Falls back to
 // the numeric value when the enum is unrecognized.
-export function statusToName(status: string | number): string {
+function statusToName(status: string | number): string {
   const num = typeof status === 'number' ? status : Number(status)
   if (!Number.isNaN(num)) {
     const name = (ProtoRequestStatus as any)[num]
