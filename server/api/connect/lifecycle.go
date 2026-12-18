@@ -38,6 +38,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
@@ -254,32 +255,17 @@ func (h *LifecycleHandler) CreateRequest(
 	// W29 (agent-found B4): server-side golden-form guard. An empty submit
 	// used to sail through codegen + a ~20s plan just to die at terraform
 	// validation. Mirror the frontend rule: every schema property with no
-	// usable default (missing or empty-string) must arrive non-empty.
+	// usable default (missing or empty-string) must arrive non-empty. The
+	// rule lives in catalog.MissingRequiredFields (pure, unit-tested); a
+	// schema the catalog cannot parse keeps the historical skip behavior but
+	// is now logged instead of vanishing.
 	if len(formSchemaJSON) > 0 && string(formSchemaJSON) != `""` {
-		var schema struct {
-			Properties map[string]struct {
-				Default     any    `json:"default"`
-				Description string `json:"description"`
-			} `json:"properties"`
-		}
-		if json.Unmarshal(formSchemaJSON, &schema) == nil && len(schema.Properties) > 0 {
-			missing := make([]string, 0, 4)
-			for name, prop := range schema.Properties {
-				hasDefault := prop.Default != nil && prop.Default != ""
-				// Module convention: descriptions saying "留空"/"为空" mark
-				// the field as legitimately emptyable ("留空则由系统自动分配",
-				// "为空则归属默认资源组") — the provider treats "" as "use the
-				// cloud default".
-				emptyable := strings.Contains(prop.Description, "留空") || strings.Contains(prop.Description, "为空")
-				v, ok := formValues[name]
-				if !hasDefault && !emptyable && (!ok || v == "") {
-					missing = append(missing, name)
-				}
-			}
-			if len(missing) > 0 {
-				return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
-					"缺少必填参数：%s（这些字段无模块默认值，必须填写）", strings.Join(missing, "、"))
-			}
+		missing, ferr := catalog.MissingRequiredFields(string(formSchemaJSON), formValues)
+		if ferr != nil {
+			log.Printf("[lifecycle] create request: golden form schema unparseable, skipping required validation: %v", ferr)
+		} else if len(missing) > 0 {
+			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
+				"缺少必填参数：%s（这些字段无模块默认值，必须填写）", strings.Join(missing, "、"))
 		}
 	}
 
