@@ -127,6 +127,21 @@ type StackRecorder interface {
 	RecordStack(ctx context.Context, req Request) error
 }
 
+// InventoryCollector collects the sanitized stack inventory (Terraform outputs
+// + resource list, D49-masked) from a deployed stack's directory. Satisfied by
+// *terramate.PlanApplyRunner (D48 — same adapter + credential env as apply).
+type InventoryCollector interface {
+	CollectInventory(ctx context.Context, dir string, pctx *terramate.PlanCtx) (*terramate.StackInventory, error)
+}
+
+// StackInventoryRecorder persists a collected inventory onto the stacks row
+// matching req. Primitive params (outputsJSON / resourcesJSON) so any package
+// can implement it without importing orchestrator or terramate types — same
+// pattern as PlanArtifactStore. Satisfied by *repo.LifecycleRepo.
+type StackInventoryRecorder interface {
+	RecordStackInventory(ctx context.Context, req Request, outputsJSON, resourcesJSON []byte) error
+}
+
 // Pipeline drives a single request through its lifecycle stages (design D2,
 // D4). It is constructed once (via wire) and called per request. Each call to
 // Execute resumes from the request's current status and runs forward until it
@@ -140,17 +155,19 @@ type MergePusher interface {
 }
 
 type Pipeline struct {
-	codegen       CodeGenerator
-	terramate     TerramateRunner
-	workspace     WorkspaceManager
-	store         RequestStore
-	events        EventLogger
-	resolver      CodegenInputResolver
-	planStore     PlanArtifactStore
-	planCtxRes    PlanCtxResolver
-	approvalRun   ApprovalRunCreator
-	stackRecorder StackRecorder
-	merger        MergePusher
+	codegen           CodeGenerator
+	terramate         TerramateRunner
+	workspace         WorkspaceManager
+	store             RequestStore
+	events            EventLogger
+	resolver          CodegenInputResolver
+	planStore         PlanArtifactStore
+	planCtxRes        PlanCtxResolver
+	approvalRun       ApprovalRunCreator
+	stackRecorder     StackRecorder
+	merger            MergePusher
+	inventory         InventoryCollector
+	inventoryRecorder StackInventoryRecorder
 }
 
 // NewPipeline constructs a Pipeline from its injected collaborators.
@@ -181,6 +198,16 @@ func NewPipeline(
 		stackRecorder: stackRecorder,
 		merger:        merger,
 	}
+}
+
+// SetInventoryCollector wires the optional reconciling-stage inventory
+// collection (D48). Both collaborators MUST be set for collection to run; the
+// setter form keeps NewPipeline's call sites (hand-maintained wire_gen.go,
+// tests) unchanged. collector is typically *terramate.PlanApplyRunner and
+// recorder *repo.LifecycleRepo.
+func (p *Pipeline) SetInventoryCollector(collector InventoryCollector, recorder StackInventoryRecorder) {
+	p.inventory = collector
+	p.inventoryRecorder = recorder
 }
 
 // Execute reads the request's current status and runs the corresponding stage.
@@ -276,6 +303,11 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 					log.Printf("[pipeline] request %d: record stack failed (inventory will NOT show this stack): %v", req.ID, err)
 				}
 			}
+			// D48: collect the sanitized Terraform outputs + resource list from
+			// the just-applied stack and persist them onto the stacks row
+			// RecordStack created. Best-effort — failures never change the
+			// request outcome (see collectInventory).
+			p.collectInventory(ctx, req)
 			// W12: push the generated code to the infra-repo (Gitea) so that
 			// subsequent requests' worktrees can see this stack (dependency
 			// resolution reads the shared repo state via cross-layer.tf).
@@ -379,6 +411,31 @@ func (p *Pipeline) stackSubdir(ctx context.Context, req Request) (string, error)
 	return pr.RepoPath, nil
 }
 
+// stackDir resolves the working directory stages that RUN terramate against
+// the request's pinned code must use: worktree checkout + the SINGLE target
+// stack subdir (see stackSubdir). Plan, apply and the reconciling-stage
+// inventory collection all run in this exact directory. The returned stage
+// names the collaborator that failed ("workspace" / "resolver") so failure
+// events keep their actor attribution.
+func (p *Pipeline) stackDir(ctx context.Context, req Request) (dir, stage string, err error) {
+	dir = workDir(req.ID)
+	if p.workspace != nil && req.PinnedCommit != nil && *req.PinnedCommit != "" {
+		var checkoutErr error
+		dir, checkoutErr = p.workspace.CheckoutCommit(ctx, req.ID, *req.PinnedCommit)
+		if checkoutErr != nil {
+			return "", "workspace", fmt.Errorf("checkout commit: %w", checkoutErr)
+		}
+	}
+	sub, subErr := p.stackSubdir(ctx, req)
+	if subErr != nil {
+		return "", "resolver", subErr
+	}
+	if sub != "" {
+		dir = filepath.Join(dir, filepath.FromSlash(sub))
+	}
+	return dir, "", nil
+}
+
 // runPlanning is the planning stage: terramate runs `terraform plan` in the
 // stack dir. On success -> plan_ready; on failure -> failed_retryable.
 func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
@@ -437,23 +494,13 @@ func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
 // failed_retryable; on permanent failure -> failed_terminal; on interruption
 // (context cancel / executor heartbeat loss) -> waiting_manual.
 func (p *Pipeline) runApplying(ctx context.Context, req Request) error {
-	// W7-B: checkout the pinned commit (same dir as planning).
-	dir := workDir(req.ID)
-	if p.workspace != nil && req.PinnedCommit != nil && *req.PinnedCommit != "" {
-		var err error
-		dir, err = p.workspace.CheckoutCommit(ctx, req.ID, *req.PinnedCommit)
-		if err != nil {
-			return p.fail(ctx, req, ApplyTransientFailEvent, "workspace", fmt.Errorf("checkout commit: %w", err))
-		}
-	}
-	// Scope execution to the single target stack (see stackSubdir) —
-	// terramate run from the request root would re-apply EVERY stack.
-	sub, err := p.stackSubdir(ctx, req)
+	// W7-B: checkout the pinned commit + scope to the single target stack —
+	// the same directory the reconciling-stage inventory collection reuses
+	// (see stackDir). Terramate run from the request root would re-apply
+	// EVERY stack.
+	dir, stage, err := p.stackDir(ctx, req)
 	if err != nil {
-		return p.fail(ctx, req, ApplyTransientFailEvent, "resolver", err)
-	}
-	if sub != "" {
-		dir = filepath.Join(dir, filepath.FromSlash(sub))
+		return p.fail(ctx, req, ApplyTransientFailEvent, stage, err)
 	}
 	// W7-B: recover the planFile from the plan artifact store (the plan stage
 	// persisted it before the pending_approval wait). Empty = no plan stored
@@ -496,6 +543,66 @@ func (p *Pipeline) runApplying(ctx context.Context, req Request) error {
 		return err
 	}
 	return nil
+}
+
+// collectInventory is the reconciling-stage inventory collection (D48): after
+// RecordStack created the stacks row, gather the sanitized Terraform outputs +
+// resource list from the SAME directory the apply ran in and persist them with
+// the request that produced them (task 4.4). Best-effort by spec: a failure is
+// logged server-side AND written as one request_events row (NULL from/to — a
+// log row, not a fake state transition) but never changes the request outcome,
+// which still ends succeeded.
+func (p *Pipeline) collectInventory(ctx context.Context, req Request) {
+	if p.inventory == nil || p.inventoryRecorder == nil {
+		return // collection not wired — inventory columns stay NULL
+	}
+	dir, stage, err := p.stackDir(ctx, req)
+	if err != nil {
+		p.logInventoryFailure(ctx, req, fmt.Errorf("resolve stack dir (%s): %w", stage, err))
+		return
+	}
+	var pctx *terramate.PlanCtx
+	if p.planCtxRes != nil {
+		pctx, err = p.planCtxRes.ResolvePlanCtx(ctx, req)
+		if err != nil {
+			p.logInventoryFailure(ctx, req, fmt.Errorf("resolve plan ctx: %w", err))
+			return
+		}
+	}
+	inv, err := p.inventory.CollectInventory(ctx, dir, pctx)
+	if err != nil {
+		p.logInventoryFailure(ctx, req, err)
+		return
+	}
+	outputsJSON, err := json.Marshal(inv.Outputs)
+	if err != nil {
+		p.logInventoryFailure(ctx, req, fmt.Errorf("marshal outputs: %w", err))
+		return
+	}
+	resourcesJSON, err := json.Marshal(inv.Resources)
+	if err != nil {
+		p.logInventoryFailure(ctx, req, fmt.Errorf("marshal resources: %w", err))
+		return
+	}
+	if err := p.inventoryRecorder.RecordStackInventory(ctx, req, outputsJSON, resourcesJSON); err != nil {
+		p.logInventoryFailure(ctx, req, err)
+	}
+}
+
+// logInventoryFailure surfaces an inventory-collection failure without
+// changing the request outcome: a server log line (operators) plus one
+// request_events row with NULL from/to so the UI timeline shows WHY the
+// inventory is missing (spec delta "采集失败不改变结果").
+func (p *Pipeline) logInventoryFailure(ctx context.Context, req Request, cause error) {
+	log.Printf("[pipeline] request %d: inventory collection failed (stacks row keeps its previous inventory): %v", req.ID, cause)
+	if p.events != nil {
+		// Best-effort: the request already succeeded; an event-write failure
+		// must not mask that.
+		_ = p.events.LogEvent(ctx, req.ID, "", "", "pipeline", map[string]any{
+			"event": "inventory_collect_failed",
+			"error": cause.Error(),
+		})
+	}
 }
 
 // advance performs a single state transition end-to-end: compute the new
