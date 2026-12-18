@@ -43,5 +43,5 @@
 
 #### Scenario: 参数错误使用 SCHEMA_INVALID
 
-- **WHEN** RegisterModule 或 ListGitRefs 收到无法解析的 ID、缺失的必填字段
+- **WHEN** RegisterModule、ListGitRefs、AddModuleDependencies、GetModule 或 DeprecateModule 收到无法解析的 ID、缺失的必填字段
 - **THEN** 返回 SCHEMA_INVALID + invalid_argument

@@ -44,7 +44,7 @@
 - **理由**：资源清单存在元数据库里，任何密钥都不应该出现在那里。
 
 ### D50 — 契约只做字段追加
-- **决策**：`Stack` 消息追加 `outputs`（`repeated StackOutput`）、`resources`（`repeated StackResource`）、`last_request_id`。不新增 RPC。数据随 `LifecycleService.ListStacks`（Server 层）一次返回。
+- **决策**：`Stack` 消息追加 `outputs`（`repeated StackOutput`）、`resources`（`repeated StackResource`）、`last_request_id`、`inventory_captured_at`（界面据此区分"暂无"与"已采集"）。不新增 RPC。数据随 `LifecycleService.ListStacks`（Server 层）一次返回。既有字段 `created_at` / `updated_at` 此前 `ListStacks` 没有填，本次一并填上，资源清单的"部署于"列才有值。
 - **备选**：新增 `GetStack` / `ListStackResources` RPC——多出请求和权限面，清单页一次取够即可。
 
 ### D51 — 敏感变量：Git 只留声明，运行期注入
@@ -88,7 +88,7 @@
 
 ## 05-迁移与回滚
 
-- 新增 goose 迁移：`stacks` 追加 `outputs_json`（默认 `{}`）、`resources_json`（默认 `[]`）、`inventory_captured_at`、`last_request_id`（可空）；down 删列。
+- 新增 goose 迁移：`stacks` 追加 `outputs_json`、`resources_json`、`inventory_captured_at`、`last_request_id`，四列均可空、无默认值，接口把 NULL 当作"未采集"；down 删列。
 - 代码回滚后新增列闲置，无害。
 - 既有栈的新增列为空，界面显示"暂无（部署于旧版本）"；下一次 apply 后补齐。
 - 新增 goose 迁移清洗存量：已有工单的 `form_values_json` 与 `resolved_params_json` 里，属于敏感变量的明文值替换为占位 `<scrubbed>`，按各自模块契约的 `sensitive` 标记判定。这些工单的敏感值不可恢复，重试时需重新申请。开发库里受影响的只有 9 条失败的 ECS 测试工单。

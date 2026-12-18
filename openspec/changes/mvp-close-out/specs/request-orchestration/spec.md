@@ -44,7 +44,7 @@ reconciling 阶段 MUST 在 apply 成功后采集 Terraform 输出与资源清�
 
 ### Requirement: 重复申请防护
 
-平台 MUST 在 CreateRequest 落库前检查目标是否重复：同一 (catalog_item, env, team) 已存在资源栈，或已存在非终态工单时，MUST 拒绝并返回 STATE_CONFLICT + failed_precondition，消息指明已存在的资源栈或进行中的工单。幂等重放（同一身份、同一目录项、同一表单）MUST 优先于该检查。
+平台 MUST 在 CreateRequest 落库前检查目标是否重复：同一目标——(catalog_item, env, tenant, team) 四元组，即同一资源栈路径——已存在资源栈，或已存在非终态工单时，MUST 拒绝并返回 STATE_CONFLICT + failed_precondition，消息指明已存在的资源栈或进行中的工单。幂等重放（同一身份、同一目录项、同一表单）MUST 优先于该检查。
 
 #### Scenario: 已有资源栈时拒绝
 

@@ -6,6 +6,7 @@
 - [x] 1.4 测试：错误映射纯函数的表驱动用例（`go test ./api/connect/...`）
 - [x] 1.5 实现：`DeprecateModule` 不再吞掉加载依赖的错误；Go 注释去中文；`suggest_test.go`、`validate_deps_test.go` 改为表驱动 + `t.Run` + testify
 - [x] 1.6 测试：`go test ./core/registry/... ./api/connect/...`
+- [x] 1.7 实现：`GetModule` / `DeprecateModule` 的 ID 解析错误改用 SCHEMA_INVALID（两轴评审发现；测试与实现同一提交）
 
 ## 02-申请生命周期缺陷清零
 
@@ -17,12 +18,12 @@
 
 ## 03-重复申请防护
 
-- [x] 3.1 实现：`CreateRequest` 在幂等重放之后、落库之前检查同（目录项、环境、团队）的资源栈与非终态工单，命中返回 STATE_CONFLICT + failed_precondition（`server/api/connect/lifecycle.go`、`server/data/repo`）
+- [x] 3.1 实现：`CreateRequest` 在幂等重放之后、落库之前检查同（目录项、环境、租户、团队）的资源栈与非终态工单，命中返回 STATE_CONFLICT + failed_precondition（`server/api/connect/lifecycle.go`、`server/data/repo`）
 - [x] 3.2 测试：判定纯函数的表驱动用例；仓储查询的数据库测试（CI 执行，无 Docker 时 `t.Skip`）
 
 ## 04-资源可见性
 
-- [x] 4.1 迁移：`stacks` 追加 `outputs_json`、`resources_json`、`inventory_captured_at`、`last_request_id`（可空或带默认，可回滚）
+- [x] 4.1 迁移：`stacks` 追加 `outputs_json`、`resources_json`、`inventory_captured_at`、`last_request_id`（均可空、无默认值，可回滚）
 - [x] 4.2 实现：`terramate.ParseTerraformOutputs`、`ParseTerraformState` 纯函数（输出打码、属性白名单）与 `PlanApplyRunner.CollectInventory`（`server/core/terramate`）
 - [x] 4.3 测试：解析纯函数的表驱动用例（含 sensitive 输出、`password` 与 `private_key` 属性被丢弃）；`CollectInventory` 用 fake Adapter（`go test ./core/terramate/...`）
 - [x] 4.4 实现：reconciling 阶段调用采集并写入 stacks，记录最近工单；失败记事件、不改变结果（`server/core/orchestrator`、`server/data/repo`）
@@ -30,6 +31,7 @@
 - [x] 4.6 实现：`Stack` 追加 `outputs`、`resources`、`last_request_id` 并 `buf generate`；`ListStacks`、`ListUpstreamStacks` 填充新字段
 - [x] 4.7 实现：资源清单详情抽屉（输出值、资源清单、最近工单、commit；未采集时显示"暂无"）
 - [ ] 4.8 测试：清单展示纯函数的 vitest 用例；界面核对与接口数据一致
+- [x] 4.9 实现：界面核对发现的两处缺陷——资源清单状态列恒为"未知"（前端把已归一的状态键又转换了一次）、"部署于"列恒为空（`ListStacks` 没填 `created_at` / `updated_at`，前端行映射也没带时间戳）（测试与实现同一提交）
 
 ## 05-工程卫生与前端缺陷
 
@@ -41,6 +43,7 @@
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 - [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`；测试与实现同一提交）
 - [x] 5.7 实现：状态后端模板改用 `endpoints` 映射，去除 Terraform 的弃用告警（`server/core/codegen/templates`；测试与实现同一提交）
+- [x] 5.8 测试：`ProviderSet` 必须登记本包全部 handler 构造器（补 5.3 所在提交缺的复现测试；两轴评审发现）
 
 ## 06-敏感输入保护
 

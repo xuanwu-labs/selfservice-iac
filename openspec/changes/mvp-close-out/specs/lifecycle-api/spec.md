@@ -4,7 +4,7 @@
 
 平台 MUST 在 `server/api/connect/lifecycle.go` 实现 LifecycleService handler（proto 已定义）。handler 是薄包装：每个 RPC（CreateRequest / GetRequest / ListRequests / CancelRequest / StartPlan / StartApply / ApproveRequest / RejectRequest）注入 Pipeline（orchestrator W2-06）+ ApprovalEngine + RequestRepo，只做 proto↔Go 转换 + 鉴权透传，业务逻辑下沉 orchestrator。CreateRequest 同步建单（状态 `submitted`）后异步推进（调 Pipeline.Execute）。
 
-handler 返回给客户端的错误消息 MUST 经过本机路径脱敏，服务端日志保留原文。CreateRequest MUST 执行重复申请防护（见 request-orchestration）。ListStacks 与 ListUpstreamStacks 返回的每个 Stack MUST 携带输出、资源清单和最近一次工单 ID；尚未采集时这些字段为空。
+handler 返回给客户端的错误消息 MUST 经过本机路径脱敏，服务端日志保留原文。CreateRequest MUST 执行重复申请防护（见 request-orchestration）。ListStacks 与 ListUpstreamStacks 返回的每个 Stack MUST 携带输出、资源清单和最近一次工单 ID；尚未采集时这些字段为空。ListStacks 返回的 Stack 还 MUST 填上 `created_at` / `updated_at`（RFC3339），资源清单的"部署于"列取自 `created_at`。
 
 #### Scenario: CreateRequest 同步建单触发 pipeline
 
@@ -36,6 +36,7 @@ handler 返回给客户端的错误消息 MUST 经过本机路径脱敏，服务
 
 - **WHEN** 已部署栈的输出与资源清单已采集
 - **THEN** ListStacks 返回的对应 Stack 带有 outputs、resources 与 last_request_id
+- **AND** `created_at` / `updated_at` 为该栈的创建时间与最近更新时间（RFC3339）
 
 ## ADDED Requirements
 
