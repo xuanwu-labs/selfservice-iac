@@ -1,74 +1,121 @@
 package registry
 
+// Table-driven tests for SuggestDependencies (pure matcher): name-match
+// suggestions, default-var handling, declared/self exclusion, no-match, and
+// deterministic disambiguation when several upstreams expose the same key.
+
 import (
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestSuggestDependencies_NameMatch(t *testing.T) {
-	vars := []ContractVariable{
-		{Name: "vpc_id", Type: "string", Required: true},
-		{Name: "cidr", Type: "string", Default: "172.31.0.0/16"},
+func TestSuggestDependencies(t *testing.T) {
+	suggestedDescription := "注册时按变量名与上游输出同名匹配的自动建议，请确认后保存"
+
+	tests := []struct {
+		name       string
+		selfModule string
+		vars       []ContractVariable
+		declared   map[string]bool
+		upstreams  []UpstreamOutput
+		want       []ModuleDependencyInput
+	}{
+		{
+			name:       "name match suggests the upstream dependency",
+			selfModule: "vswitch",
+			vars: []ContractVariable{
+				{Name: "vpc_id", Type: "string", Required: true},
+				{Name: "cidr", Type: "string", Default: "172.31.0.0/16"},
+			},
+			upstreams: []UpstreamOutput{
+				{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"},
+			},
+			want: []ModuleDependencyInput{{
+				VariableName:    "vpc_id",
+				DependsOnLayer:  "global",
+				DependsOnModule: "vpc",
+				OutputKey:       "vpc_id",
+				Required:        true,
+				Description:     suggestedDescription,
+			}},
+		},
+		{
+			name:       "default-valued var is suggested but not required",
+			selfModule: "vswitch",
+			vars:       []ContractVariable{{Name: "vpc_id", Type: "string", Default: ""}},
+			upstreams: []UpstreamOutput{
+				{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"},
+			},
+			want: []ModuleDependencyInput{{
+				VariableName:    "vpc_id",
+				DependsOnLayer:  "global",
+				DependsOnModule: "vpc",
+				OutputKey:       "vpc_id",
+				Required:        false,
+				Description:     suggestedDescription,
+			}},
+		},
+		{
+			name:       "already declared vars and self outputs are skipped",
+			selfModule: "vswitch",
+			vars: []ContractVariable{
+				{Name: "vpc_id", Required: true},
+				{Name: "vswitch_id", Required: true},
+			},
+			declared: map[string]bool{"vpc_id": true},
+			upstreams: []UpstreamOutput{
+				{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"},
+				{ModuleName: "vswitch", Layer: "global", OutputKey: "vswitch_id"},
+			},
+			want: []ModuleDependencyInput{},
+		},
+		{
+			name:       "no matching upstream output yields no suggestions",
+			selfModule: "vpc",
+			vars:       []ContractVariable{{Name: "cidr", Required: true}},
+			upstreams: []UpstreamOutput{
+				{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"},
+			},
+			want: []ModuleDependencyInput{},
+		},
 	}
-	upstreams := []UpstreamOutput{
-		{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"},
-	}
-	got := SuggestDependencies("vswitch", vars, nil, upstreams)
-	want := []ModuleDependencyInput{
-		{VariableName: "vpc_id", DependsOnLayer: "global", DependsOnModule: "vpc", OutputKey: "vpc_id", Required: true,
-			Description: "注册时按变量名与上游输出同名匹配的自动建议，请确认后保存"},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %+v want %+v", got, want)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := SuggestDependencies(tt.selfModule, tt.vars, tt.declared, tt.upstreams)
+			require.Len(t, got, len(tt.want))
+			for i := range tt.want {
+				assert.Equal(t, tt.want[i].VariableName, got[i].VariableName)
+				assert.Equal(t, tt.want[i].DependsOnModule, got[i].DependsOnModule)
+				assert.Equal(t, tt.want[i].DependsOnLayer, got[i].DependsOnLayer)
+				assert.Equal(t, tt.want[i].OutputKey, got[i].OutputKey)
+				assert.Equal(t, tt.want[i].Required, got[i].Required)
+				assert.Equal(t, tt.want[i].Description, got[i].Description)
+			}
+		})
 	}
 }
 
-func TestSuggestDependencies_DefaultVarNotRequired(t *testing.T) {
-	vars := []ContractVariable{{Name: "vpc_id", Type: "string", Default: ""}}
-	got := SuggestDependencies("vswitch", vars, nil, []UpstreamOutput{{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"}})
-	if len(got) != 1 || got[0].Required {
-		t.Fatalf("default-valued var must not be required: %+v", got)
-	}
-}
-
-func TestSuggestDependencies_SkipsDeclaredAndSelf(t *testing.T) {
-	vars := []ContractVariable{
-		{Name: "vpc_id", Required: true},
-		{Name: "vswitch_id", Required: true},
-	}
-	declared := map[string]bool{"vpc_id": true}
-	upstreams := []UpstreamOutput{
-		{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"},
-		{ModuleName: "vswitch", Layer: "global", OutputKey: "vswitch_id"},
-	}
-	got := SuggestDependencies("vswitch", vars, declared, upstreams)
-	if len(got) != 0 {
-		t.Fatalf("declared var and self-module output must be skipped: %+v", got)
-	}
-}
-
-func TestSuggestDependencies_NoMatch(t *testing.T) {
-	got := SuggestDependencies("vpc", []ContractVariable{{Name: "cidr", Required: true}}, nil,
-		[]UpstreamOutput{{ModuleName: "vpc", Layer: "global", OutputKey: "vpc_id"}})
-	if len(got) != 0 {
-		t.Fatalf("expected no suggestions, got %+v", got)
-	}
-}
-
-func TestSuggestDependencies_AmbiguousPicksDeterministic(t *testing.T) {
+func TestSuggestDependencies_AmbiguousOutputPicksAlphabeticallyFirst(t *testing.T) {
 	vars := []ContractVariable{{Name: "vpc_id", Required: true}}
 	upstreams := []UpstreamOutput{
 		{ModuleName: "zeta-vpc", Layer: "global", OutputKey: "vpc_id"},
 		{ModuleName: "alpha-vpc", Layer: "global", OutputKey: "vpc_id"},
 	}
-	got := SuggestDependencies("ecs", vars, nil, upstreams)
-	if len(got) != 1 || got[0].DependsOnModule != "alpha-vpc" {
-		t.Fatalf("ambiguous output must pick alphabetically-first module deterministically: %+v", got)
-	}
-	// Same input, same order of result regardless of slice order.
-	upstreams2 := []UpstreamOutput{upstreams[1], upstreams[0]}
-	got2 := SuggestDependencies("ecs", vars, nil, upstreams2)
-	if !reflect.DeepEqual(got, got2) {
-		t.Fatalf("suggestions must be deterministic: %+v vs %+v", got, got2)
-	}
+
+	t.Run("ambiguous output picks the alphabetically-first module", func(t *testing.T) {
+		got := SuggestDependencies("ecs", vars, nil, upstreams)
+		require.Len(t, got, 1)
+		assert.Equal(t, "alpha-vpc", got[0].DependsOnModule)
+	})
+
+	t.Run("same inputs in any order yield identical suggestions", func(t *testing.T) {
+		got := SuggestDependencies("ecs", vars, nil, upstreams)
+		gotReordered := SuggestDependencies("ecs", vars, nil, []UpstreamOutput{upstreams[1], upstreams[0]})
+		assert.True(t, reflect.DeepEqual(got, gotReordered),
+			"suggestions must be deterministic: %+v vs %+v", got, gotReordered)
+	})
 }

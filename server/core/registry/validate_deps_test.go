@@ -1,8 +1,15 @@
 package registry
 
+// Table-driven tests for ValidateDependencyDeclarations (pure governance
+// function): valid declarations pass; unknown variables, self-references,
+// unknown upstream modules and unknown output keys are each rejected with a
+// reason naming the offending element.
+
 import (
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func selfVars() []ContractVariable {
@@ -18,47 +25,80 @@ func upstreams() []UpstreamOutput {
 	}
 }
 
-func TestValidateDependencyDeclarations_AcceptsValid(t *testing.T) {
-	errs := ValidateDependencyDeclarations(
-		selfVars(), upstreams(), "vswitch",
-		[]ModuleDependencyInput{{VariableName: "vpc_id", DependsOnModule: "vpc", OutputKey: "vpc_id", Required: true}})
-	if len(errs) != 0 {
-		t.Fatalf("valid declaration rejected: %v", errs)
+func TestValidateDependencyDeclarations(t *testing.T) {
+	tests := []struct {
+		name        string
+		selfModule  string
+		deps        []ModuleDependencyInput
+		wantErrs    int
+		wantPresent string // substring the first rejection must name ("" = must pass)
+	}{
+		{
+			name:       "accepts a valid declaration",
+			selfModule: "vswitch",
+			deps: []ModuleDependencyInput{{
+				VariableName:    "vpc_id",
+				DependsOnModule: "vpc",
+				OutputKey:       "vpc_id",
+				Required:        true,
+			}},
+			wantErrs: 0,
+		},
+		{
+			name:       "rejects self reference",
+			selfModule: "vpc",
+			deps: []ModuleDependencyInput{{
+				VariableName:    "vpc_id",
+				DependsOnModule: "vpc",
+				OutputKey:       "vpc_id",
+			}},
+			wantErrs:    1,
+			wantPresent: "自引用",
+		},
+		{
+			name:       "rejects unknown variable",
+			selfModule: "vswitch",
+			deps: []ModuleDependencyInput{{
+				VariableName:    "not_a_var",
+				DependsOnModule: "vpc",
+				OutputKey:       "vpc_id",
+			}},
+			wantErrs:    1,
+			wantPresent: "not_a_var",
+		},
+		{
+			name:       "rejects unknown upstream module",
+			selfModule: "vswitch",
+			deps: []ModuleDependencyInput{{
+				VariableName:    "vpc_id",
+				DependsOnModule: "no-such-module",
+				OutputKey:       "vpc_id",
+			}},
+			wantErrs:    1,
+			wantPresent: "no-such-module",
+		},
+		{
+			name:       "rejects unknown output key",
+			selfModule: "vswitch",
+			deps: []ModuleDependencyInput{{
+				VariableName:    "vpc_id",
+				DependsOnModule: "vpc",
+				OutputKey:       "no_such_output",
+			}},
+			wantErrs:    1,
+			wantPresent: "no_such_output",
+		},
 	}
-}
 
-func TestValidateDependencyDeclarations_RejectsSelfReference(t *testing.T) {
-	errs := ValidateDependencyDeclarations(
-		selfVars(), upstreams(), "vpc",
-		[]ModuleDependencyInput{{VariableName: "vpc_id", DependsOnModule: "vpc", OutputKey: "vpc_id"}})
-	if len(errs) == 0 || !strings.Contains(errs[0].Error(), "自引用") {
-		t.Fatalf("self-reference must be rejected with 自引用 message: %v", errs)
-	}
-}
-
-func TestValidateDependencyDeclarations_RejectsUnknownVariable(t *testing.T) {
-	errs := ValidateDependencyDeclarations(
-		selfVars(), upstreams(), "vswitch",
-		[]ModuleDependencyInput{{VariableName: "not_a_var", DependsOnModule: "vpc", OutputKey: "vpc_id"}})
-	if len(errs) == 0 || !strings.Contains(errs[0].Error(), "not_a_var") {
-		t.Fatalf("unknown variable must be rejected naming it: %v", errs)
-	}
-}
-
-func TestValidateDependencyDeclarations_RejectsUnknownUpstreamModule(t *testing.T) {
-	errs := ValidateDependencyDeclarations(
-		selfVars(), upstreams(), "vswitch",
-		[]ModuleDependencyInput{{VariableName: "vpc_id", DependsOnModule: "no-such-module", OutputKey: "vpc_id"}})
-	if len(errs) == 0 || !strings.Contains(errs[0].Error(), "no-such-module") {
-		t.Fatalf("unknown upstream module must be rejected naming it: %v", errs)
-	}
-}
-
-func TestValidateDependencyDeclarations_RejectsUnknownOutputKey(t *testing.T) {
-	errs := ValidateDependencyDeclarations(
-		selfVars(), upstreams(), "vswitch",
-		[]ModuleDependencyInput{{VariableName: "vpc_id", DependsOnModule: "vpc", OutputKey: "no_such_output"}})
-	if len(errs) == 0 || !strings.Contains(errs[0].Error(), "no_such_output") {
-		t.Fatalf("unknown output key must be rejected naming it: %v", errs)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			errs := ValidateDependencyDeclarations(selfVars(), upstreams(), tt.selfModule, tt.deps)
+			require.Len(t, errs, tt.wantErrs)
+			if tt.wantPresent != "" {
+				require.NotEmpty(t, errs)
+				assert.Contains(t, errs[0].Error(), tt.wantPresent,
+					"rejection must name the offending element")
+			}
+		})
 	}
 }
