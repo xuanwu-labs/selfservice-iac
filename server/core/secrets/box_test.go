@@ -3,7 +3,6 @@ package secrets
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"os"
 	"strings"
 	"testing"
 
@@ -23,22 +22,15 @@ func newTestBox(t *testing.T) *Box {
 }
 
 // secondBoxWithDifferentKey builds a Box whose store uses a DIFFERENT key —
-// used to prove sealed values do not decrypt under the wrong key.
+// used to prove sealed values do not decrypt under the wrong key. t.Setenv
+// swaps the key env var and restores the previous value on cleanup.
 func secondBoxWithDifferentKey(t *testing.T) *Box {
 	t.Helper()
 	key := make([]byte, keyLen)
 	if _, err := rand.Read(key); err != nil {
 		t.Fatalf("rand key: %v", err)
 	}
-	prev, hadPrev := os.LookupEnv(envSecretKey)
-	os.Setenv(envSecretKey, base64.StdEncoding.EncodeToString(key))
-	t.Cleanup(func() {
-		if hadPrev {
-			os.Setenv(envSecretKey, prev)
-		} else {
-			os.Unsetenv(envSecretKey)
-		}
-	})
+	t.Setenv(envSecretKey, base64.StdEncoding.EncodeToString(key))
 	s, err := NewSecretStore(zap.NewNop(), false)
 	if err != nil {
 		t.Fatalf("NewSecretStore: %v", err)
