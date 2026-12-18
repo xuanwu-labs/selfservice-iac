@@ -122,3 +122,16 @@ func applyInventoryColumns(
 		stack.LastRequestId = strconv.FormatInt(*lastRequestID, 10)
 	}
 }
+
+// applyStackTimes carries the stacks row timestamps into created_at /
+// updated_at as RFC3339 (same convention as inventory_captured_at). The zero
+// time leaves its field empty: ListUpstreamStacks does not select the columns,
+// so its candidates carry none.
+func applyStackTimes(stack *lifecyclev1.Stack, createdAt, updatedAt time.Time) {
+	if !createdAt.IsZero() {
+		stack.CreatedAt = createdAt.Format(time.RFC3339)
+	}
+	if !updatedAt.IsZero() {
+		stack.UpdatedAt = updatedAt.Format(time.RFC3339)
+	}
+}

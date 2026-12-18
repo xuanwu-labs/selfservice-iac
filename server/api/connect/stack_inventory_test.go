@@ -193,3 +193,24 @@ func TestApplyInventoryColumns(t *testing.T) {
 		assert.Equal(t, "2026-12-19T08:30:00Z", stack.InventoryCapturedAt, "scalars must survive a bad section")
 	})
 }
+
+// ListStacks scanned created_at / updated_at and then dropped them, so the
+// resource inventory's "deployed at" column stayed empty for every stack.
+func TestApplyStackTimes(t *testing.T) {
+	created := time.Date(2026, 12, 19, 4, 6, 11, 0, time.FixedZone("CST", 8*3600))
+	updated := created.Add(3 * time.Minute)
+
+	t.Run("row timestamps are carried as RFC3339", func(t *testing.T) {
+		stack := &lifecyclev1.Stack{Id: "1"}
+		applyStackTimes(stack, created, updated)
+		assert.Equal(t, "2026-12-19T04:06:11+08:00", stack.CreatedAt)
+		assert.Equal(t, "2026-12-19T04:09:11+08:00", stack.UpdatedAt)
+	})
+
+	t.Run("a zero time leaves the field empty", func(t *testing.T) {
+		stack := &lifecyclev1.Stack{Id: "2"}
+		applyStackTimes(stack, time.Time{}, time.Time{})
+		assert.Empty(t, stack.CreatedAt)
+		assert.Empty(t, stack.UpdatedAt)
+	})
+}

@@ -1081,9 +1081,6 @@ func (h *LifecycleHandler) ListStacks(
 			capturedAt                 *time.Time
 			lastRequestID              *int64
 		)
-		_ = ownerTeamID
-		_ = createdAt
-		_ = updatedAt
 		if err := rows.Scan(&id, &stackID, &catalogItemID, &spaceID, &layer, &component, &envID,
 			&tenantID, &ownerTeamID, &repoPath, &stateKey, &tagsJSON,
 			&stateBackendID, &pinnedCommit, &migrationStatus, &sunsetDeadline,
@@ -1118,6 +1115,9 @@ func (h *LifecycleHandler) ListStacks(
 		// Inventory fields (mvp-close-out 4.6): parse failures are logged and
 		// leave the section empty — the row must not vanish from the listing.
 		applyInventoryColumns(stack, outputsJSON, resourcesJSON, capturedAt, lastRequestID)
+		// created_at feeds the inventory's "deployed at" column: scanned but
+		// never carried, the column stayed empty for every stack.
+		applyStackTimes(stack, createdAt, updatedAt)
 		out = append(out, stack)
 	}
 	return connect.NewResponse(&lifecyclev1.ListStacksResponse{Stacks: out}), nil
