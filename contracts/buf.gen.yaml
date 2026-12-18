@@ -10,14 +10,18 @@ plugins:
     out: ../server/internal/proto
     opt:
       - paths=source_relative
-  # TypeScript message types → web/src/gen/ (W5 integration)
-  - remote: buf.build/bufbuild/es
+  # TypeScript message types → web/src/gen/ (W5 integration).
+  # Pinned: an unpinned remote plugin tracks the BSR latest, so a regeneration
+  # can silently bump the generator past the web runtime (@bufbuild/protobuf).
+  # Both pins are the versions that produced the checked-in stubs; bump a pin
+  # together with the runtime version in web/package.json.
+  - remote: buf.build/bufbuild/es:v2.14.0
     out: ../web/src/gen
     opt:
       - target=ts
       - import_extension=js
   # TypeScript Connect-ES service stubs → web/src/gen/ (W5 integration)
-  - remote: buf.build/connectrpc/es
+  - remote: buf.build/connectrpc/es:v1.6.1
     out: ../web/src/gen
     opt:
       - target=ts
