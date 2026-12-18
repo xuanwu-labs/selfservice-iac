@@ -50,12 +50,12 @@
 ### D51 — 敏感变量：Git 只留声明，运行期注入
 - **决策**：以模块契约的 `sensitive` 标记为唯一判据，贯穿四处。
   1. **落库**：`CreateRequest` 对敏感变量的输入值先密封再写入 `form_values_json`。密封值是带版本前缀的字符串 `secbox:v1:<base64>`，由 `core/secrets` 的 `Box` 用平台主密钥（`AETHER_SECRET_KEY`，与云凭据同一把）做 AES-GCM，附加认证数据绑定变量名。幂等用的 `form_hash` 仍按明文计算，幂等语义不变。
-  2. **生成**：codegen 对敏感变量不写字面值。模块参数写成 `password = var.password`，并在栈的根模块生成 `variable "password" { type = string, sensitive = true }`。是否提供过值不影响生成结果，确定性不变。`resolved_params_json` 的溯源快照里，敏感变量的值写固定占位 `<secret>`。
+  2. **生成**：codegen 对敏感变量不写字面值。模块参数写成 `password = var.password`，并在栈的根模块生成 `variable "password" { type = string, sensitive = true }`。根变量声明只带得出契约里的空串默认值（`default = ""`，未填写时 terraform 取模块自己的默认值）；契约默认值非空的敏感变量，codegen 拒绝生成——非空默认值等于把密钥写进了模块仓库。（不用 `default = null`：本地 terraform 实测，null 参数不会回退到模块默认值。）是否提供过值不影响生成结果，确定性不变。`resolved_params_json` 的溯源快照里，敏感变量的值写固定占位 `<secret>`。
   3. **执行**：`ResolvePlanCtx` 解封本工单的敏感值放进 `PlanCtx.SecretVars`，`PlanApplyRunner` 以 `TF_VAR_<name>` 注入子进程环境。plan、apply、destroy 三条路径共用 `buildEnv`，只实现一处。`PlanCtx` 不进日志，不进错误消息。
   4. **接口**：`GetRequest`、`ListRequests` 返回的表单值里，敏感变量一律为空串，界面显示"已隐藏"。
 - **理由**：`TF_VAR_` 是 Terraform 的原生机制，Git 里的代码可以直接 `terraform plan`；密文内嵌在工单里，不需要改表结构。
 - **备选**：按主设计 docs/06 §5.2 把 `__TM_SECRET_<NAME>__` 写进 HCL、执行前由执行器替换——执行前改写工作区文件会让工作区与 Git 不一致。把敏感值存进 `credentials` 表——要改表的 kind 约束和轮换语义，收益只是复用一张表。
-- **不做**：map 基数下按实例区分的敏感字段（codegen 遇到即报错；MVP 没有这种目录项）；敏感值的轮换，以及引用已有凭据而不是填写明文（Phase 2）。
+- **不做**：map 基数下按实例区分的敏感字段（codegen 遇到即报错；MVP 没有这种目录项）；敏感变量同时被上游依赖注入绑定（codegen 会去掉该依赖绑定，plan 阶段报缺值，不会静默用错值；MVP 没有这种目录项，语义 Phase 2 再定）；敏感值的轮换，以及引用已有凭据而不是填写明文（Phase 2）。
 
 ### D52 — 表单输入允许清单
 - **决策**：`CreateRequest` 只接受表单 schema（`form_schema_json`）里声明的键，以及平台自己合并的 `__upstream_*` 键；其余键返回 `SCHEMA_INVALID` + `invalid_argument`，消息列出多余的字段。规则是 `server/core/catalog` 里的纯函数，与必填校验 `MissingRequiredFields` 并列。表单 schema 解析失败时跳过这项校验并记日志，与必填校验的既有行为一致。
@@ -107,8 +107,10 @@
 
 - [采集延长 reconciling 时长] → 两个命令各设超时；失败不阻塞结果。
 - [敏感信息入库] → D49 脱敏；测试覆盖 sensitive 输出与 `password`、`private_key` 属性被丢弃。
-- [存量清洗不可逆] → 只改敏感键；迁移前先按同样条件计数核对。受影响的全是测试工单。
+- [存量清洗不可逆] → 只改敏感键；迁移前先按同样条件计数核对。开发库实际清洗 6 条失败的 ECS 测试工单（迁移 025 已执行）。迁移的第一版把契约对象当数组遍历，会静默一行都不清洗；已改为读取 `variables` 键并在真实数据副本上验证，另有数据库回归测试。
 - [敏感值经环境变量进入子进程] → 与云凭据走同一条 `buildEnv` 路径，子进程结束即消失；`PlanCtx` 的格式化输出不包含 `SecretVars`。Terraform 对 `sensitive` 变量的值在 plan / apply 输出里打码。
+- [`wire_gen.go` 手工维护] → wire 无法生成（见任务 5.3a）。目前手工写入的装配有三处：W17 销毁协作者、D48 清单采集、D51 密封盒（`secrets.NewBox` 与两处 `SetSecretBox`）。重新生成 `wire_gen.go` 会静默丢掉它们，解除 wire 阻碍时必须一并核对。
+- [6.10 的真实云验证受同一账号阻断] → 平台侧已用一条带密码的 ECS 工单走完 plan 与 apply 两段：生成的 `main.tf` 只有 `var.password`，`form_values_json` 是密封值，溯源快照是 `<secret>`，`GetRequest` / `ListRequests` 返回空串，服务日志、事件表、执行仓库本地与 Gitea 全历史 0 处明文。apply 在云侧被 `InvalidAccountStatus.NotEnoughBalance` 拒绝，实例创建后的核对待账号恢复。
 - [允许清单误伤既有调用方] → 只拦表单 schema 之外的键；前端提交的就是 schema 内的字段加 `__upstream_*`，不受影响。
 - [模块用"默认空串 + validation"表达必填] → 修正模块写法之前，这类字段不会被提前拦截；提交后由 terraform 在 plan 阶段报出校验错误，损失约 20 秒和一次失败工单。
 - [重复拦截误伤] → 只拦"已有栈"与"进行中工单"；失败、取消、拒绝的不拦；幂等重放优先。
