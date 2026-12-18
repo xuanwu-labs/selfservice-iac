@@ -6,6 +6,7 @@ import {
   catalogStatusLabels,
   catalogStatusToKey,
   migrationStatusLabels,
+  migrationStatusTag,
   migrationStatusToKey,
   moduleStatusLabels,
   moduleStatusToKey,
@@ -62,5 +63,19 @@ describe('module / approval / migration status', () => {
     const key = migrationStatusToKey(1)
     expect(key).toBe('STABLE')
     expect(migrationStatusLabels[key]).toBe('稳定')
+  })
+
+  it('a status api.ts already normalized is labelled, not converted again', () => {
+    // The stack table receives the short key from api.ts; migrationStatusToKey
+    // only reads numbers, so converting it a second time turned every
+    // deployed stack into 未知.
+    expect(migrationStatusTag('STABLE')).toEqual({ key: 'STABLE', label: '稳定', color: 'success' })
+    expect(migrationStatusTag('DEPRECATED')).toEqual({ key: 'DEPRECATED', label: '已废弃', color: 'error' })
+    expect(migrationStatusTag('MIGRATION_PENDING').label).toBe('待迁移')
+  })
+
+  it('an empty or unknown migration status renders as 未知 with the warning color', () => {
+    expect(migrationStatusTag('')).toEqual({ key: 'UNKNOWN', label: '未知', color: 'warning' })
+    expect(migrationStatusTag('SOMETHING_NEW')).toEqual({ key: 'UNKNOWN', label: '未知', color: 'warning' })
   })
 })

@@ -6,7 +6,7 @@
 // high-risk confirmation.
 
 import { destroyStack, listStacks, listTeams } from '../api'
-import { migrationStatusLabels, migrationStatusToKey } from '../enums'
+import { migrationStatusTag } from '../enums'
 import { stackInventoryDetail } from '../stackInventory'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -150,10 +150,9 @@ export default function LayerCatalogPage() {
       dataIndex: 'migrationStatus',
       key: 'migrationStatus',
       width: 100,
-      render: (s) => {
-        const key = migrationStatusToKey(s)
-        const color = key === 'STABLE' ? 'success' : key === 'DEPRECATED' ? 'error' : 'warning'
-        return <Tag color={color}>{migrationStatusLabels[key] ?? String(s)}</Tag>
+      render: (s: string) => {
+        const { label, color } = migrationStatusTag(s)
+        return <Tag color={color}>{label}</Tag>
       },
     },
     {

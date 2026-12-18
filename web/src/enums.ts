@@ -74,5 +74,17 @@ export const migrationStatusLabels: Record<string, string> = {
   UNKNOWN: '未知',
 }
 
+/**
+ * What the stack tables render for a Stack's migration status. api.ts hands
+ * the page the short key ("STABLE"), so it must be labelled directly:
+ * migrationStatusToKey only reads numbers, and converting the key a second
+ * time turned every deployed stack into 未知.
+ */
+export function migrationStatusTag(status: string): { key: string; label: string; color: string } {
+  const key = migrationStatusLabels[status] ? status : 'UNKNOWN'
+  const color = key === 'STABLE' ? 'success' : key === 'DEPRECATED' ? 'error' : 'warning'
+  return { key, label: migrationStatusLabels[key], color }
+}
+
 /** Items that must not be requestable anymore. */
 export const nonRequestableCatalogStatuses = new Set(['DEPRECATED', 'ARCHIVED', 'BLOCKED'])
