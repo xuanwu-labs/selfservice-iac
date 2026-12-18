@@ -72,10 +72,12 @@ func TestGenerateFormSchema_EmptyInjectedSetHidesNothing(t *testing.T) {
 	}
 }
 
-// Sensitive stays hidden regardless of the injected set (rule 1 unchanged).
-func TestGenerateFormSchema_SensitiveAlwaysHidden(t *testing.T) {
+// Sensitive COMPLEX types stay hidden regardless of the injected set, and an
+// injected sensitive string is hidden too (the password-exposure rule lives in
+// formgen_sensitive_test.go; this pins the hide-side of the rule).
+func TestGenerateFormSchema_SensitiveHiddenCases(t *testing.T) {
 	c := contractWith(
-		registry.ContractVariable{Name: "password", Type: "string", Required: true, Sensitive: true},
+		registry.ContractVariable{Name: "secret_map", Type: "map(string)", Sensitive: true},
 	)
 	raw, err := GenerateFormSchema(c, nil)
 	if err != nil {
@@ -88,7 +90,7 @@ func TestGenerateFormSchema_SensitiveAlwaysHidden(t *testing.T) {
 		Properties map[string]json.RawMessage `json:"properties"`
 	}
 	_ = json.Unmarshal(raw, &schema)
-	if _, ok := schema.Properties["password"]; ok {
-		t.Error("sensitive variable must never be user-visible")
+	if _, ok := schema.Properties["secret_map"]; ok {
+		t.Error("complex sensitive variable must never be user-visible")
 	}
 }

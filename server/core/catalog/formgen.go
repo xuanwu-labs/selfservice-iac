@@ -2,10 +2,12 @@
 // (catalog_items.form_schema_json) from a registry.Contract (W1-03 D3).
 //
 // The contract captures every scalar variable of a module. The form schema
-// crops that down to ONLY what an end user (requester) should see: secrets and
-// platform-inferable identifiers are hidden, required fields are surfaced (and
-// enforced via the `required` array), and optional fields with a scalar default
-// are exposed as pre-filled defaults the user can override.
+// crops that down to ONLY what an end user (requester) should see:
+// platform-injected identifiers are hidden, sensitive scalar strings are
+// exposed as password fields (no default; D51 — CreateRequest seals them),
+// required fields are surfaced (and enforced via the `required` array), and
+// optional fields with a scalar default are exposed as pre-filled defaults
+// the user can override.
 //
 // The output is a Draft 2020-12 JSON Schema document; it is re-checked at
 // publish time by the D40 Validator (validator.go) before being persisted.
@@ -38,8 +40,16 @@ import (
 // be unsatisfiable (hidden from the form AND never injected).
 //
 // Cropping rules (applied in order, first match wins):
-//  1. HIDE if Sensitive=true   — runtime injection (secrets), never user-facing.
-//  2. HIDE if in injectedVars  — platform-injected via module_dependencies.
+//  1. HIDE if in injectedVars  — platform-injected via module_dependencies
+//     (wins over everything, sensitive included: an injected secret is never
+//     user-facing).
+//  2. SENSITIVE (D51): a sensitive variable is user-FILLABLE only as a
+//     password field, only when it is a scalar string: property carries
+//     {"type":"string","writeOnly":true,"ui:widget":"password"} and NO
+//     default (the value must arrive fresh from the user; CreateRequest seals
+//     it before persisting). Required sensitive strings join `required`.
+//     Sensitive variables of any other (complex) type are HIDDEN — they
+//     cannot render as a password input and must not leak as literals.
 //  3. EXPOSE if Required=true  — added to `properties` AND `required`.
 //  4. EXPOSE if Required=false with a scalar Default — added to `properties`
 //     with that `default` (user may override).
@@ -64,12 +74,31 @@ func GenerateFormSchema(contract *registry.Contract, injectedVars []string) (jso
 	var required []string
 
 	for _, v := range contract.Variables {
-		// Rule 1: secrets are never user-facing.
-		if v.Sensitive {
+		// Rule 1: platform-injected identifiers (module_dependencies) —
+		// never user-facing, sensitive or not.
+		if _, ok := injected[strings.ToLower(strings.TrimSpace(v.Name))]; ok {
 			continue
 		}
-		// Rule 2: platform-injected identifiers (module_dependencies).
-		if _, ok := injected[strings.ToLower(strings.TrimSpace(v.Name))]; ok {
+
+		// Rule 2 (D51): sensitive variables. Expose scalar strings as
+		// password fields (no default — secrets must be freshly entered);
+		// hide everything else.
+		if v.Sensitive {
+			if strings.TrimSpace(v.Type) != "string" {
+				continue
+			}
+			prop := map[string]any{
+				"type":      "string",
+				"writeOnly": true,
+				"ui:widget": "password",
+			}
+			if v.Description != "" {
+				prop["description"] = v.Description
+			}
+			properties[v.Name] = prop
+			if v.Required {
+				required = append(required, v.Name)
+			}
 			continue
 		}
 
