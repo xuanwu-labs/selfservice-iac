@@ -183,8 +183,12 @@ func (r *LifecycleRepo) SavePlanResult(ctx context.Context, requestID int64, pla
 	if err != nil {
 		return 0, fmt.Errorf("lifecycle: save plan artifact: %w", err)
 	}
-	// Link the request to this artifact.
-	_, _ = r.pool.Exec(ctx, `UPDATE requests SET plan_artifact_id = $1 WHERE id = $2`, id, requestID)
+	// Link the request to this artifact. Best-effort (the artifact row
+	// exists), but a failed link means GetRequest responses carry no
+	// plan_artifact_id — surface it instead of discarding.
+	if _, err := r.pool.Exec(ctx, `UPDATE requests SET plan_artifact_id = $1 WHERE id = $2`, id, requestID); err != nil {
+		return id, fmt.Errorf("lifecycle: link plan artifact %d to request %d: %w", id, requestID, err)
+	}
 	return id, nil
 }
 

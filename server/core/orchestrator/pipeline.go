@@ -243,9 +243,12 @@ func (p *Pipeline) Execute(ctx context.Context, requestID int64) error {
 				return err
 			}
 			// W8-A: create an approval_run so ListPendingApprovals can find it.
+			// The request is already parked at pending_approval, so a failure
+			// here must not fail Execute — but the approval center would show
+			// NOTHING for this request, so surface it instead of discarding.
 			if p.approvalRun != nil {
 				if err := p.approvalRun.CreateApprovalRun(ctx, req.ID); err != nil {
-					_ = err
+					log.Printf("[pipeline] request %d: approval run creation failed (approval center will NOT list this request): %v", req.ID, err)
 				}
 			}
 			return nil
@@ -340,9 +343,12 @@ func (p *Pipeline) runGenerating(ctx context.Context, req Request) error {
 		// D28 provenance: persist the codegen input snapshot (defaults, user
 		// form values, governance tags, dependency refs) so any generated
 		// file is auditable back to its sources. Best-effort — a provenance
-		// write failure must not fail the request.
+		// write failure must not fail the request, but the audit gap must be
+		// visible.
 		if snap, err := json.Marshal(input.ProvenanceSnapshot()); err == nil {
-			_ = p.store.UpdateResolvedParams(ctx, req.ID, snap)
+			if err := p.store.UpdateResolvedParams(ctx, req.ID, snap); err != nil {
+				log.Printf("[pipeline] request %d: provenance snapshot write failed (resolved_params_json stays empty): %v", req.ID, err)
+			}
 		}
 	}
 
@@ -409,12 +415,14 @@ func (p *Pipeline) runPlanning(ctx context.Context, req Request) error {
 	}
 
 	// W7-B: persist the plan artifact so the applying stage can recover the
-	// planFile path after the pending_approval wait.
+	// planFile path after the pending_approval wait. Best-effort for the
+	// request outcome, but a lost artifact means the later apply runs with an
+	// empty planFile — that must be visible.
 	if p.planStore != nil && result != nil {
 		if _, err := p.planStore.SavePlanResult(ctx, req.ID,
 			result.PlanFile, result.PlanHash,
 			result.ResourcesToAdd, result.ResourcesToChange, result.ResourcesToDestroy); err != nil {
-			_ = err
+			log.Printf("[pipeline] request %d: save plan artifact failed (apply will run WITHOUT the saved plan file): %v", req.ID, err)
 		}
 	}
 
@@ -529,10 +537,15 @@ func (p *Pipeline) advanceWithCause(ctx context.Context, req Request, event Even
 		return fmt.Errorf("orchestrator: update status %d %q->%q: %w", req.ID, req.Status, next, err)
 	}
 	if p.events != nil {
-		_ = p.events.LogEvent(ctx, req.ID, req.Status, next, actor, map[string]any{
+		// The status change is already persisted, so a failed event log must
+		// not fail the transition — but the timeline lost the failure cause,
+		// so surface it.
+		if err := p.events.LogEvent(ctx, req.ID, req.Status, next, actor, map[string]any{
 			"event": string(event),
 			"error": cause.Error(),
-		})
+		}); err != nil {
+			log.Printf("[pipeline] request %d: failure-cause event log write failed (%q -> %q): %v", req.ID, req.Status, next, err)
+		}
 	}
 	return nil
 }

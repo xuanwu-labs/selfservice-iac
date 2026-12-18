@@ -593,8 +593,9 @@ func (h *LifecycleHandler) CancelRequest(
 	}
 	if err := h.logEvent(ctx, id, &row.Status, &next, "human", auth.SubjectFromContext(ctx),
 		"cancel", in.Reason); err != nil {
-		// Logging failure must not roll back the transition.
-		_ = err
+		// Logging failure must not roll back the transition — but the audit
+		// trail lost a row, so surface it instead of discarding it.
+		log.Printf("[lifecycle] cancel %d: status flipped but event log write failed: %v", id, err)
 	}
 
 	latest, err := h.getRequestByID(ctx, id)
@@ -628,7 +629,11 @@ func (h *LifecycleHandler) StartPlan(
 	// silently doing nothing. Transition via the state machine's RetryEvent
 	// (failed_retryable -> generating; codegen is idempotent) BEFORE kicking
 	// the pipeline.
-	if current, gErr := h.getRequestByID(ctx, id); gErr == nil && current.Status == "failed_retryable" {
+	if current, gErr := h.getRequestByID(ctx, id); gErr != nil {
+		// The status read failed: we cannot tell whether a retry preamble is
+		// needed. Proceed with Execute (it re-reads the row) but say so.
+		log.Printf("[lifecycle] start plan %d: could not read current status for retry preamble: %v", id, gErr)
+	} else if current.Status == "failed_retryable" {
 		if rErr := h.pipeline.Retry(ctx, id, "web-retry"); rErr != nil {
 			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
 				"retry transition: %v", rErr)
@@ -926,7 +931,11 @@ func (h *LifecycleHandler) DecideApproval(
 	// W8 P0-3: self-approval check — load the requester_id and compare.
 	if approver != "" {
 		var requesterID string
-		_ = h.pool.QueryRow(ctx, `SELECT requester_id FROM requests WHERE id = $1`, requestID).Scan(&requesterID)
+		// A read failure here would silently DISABLE the self-approval guard
+		// (requesterID stays "" and never matches) — surface it loudly.
+		if qErr := h.pool.QueryRow(ctx, `SELECT requester_id FROM requests WHERE id = $1`, requestID).Scan(&requesterID); qErr != nil {
+			log.Printf("[lifecycle] decide approval %d: could not load requester_id, self-approval check is NOT enforced: %v", runID, qErr)
+		}
 		if requesterID == approver {
 			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_PERMISSION_DENIED, connect.CodePermissionDenied,
 				"cannot approve your own request (requester=%s approver=%s)", requesterID, approver)
@@ -972,10 +981,14 @@ func (h *LifecycleHandler) DecideApproval(
 		finishedAt  *time.Time
 		expiresAt   *time.Time
 	)
-	_ = h.pool.QueryRow(ctx,
+	// Best-effort reload: a failure leaves zero values in the response, but
+	// log it rather than serve silently empty data.
+	if err := h.pool.QueryRow(ctx,
 		`SELECT gate, current_node, status, decided_by, decided_at, started_at, finished_at, expires_at, version
 		 FROM approval_runs WHERE id = $1`, runID,
-	).Scan(&gate, &currentNode, &status, &decidedBy, &decidedAt, &startedAt, &finishedAt, &expiresAt, &version)
+	).Scan(&gate, &currentNode, &status, &decidedBy, &decidedAt, &startedAt, &finishedAt, &expiresAt, &version); err != nil {
+		log.Printf("[lifecycle] decide approval %d: decision applied but run reload failed: %v", runID, err)
+	}
 
 	return connect.NewResponse(&lifecyclev1.DecideApprovalResponse{
 		Run: dbApprovalRunToProto(runID, requestID, gate, currentNode, status, decidedBy,
@@ -1069,6 +1082,9 @@ func (h *LifecycleHandler) ListStacks(
 			&tenantID, &ownerTeamID, &repoPath, &stateKey, &tagsJSON,
 			&stateBackendID, &pinnedCommit, &migrationStatus, &sunsetDeadline,
 			&version, &createdAt, &updatedAt); err != nil {
+			// A row that fails to scan silently vanishes from the inventory —
+			// surface it instead of skipping unnoticed.
+			log.Printf("[lifecycle] list stacks: skipping unscannable row: %v", err)
 			continue
 		}
 		var tags []string
@@ -1163,7 +1179,12 @@ func (h *LifecycleHandler) ListUpstreamStacks(
 		stackQ += ` ORDER BY updated_at DESC`
 
 		stackRows, sErr := h.pool.Query(ctx, stackQ, stackArgs...)
-		if sErr == nil {
+		if sErr != nil {
+			// Without candidates the form hides choices the backend knows
+			// about (required deps then fail later at resolution time) — log
+			// instead of silently returning an empty list.
+			log.Printf("[lifecycle] list upstream stacks: candidate query for %q failed: %v", depModule, sErr)
+		} else {
 			for stackRows.Next() {
 				var (
 					sID, sStackID, sLayer, sComponent, sEnv, sTenant, sRepoPath, sStateKey string
@@ -1786,9 +1807,6 @@ func FormatTimeUTC(t time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
-// Ensure pkgx pool import is used even when scanning helper is unused.
-var _ = fmt.Sprintf
-
 // DestroyStack destroys a deployed stack's cloud resources from the UI
 // (W17, manual §7 platform-ization): checks out the infra-repo main into a
 // scratch worktree, runs terraform destroy in the stack dir with the same
@@ -1847,7 +1865,12 @@ func (h *LifecycleHandler) DestroyStack(
 		JOIN catalog_items ci_dep    ON ci_dep.module_version_id = mv_dep.id
 		JOIN stacks st               ON st.catalog_item_id = ci_dep.id AND st.env = $2
 		WHERE ci_this.id = $1`, catalogItemID, stackEnv)
-	if derr == nil {
+	if derr != nil {
+		// The dependency gate fails OPEN on a lookup error (a destroy still
+		// proceeds; the cloud enforces real dependencies) — but silently
+		// skipping a safety gate deserves a log line.
+		log.Printf("[destroy] stack %d: dependency gate query failed, proceeding without it: %v", stackID, derr)
+	} else {
 		var blockers []string
 		for downstream.Next() {
 			var b string
