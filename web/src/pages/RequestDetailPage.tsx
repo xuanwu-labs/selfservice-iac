@@ -6,12 +6,14 @@ import {
   decideApproval,
   fetchPendingApprovals,
   fetchRequestDetail,
+  getCatalogItemDetail,
   startApply,
   startPlan,
   type Env,
   type RequestDetail,
   type RequestStatus,
 } from '../api'
+import { displayFormValues, formFieldLabel } from '../sensitiveFields'
 
 const { Title, Text } = Typography
 
@@ -62,6 +64,10 @@ export default function RequestDetailPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [advancing, setAdvancing] = useState(false)
+  // Form schema of the request's catalog item — drives the password-field
+  // masking in the 表单参数 card (null when the fetch/parse fails: the display
+  // logic then still masks sealed/scrubbed marker values).
+  const [formSchema, setFormSchema] = useState<Record<string, any> | null>(null)
 
   // load: refetch the detail (real getRequest + listRequestEvents + getArtifact
   // in api.ts). Swallows errors into a banner so the 5s polling interval can
@@ -88,6 +94,29 @@ export default function RequestDetailPage() {
     const timer = setInterval(load, 5000)
     return () => clearInterval(timer)
   }, [load])
+
+  // Fetch the catalog item's form schema once the request is known; it names
+  // which fields are password-declared (sensitive display rule, D51).
+  useEffect(() => {
+    if (!detail?.catalogItemId) return
+    let alive = true
+    getCatalogItemDetail(detail.catalogItemId)
+      .then((d) => {
+        if (!alive) return
+        try {
+          const parsed = d.formSchemaJson ? JSON.parse(d.formSchemaJson) : null
+          setFormSchema(parsed && typeof parsed === 'object' ? parsed : null)
+        } catch {
+          setFormSchema(null)
+        }
+      })
+      .catch(() => {
+        if (alive) setFormSchema(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [detail?.catalogItemId])
 
   // Fix 5: advance the request. plan_ready → StartPlan (Pipeline runs the
   // plan → pending_approval); applying → StartApply (Pipeline runs the
@@ -261,6 +290,25 @@ export default function RequestDetailPage() {
           </Card>
         </Col>
       </Row>
+
+      <Card title="表单参数">
+        {Object.keys(detail.formValues).length > 0 ? (
+          <Descriptions column={1}>
+            {Object.entries(
+              // Sensitive display rule (D51): password-declared fields (and any
+              // sealed/scrubbed marker values) render as 已隐藏 — the plaintext
+              // never reaches the screen. Pure logic lives in sensitiveFields.ts.
+              displayFormValues(formSchema, detail.formValues),
+            ).map(([name, value]) => (
+              <Descriptions.Item key={name} label={formFieldLabel(formSchema, name)}>
+                {value}
+              </Descriptions.Item>
+            ))}
+          </Descriptions>
+        ) : (
+          <Empty description="无表单参数" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        )}
+      </Card>
 
       <Card title="Plan Diff 摘要">
         {detail.planDiff ? (

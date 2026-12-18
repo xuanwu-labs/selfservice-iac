@@ -18,6 +18,7 @@ import FormRJSF from '@rjsf/antd'
 
 import { extractUpstreamSelections, unsatisfiableDependencies } from '../upstream'
 import { buildDefaultFormData, missingPrimaryFields, normalizeFormSubmit, splitGoldenSchema } from '../goldenForm'
+import { sensitiveUiSchema } from '../sensitiveFields'
 import type { RJSFSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import {
@@ -113,6 +114,12 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
 
   // Golden split is recomputed from the backend schema — never stored.
   const golden = useMemo(() => splitGoldenSchema(schema), [schema])
+
+  // Sensitive fields (D51): schema properties declaring "ui:widget": "password"
+  // render as masked inputs. @rjsf/antd already registers PasswordWidget; the
+  // hint only needs to reach RJSF as uiSchema (it does not read ui hints from
+  // the schema body).
+  const uiSchema = useMemo(() => sensitiveUiSchema(schema), [schema])
 
   // Reset form state when the target item changes.
   useEffect(() => {
@@ -297,6 +304,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
               </Text>
               <FormRJSF
                 schema={golden.primary as RJSFSchema}
+                uiSchema={uiSchema}
                 validator={validator}
                 formData={primaryData}
                 onChange={(e) => setPrimaryData(e.formData as Record<string, unknown>)}
@@ -339,6 +347,7 @@ export default function RequestFormModal({ open, catalogItem, onCancel, onSubmit
                       </Text>
                       <FormRJSF
                         schema={golden.advanced as RJSFSchema}
+                        uiSchema={uiSchema}
                         validator={validator}
                         formData={advancedData}
                         onChange={(e) => setAdvancedData(e.formData as Record<string, unknown>)}

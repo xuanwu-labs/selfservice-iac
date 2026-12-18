@@ -1168,6 +1168,12 @@ export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
 
   return {
     id: r.id || id,
+    catalogItemId: r.catalogItem || '',
+    // GetRequest carries the submitted form values; surface them so the
+    // detail page can render (and mask) the 表单参数 section.
+    formValues: Object.fromEntries(
+      Object.entries((resp.request as any)?.formValues ?? {}).map(([k, v]) => [k, String(v ?? '')]),
+    ),
     statusKey,
     statusName,
     steps,
@@ -1285,6 +1291,12 @@ export interface ApprovalItem extends IaCRequest {}
 
 export interface RequestDetail {
   id: string
+  // The catalog item the request targets (ID — lets the detail page fetch the
+  // form schema for sensitive-field display) and the submitted form values
+  // (D51 frontend half: the API returns "" for sensitive fields after step-2
+  // wiring; the page masks them via sensitiveFields.ts before rendering).
+  catalogItemId: string
+  formValues: Record<string, string>
   // The raw proto status name (e.g. 'PLAN_READY') and the UI-facing key the
   // pages render as a Tag. statusKey is derived from statusToKey().
   statusKey: RequestStatus
