@@ -1,6 +1,8 @@
 // lifecycle_duplicatetarget_test.go: DB-backed tests for the duplicate-target
-// lookups (seam E). These need Docker for the test Postgres container; they
-// skip explicitly when Docker is unavailable (or in -short mode).
+// lookups (seam E) — the SINGLE implementation in duplicatetarget.go that the
+// API layer also calls (no inline copy in the handler). These need Docker for
+// the test Postgres container; they skip explicitly when Docker is unavailable
+// (or in -short mode).
 package repo
 
 import (
@@ -59,11 +61,10 @@ func seedTargetChain(t *testing.T, ctx context.Context, pool *pgxpool.Pool, tag 
 func TestHasStackForTarget(t *testing.T) {
 	skipWithoutDB(t)
 	pool := db.New(t)
-	r := NewLifecycleRepo(pool, "")
 	ctx := context.Background()
 	cid, tid := seedTargetChain(t, ctx, pool, "t1")
 
-	exists, err := r.HasStackForTarget(ctx, cid, "prod", "platform-default", tid)
+	exists, err := HasStackForTarget(ctx, pool, cid, "prod", "platform-default", tid)
 	require.NoError(t, err)
 	assert.False(t, exists, "fresh target has no stack")
 
@@ -77,11 +78,11 @@ func TestHasStackForTarget(t *testing.T) {
 		        'global/platform-default/dup-team-t1/vpc-prod')`, cid, tid)
 	require.NoError(t, err)
 
-	exists, err = r.HasStackForTarget(ctx, cid, "prod", "platform-default", tid)
+	exists, err = HasStackForTarget(ctx, pool, cid, "prod", "platform-default", tid)
 	require.NoError(t, err)
 	assert.True(t, exists, "same quadruple must be detected as duplicate")
 
-	exists, err = r.HasStackForTarget(ctx, cid, "staging", "platform-default", tid)
+	exists, err = HasStackForTarget(ctx, pool, cid, "staging", "platform-default", tid)
 	require.NoError(t, err)
 	assert.False(t, exists, "a different env is a different target")
 }
@@ -89,11 +90,10 @@ func TestHasStackForTarget(t *testing.T) {
 func TestInflightRequestIDForTarget(t *testing.T) {
 	skipWithoutDB(t)
 	pool := db.New(t)
-	r := NewLifecycleRepo(pool, "")
 	ctx := context.Background()
 	cid, tid := seedTargetChain(t, ctx, pool, "t2")
 
-	_, found, err := r.InflightRequestIDForTarget(ctx, cid, "prod", "platform-default", tid)
+	_, found, err := InflightRequestIDForTarget(ctx, pool, cid, "prod", "platform-default", tid)
 	require.NoError(t, err)
 	assert.False(t, found, "no request yet")
 
@@ -105,7 +105,7 @@ func TestInflightRequestIDForTarget(t *testing.T) {
 		cid, tid)
 	require.NoError(t, err)
 
-	id, found, err := r.InflightRequestIDForTarget(ctx, cid, "prod", "platform-default", tid)
+	id, found, err := InflightRequestIDForTarget(ctx, pool, cid, "prod", "platform-default", tid)
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.EqualValues(t, 930000000020, id)
@@ -114,7 +114,7 @@ func TestInflightRequestIDForTarget(t *testing.T) {
 	for _, st := range []string{"failed_terminal", "cancelled", "succeeded", "failed_retryable"} {
 		_, err = pool.Exec(ctx, `UPDATE requests SET status = $1 WHERE id = 930000000020`, st)
 		require.NoError(t, err)
-		_, found, err = r.InflightRequestIDForTarget(ctx, cid, "prod", "platform-default", tid)
+		_, found, err = InflightRequestIDForTarget(ctx, pool, cid, "prod", "platform-default", tid)
 		require.NoError(t, err, "status %s", st)
 		assert.False(t, found, "status %s must not block re-creation", st)
 	}
