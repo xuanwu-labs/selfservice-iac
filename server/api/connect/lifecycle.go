@@ -1039,7 +1039,8 @@ func (h *LifecycleHandler) ListStacks(
 	q := `SELECT id, stack_id, catalog_item_id, COALESCE(space_id::text,''), layer, component, env,
 	      tenant_id, owner_team_id::text, repo_path, state_key, terramate_tags_json,
 	      COALESCE(state_backend_id::text,''), pinned_commit, migration_status,
-	      COALESCE(sunset_deadline::text,''), version, created_at, updated_at
+	      COALESCE(sunset_deadline::text,''), version, created_at, updated_at,
+	      outputs_json, resources_json, inventory_captured_at, last_request_id
 	      FROM stacks`
 	args := []any{}
 	conds := []string{}
@@ -1074,6 +1075,11 @@ func (h *LifecycleHandler) ListStacks(
 			tagsJSON                                                                       []byte
 			version                                                                        int32
 			createdAt, updatedAt                                                           time.Time
+			// Inventory columns (mvp-close-out 4.6): JSONB blobs scan as
+			// []byte (nil = SQL NULL); TIMESTAMPTZ / BIGINT NULL as pointers.
+			outputsJSON, resourcesJSON []byte
+			capturedAt                 *time.Time
+			lastRequestID              *int64
 		)
 		_ = ownerTeamID
 		_ = createdAt
@@ -1081,7 +1087,8 @@ func (h *LifecycleHandler) ListStacks(
 		if err := rows.Scan(&id, &stackID, &catalogItemID, &spaceID, &layer, &component, &envID,
 			&tenantID, &ownerTeamID, &repoPath, &stateKey, &tagsJSON,
 			&stateBackendID, &pinnedCommit, &migrationStatus, &sunsetDeadline,
-			&version, &createdAt, &updatedAt); err != nil {
+			&version, &createdAt, &updatedAt,
+			&outputsJSON, &resourcesJSON, &capturedAt, &lastRequestID); err != nil {
 			// A row that fails to scan silently vanishes from the inventory —
 			// surface it instead of skipping unnoticed.
 			log.Printf("[lifecycle] list stacks: skipping unscannable row: %v", err)
@@ -1089,7 +1096,7 @@ func (h *LifecycleHandler) ListStacks(
 		}
 		var tags []string
 		_ = json.Unmarshal(tagsJSON, &tags)
-		out = append(out, &lifecyclev1.Stack{
+		stack := &lifecyclev1.Stack{
 			Id:             id,
 			StackId:        stackID,
 			CatalogItemId:  catalogItemID,
@@ -1107,7 +1114,11 @@ func (h *LifecycleHandler) ListStacks(
 			SunsetDeadline: sunsetDeadline,
 			// W17 fix: was never set → proto default 0 → UI showed 未知.
 			MigrationStatus: migrationStatusToProto(migrationStatus),
-		})
+		}
+		// Inventory fields (mvp-close-out 4.6): parse failures are logged and
+		// leave the section empty — the row must not vanish from the listing.
+		applyInventoryColumns(stack, outputsJSON, resourcesJSON, capturedAt, lastRequestID)
+		out = append(out, stack)
 	}
 	return connect.NewResponse(&lifecyclev1.ListStacksResponse{Stacks: out}), nil
 }
@@ -1168,8 +1179,11 @@ func (h *LifecycleHandler) ListUpstreamStacks(
 		}
 
 		// 3. Query stacks matching (layer, component LIKE module, env).
+		// The inventory columns ride along (mvp-close-out 4.6) so the request
+		// form can show what each upstream candidate actually exports.
 		envFilter := req.Msg.Env
-		stackQ := `SELECT id, stack_id, layer, component, env, tenant_id, repo_path, state_key
+		stackQ := `SELECT id, stack_id, layer, component, env, tenant_id, repo_path, state_key,
+		           outputs_json, resources_json, inventory_captured_at, last_request_id
 		           FROM stacks WHERE layer = $1 AND component LIKE $2`
 		stackArgs := []any{depLayer, "%" + depModule + "%"}
 		if envFilter != "" {
@@ -1188,11 +1202,15 @@ func (h *LifecycleHandler) ListUpstreamStacks(
 			for stackRows.Next() {
 				var (
 					sID, sStackID, sLayer, sComponent, sEnv, sTenant, sRepoPath, sStateKey string
+					sOutputsJSON, sResourcesJSON                                          []byte
+					sCapturedAt                                                           *time.Time
+					sLastRequestID                                                        *int64
 				)
-				if err := stackRows.Scan(&sID, &sStackID, &sLayer, &sComponent, &sEnv, &sTenant, &sRepoPath, &sStateKey); err != nil {
+				if err := stackRows.Scan(&sID, &sStackID, &sLayer, &sComponent, &sEnv, &sTenant, &sRepoPath, &sStateKey,
+					&sOutputsJSON, &sResourcesJSON, &sCapturedAt, &sLastRequestID); err != nil {
 					continue
 				}
-				candidate.Candidates = append(candidate.Candidates, &lifecyclev1.Stack{
+				stack := &lifecyclev1.Stack{
 					Id:        sID,
 					StackId:   sStackID,
 					Layer:     sLayer,
@@ -1201,7 +1219,9 @@ func (h *LifecycleHandler) ListUpstreamStacks(
 					TenantId:  sTenant,
 					RepoPath:  sRepoPath,
 					StateKey:  sStateKey,
-				})
+				}
+				applyInventoryColumns(stack, sOutputsJSON, sResourcesJSON, sCapturedAt, sLastRequestID)
+				candidate.Candidates = append(candidate.Candidates, stack)
 			}
 			stackRows.Close()
 		}
