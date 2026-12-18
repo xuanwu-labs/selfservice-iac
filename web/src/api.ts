@@ -993,7 +993,11 @@ export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
     statusNum === ProtoRequestStatus.FAILED_TERMINAL ||
     statusNum === ProtoRequestStatus.REJECTED ||
     statusNum === ProtoRequestStatus.CANCELLED ||
-    statusKey === 'failed'
+    // statusToKey now yields the proto-canonical key; 'failed_terminal' is
+    // its FAILED_TERMINAL output for BOTH the numeric and string transports
+    // (the old string branch produced 'failed_terminal', the numeric one
+    // 'failed' — this check only ever matched one of them).
+    statusKey === 'failed_terminal'
 
   // StepStatus mirrors RequestDetail.steps[].status so the helper return values
   // and local mutables stay assignable without literal-widening to string.
@@ -1272,52 +1276,66 @@ async function fetchRequestEvents(requestId: string): Promise<RequestEvent[]> {
   }
 }
 
-// statusToKey converts a backend LifecycleRequest status (numeric enum or
-// stringified number from mapRequest) into the human-facing RequestStatus key
-// the pages render as Tags. Returns the raw value when unknown so the UI can
-// surface unexpected backend values instead of hiding them.
-function statusToKey(status: string | number): RequestStatus {
-  const num = typeof status === 'number' ? status : Number(status)
-  if (!Number.isNaN(num)) {
-    switch (num as ProtoRequestStatus) {
-      case ProtoRequestStatus.SUBMITTED:
-        return 'submitted'
-      case ProtoRequestStatus.GENERATING:
-        return 'generating'
-      case ProtoRequestStatus.PLAN_READY:
-        return 'plan_ready'
-      case ProtoRequestStatus.PENDING_APPROVAL:
-        return 'pending_approval'
-      case ProtoRequestStatus.APPLYING:
-        return 'applying'
-      case ProtoRequestStatus.SUCCEEDED:
-        return 'completed'
-      case ProtoRequestStatus.REJECTED:
-        return 'rejected'
-      case ProtoRequestStatus.CANCELLED:
-        return 'cancelled'
-      case ProtoRequestStatus.FAILED_RETRYABLE:
-        return 'failed_retryable'
-      case ProtoRequestStatus.FAILED_TERMINAL:
-        return 'failed'
-      case ProtoRequestStatus.WAITING_MANUAL:
-        return 'waiting_manual'
-      default:
-        // other enum values (planning/pending_admission/reconciling/etc.) fall
-        // through to a 'draft'-style default that the UI treats as in-progress.
-        return 'draft'
+// requestStatusKeyByName is the SINGLE source of truth mapping a proto
+// RequestStatus member to the human-facing RequestStatus key the pages
+// render. Both transports resolve through it: numeric enums reverse-lookup
+// their member name, Connect-JSON string names ("REQUEST_STATUS_FAILED_RETRYABLE")
+// hit it directly — so the two input forms can never disagree again (the old
+// hand-written numeric branch mapped FAILED_TERMINAL → 'failed' and
+// SUCCEEDED → 'completed' while the string branch produced
+// 'failed_terminal' / 'succeeded'). Keys follow the proto/DB names the
+// pages' color + label tables already cover. Statuses the UI union has no
+// dedicated key for (pending_admission, expired, blocked_*, paused_drift)
+// fall to 'draft' — the documented in-progress default; reconcile_pending
+// shares 'reconciling' ("同步中").
+const requestStatusKeyByName: Record<string, RequestStatus> = {
+  REQUEST_STATUS_UNSPECIFIED: 'draft',
+  REQUEST_STATUS_SUBMITTED: 'submitted',
+  REQUEST_STATUS_PENDING_ADMISSION: 'draft',
+  REQUEST_STATUS_GENERATING: 'generating',
+  REQUEST_STATUS_PLANNING: 'planning',
+  REQUEST_STATUS_PLAN_READY: 'plan_ready',
+  REQUEST_STATUS_PENDING_APPROVAL: 'pending_approval',
+  REQUEST_STATUS_APPLYING: 'applying',
+  REQUEST_STATUS_RECONCILING: 'reconciling',
+  REQUEST_STATUS_SUCCEEDED: 'succeeded',
+  REQUEST_STATUS_REJECTED: 'rejected',
+  REQUEST_STATUS_CANCELLED: 'cancelled',
+  REQUEST_STATUS_EXPIRED: 'draft',
+  REQUEST_STATUS_FAILED_RETRYABLE: 'failed_retryable',
+  REQUEST_STATUS_FAILED_TERMINAL: 'failed_terminal',
+  REQUEST_STATUS_WAITING_MANUAL: 'waiting_manual',
+  REQUEST_STATUS_RECONCILE_PENDING: 'reconciling',
+  REQUEST_STATUS_BLOCKED_POLICY: 'draft',
+  REQUEST_STATUS_BLOCKED_STATE_HEALTH: 'draft',
+  REQUEST_STATUS_PAUSED_DRIFT: 'draft',
+}
+
+// statusToKey converts a backend LifecycleRequest status (numeric enum,
+// stringified number, or Connect-JSON string name from mapRequest) into the
+// human-facing RequestStatus key the pages render as Tags. Already-mapped UI
+// keys pass through unchanged (fetchRequestDetail remaps the mapped value).
+// Returns the raw value when unknown so the UI can surface unexpected
+// backend values instead of hiding them.
+export function statusToKey(status: string | number): RequestStatus {
+  if (typeof status === 'number' || !Number.isNaN(Number(status))) {
+    // Numeric input (or a stringified number): reverse-lookup the member
+    // name through the generated enum (TS enums map number -> "SUBMITTED"),
+    // then share the single table keyed by the full proto name.
+    const member = (ProtoRequestStatus as any)[Number(status)]
+    if (typeof member === 'string') {
+      const key = requestStatusKeyByName['REQUEST_STATUS_' + member]
+      if (key !== undefined) return key
     }
+    return 'draft' // unknown numeric value: same default the old branch used
   }
-  // W25 fix: Connect-JSON sends enum values as their full STRING names
-  // ("REQUEST_STATUS_FAILED_RETRYABLE"), not numbers — normalize the prefix
-  // so statusKey comparisons (retry button, step error states) work.
   const s = String(status ?? '')
   if (s.startsWith('REQUEST_STATUS_')) {
-    const key = s.replace('REQUEST_STATUS_', '').toLowerCase()
-    const known: RequestStatus[] = ['draft','submitted','generating','code_generated','planning','plan_ready','pending_approval','applying','reconciling','completed','succeeded','failed','failed_retryable','failed_terminal','rejected','cancelled','waiting_manual']
-    if ((known as string[]).includes(key)) return key as RequestStatus
+    // W25 fix: Connect-JSON sends enum values as their full STRING names, so
+    // statusKey comparisons (retry button, step error states) work.
+    return requestStatusKeyByName[s] ?? (s as RequestStatus)
   }
-  return (status as RequestStatus) || 'draft'
+  return (s as RequestStatus) || 'draft'
 }
 
 // statusToName converts a backend status (numeric enum) into the SCREAMING_SNAKE
