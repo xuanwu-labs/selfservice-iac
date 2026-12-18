@@ -1043,7 +1043,7 @@ function StateBackendSection() {
           </Form.Item>
           <Form.Item label="Endpoint / 自定义端点" name="endpoint"
             tooltip="MinIO 或自建对象存储的地址。AWS/OSS/COS 原生可留空。">
-            <Input placeholder="http://<intranet-host>:9900（MinIO/自建可填）" />
+            <Input placeholder="http://minio.example.com:9000（MinIO/自建可填）" />
           </Form.Item>
           {needsLockTable && (
             <Form.Item
