@@ -283,7 +283,9 @@ func (r *Resolver) resolveDependencies(
 				var candidates []string
 				for stackRows.Next() {
 					var sk string
-					stackRows.Scan(&sk)
+					if err := stackRows.Scan(&sk); err != nil {
+						continue
+					}
 					candidates = append(candidates, sk)
 				}
 				stackRows.Close()

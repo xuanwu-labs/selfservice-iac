@@ -103,8 +103,8 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	initRes, initErr := r.adapter.RunWithEnv(ctx, dir, initArgs, env)
 	if initErr != nil && !isAlreadyInitialized(initRes.Stderr) {
 		// terramate prefixes terraform's own error output with a header line;
-		// firstLine alone hides the root cause. Keep the last 800 chars (where
-		// terraform puts the "Error:" block).
+		// keeping only the first line hides the root cause. Keep the last 800
+		// chars (where terraform puts the "Error:" block).
 		return nil, fmt.Errorf("terramate: terraform init failed (exit %d): %s: %w",
 			initRes.ExitCode, headTail(initRes.Stderr, 900, 600), initErr)
 	}
@@ -116,7 +116,7 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	planRes, planErr := r.adapter.RunWithEnv(ctx, dir, planArgs, env)
 	// exit 0/2 are both "plan succeeded"; exit 1 / -1 are errors.
 	if planRes.ExitCode != 0 && planRes.ExitCode != 2 {
-		// Include FULL stderr (firstLine truncates the real cause).
+		// Include FULL stderr (its first line is only terramate's header).
 		stderr := planRes.Stderr
 		if len(stderr) > 2000 {
 			stderr = stderr[:2000]
@@ -402,17 +402,6 @@ func fileSHA256(path string) (string, error) {
 func isAlreadyInitialized(stderr string) bool {
 	return strings.Contains(stderr, "Terraform has been successfully initialized") ||
 		strings.Contains(stderr, "already installed")
-}
-
-// firstLine returns the first non-empty line of s (for compact error messages).
-func firstLine(s string) string {
-	for _, line := range strings.Split(s, "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			return line
-		}
-	}
-	return ""
 }
 
 // tail returns the last n bytes of s (trimmed to whole lines), where terraform
