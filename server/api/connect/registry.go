@@ -130,6 +130,24 @@ func (h *RegistryHandler) RegisterModule(
 		})
 	}
 
+	// W7-C governance: the service validates declarations against the
+	// registry's upstream output surface before persisting anything (same
+	// pure validator as AddModuleDependencies). Load it only when deps are
+	// declared; self is excluded by name inside the validator, so pass 0 to
+	// include every module (a version bump re-registers an existing name).
+	var upstreams []registry.UpstreamOutput
+	if len(deps) > 0 {
+		if h.pool == nil {
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+				"registry handler has no db pool configured")
+		}
+		var uoErr error
+		if upstreams, uoErr = h.upstreamOutputs(ctx, 0); uoErr != nil {
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+				"load upstream outputs: %v", uoErr)
+		}
+	}
+
 	result, err := h.svc.RegisterModule(ctx, registry.RegisterModuleInput{
 		GitSource:       in.GitSource,
 		ModulePath:      in.ModulePath,
@@ -141,6 +159,7 @@ func (h *RegistryHandler) RegisterModule(
 		GitCredentialID: gitCredentialID,
 		Layer:           "", // Layer inferred from module_path or set via separate call; MVP leaves empty (catalog_items.layer_logical_id is authoritative).
 		Dependencies:    deps,
+		UpstreamOutputs: upstreams,
 	})
 	if err != nil {
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,

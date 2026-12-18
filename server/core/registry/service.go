@@ -22,7 +22,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
+	"strings"
 
 	"github.com/google/wire"
 
@@ -65,16 +67,24 @@ type RegisterModuleInput struct {
 	// Persisted to module_dependencies table; read by the codegen resolver to
 	// render terraform_remote_state blocks.
 	Dependencies []ModuleDependencyInput
+	// UpstreamOutputs is the registry's upstream output surface (every
+	// registered module's exposed outputs; including self is fine — the
+	// validator excludes self by name). The handler loads it from the DB so
+	// RegisterModule itself stays DB-free; it is required whenever
+	// Dependencies is non-empty, because declarations are validated against
+	// it before anything is persisted (same governance as
+	// AddModuleDependencies).
+	UpstreamOutputs []UpstreamOutput
 }
 
 // ModuleDependencyInput is one cross-module dependency declared at registration.
 type ModuleDependencyInput struct {
-	VariableName   string // this module's variable (e.g. "vpc_id")
-	DependsOnLayer string // upstream layer (e.g. "global")
+	VariableName    string // this module's variable (e.g. "vpc_id")
+	DependsOnLayer  string // upstream layer (e.g. "global")
 	DependsOnModule string // upstream module name (e.g. "vpc")
-	OutputKey      string // upstream output key (e.g. "vpc_id")
-	Required       bool   // codegen rejects if upstream unavailable
-	Description    string // human-readable
+	OutputKey       string // upstream output key (e.g. "vpc_id")
+	Required        bool   // codegen rejects if upstream unavailable
+	Description     string // human-readable
 }
 
 // RegisterModuleResult is the outcome of a successful registration.
@@ -89,10 +99,30 @@ type RegisterModuleResult struct {
 	Contract *Contract
 }
 
+// moduleRepo is the persistence surface RegisterModule needs from
+// repo.ModuleRepo. Declared consumer-side as a small interface (Go structural
+// typing — *repo.ModuleRepo satisfies it implicitly, wire is unaffected) so
+// tests can fake persistence without a database.
+type moduleRepo interface {
+	RegisterOrBumpVersion(ctx context.Context, modArg generated.CreateModuleParams, verArg generated.CreateModuleVersionParams) (generated.Module, generated.ModuleVersion, error)
+	SetGitCredential(ctx context.Context, moduleID, credentialID int64) error
+}
+
+// depRepo is the persistence surface RegisterModule needs from
+// repo.ModuleDependencyRepo.
+type depRepo interface {
+	Create(ctx context.Context, arg generated.CreateModuleDependencyParams) (generated.ModuleDependency, error)
+}
+
+// ErrInvalidDependencyDeclarations is returned by RegisterModule when the
+// declared cross-module dependencies fail ValidateDependencyDeclarations.
+// Nothing is persisted in that case; the wrapped message lists every reason.
+var ErrInvalidDependencyDeclarations = errors.New("invalid dependency declarations")
+
 // RegistryService orchestrates module registration: clone → extract → persist.
 type RegistryService struct {
-	moduleRepo *repo.ModuleRepo
-	depRepo    *repo.ModuleDependencyRepo // nil = skip dep persistence (tests)
+	moduleRepo moduleRepo
+	depRepo    depRepo // nil = skip dep persistence (tests)
 	git        git.GitProvider
 	extractor  *ContractExtractor
 	resolver   CredentialResolver // nil = no credential support (tests)
@@ -102,8 +132,17 @@ type RegistryService struct {
 // ContractExtractor are injected (wire); for tests, pass fakes. resolver may
 // be nil — RegisterModule then treats any GitCredentialID as 0 (public repo).
 // depRepo may be nil — dependency declarations are then silently skipped.
+// (Typed-nil repo pointers are normalized to a nil interface so the "nil =
+// skip" semantics stay identical to the previous concrete-pointer fields.)
 func NewRegistryService(moduleRepo *repo.ModuleRepo, depRepo *repo.ModuleDependencyRepo, g git.GitProvider, e *ContractExtractor, resolver CredentialResolver) *RegistryService {
-	return &RegistryService{moduleRepo: moduleRepo, depRepo: depRepo, git: g, extractor: e, resolver: resolver}
+	s := &RegistryService{git: g, extractor: e, resolver: resolver}
+	if moduleRepo != nil {
+		s.moduleRepo = moduleRepo
+	}
+	if depRepo != nil {
+		s.depRepo = depRepo
+	}
+	return s
 }
 
 // RegisterModule runs the full registration flow:
@@ -186,6 +225,21 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 		providersJSON = []byte(`{}`)
 	}
 
+	// 3b. W7-C governance (parity with AddModuleDependencies): reject invalid
+	//     dependency declarations BEFORE anything is persisted — a
+	//     self-referencing or fabricated row here would poison the destroy
+	//     gate and the codegen resolver. Validation runs against the freshly
+	//     extracted contract and the caller-supplied upstream output surface.
+	if len(in.Dependencies) > 0 {
+		if verrs := ValidateDependencyDeclarations(contract.Variables, in.UpstreamOutputs, in.Name, in.Dependencies); len(verrs) > 0 {
+			reasons := make([]string, 0, len(verrs))
+			for _, ve := range verrs {
+				reasons = append(reasons, ve.Error())
+			}
+			return nil, fmt.Errorf("registry: %w: %s", ErrInvalidDependencyDeclarations, strings.Join(reasons, "; "))
+		}
+	}
+
 	// 4. Persist module + version atomically.
 	moduleID := utils.GenerateID()
 	versionID := utils.GenerateID()
@@ -205,7 +259,7 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 		ModuleID:              moduleID, // CreateWithVersion overwrites this with the real module ID
 		Version:               in.Version,
 		CommitSha:             commitSHA,
-		RequiredProvidersJson:         providersJSON,
+		RequiredProvidersJson: providersJSON,
 		VariablesContractJson: contractJSON,
 		IsCurrent:             true,
 	}
@@ -251,9 +305,10 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 				Description:     dep.Description,
 			})
 			if depErr != nil {
-				// Swallow: module + version are committed. A missing dep degrades
-				// to "no remote_state block for this var" at codegen; recoverable.
-				_ = depErr
+				// Best-effort (module + version are committed): log and continue.
+				// A missing dep degrades to "no remote_state block for this var"
+				// at codegen; recoverable via AddModuleDependencies.
+				log.Printf("[registry] persist dependency %q for version %d: %v", dep.VariableName, versionID, depErr)
 			}
 		}
 	}
