@@ -19,6 +19,7 @@ import (
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
 	lifecyclev1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle"
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db"
 )
 
@@ -43,6 +44,9 @@ func (s *shortCircuitStore) UpdateResolvedParams(_ context.Context, _ int64, _ [
 func TestCreateRequest_DB_SealsSensitiveValues(t *testing.T) {
 	pool := db.New(t) // skips in -short (needs Docker); CI runs against testcontainers PG
 	ctx := context.Background()
+
+	// CreateRequest mints the request id with snowflake.
+	require.NoError(t, utils.Init(0, 0))
 
 	h := NewLifecycleHandler(pool, orchestrator.NewPipeline(
 		nil, nil, nil, &shortCircuitStore{}, nil, nil, nil, nil, nil, nil, nil,
@@ -139,10 +143,16 @@ func TestCreateRequest_DB_SealsSensitiveValues(t *testing.T) {
 	assert.Contains(t, err.Error(), "evil_key")
 
 	// 4. Upstream selection keys (platform-merged __upstream_*) are allowed.
-	resp2, err := create(map[string]string{
-		"instance_type": "ecs.g7.large",
-		"password":      "Fake-Plaintext-password",
-	}, map[string]string{"vpc_id": "stack-123"})
+	// Another environment: the first request is still in flight on dev, and
+	// the duplicate-request guard (D47) would refuse a second one there.
+	resp2, err := h.CreateRequest(ctx, connect.NewRequest(&lifecyclev1.CreateRequestRequest{
+		CatalogItemId:          "920000000004",
+		TeamId:                 "920000000001",
+		EnvId:                  "test",
+		TenantId:               "platform-default",
+		FormValues:             map[string]string{"instance_type": "ecs.g7.large", "password": "Fake-Plaintext-password"},
+		SelectedUpstreamStacks: map[string]string{"vpc_id": "stack-123"},
+	}))
 	require.NoError(t, err, "__upstream_* keys are platform-merged and must pass the allowlist")
 	require.NotNil(t, resp2.Msg.Request)
 
@@ -163,6 +173,6 @@ func TestCreateRequest_DB_SealsSensitiveValues(t *testing.T) {
 	require.Error(t, err, "filled sensitive value with no wired Box must fail loudly")
 	var count int
 	require.NoError(t, pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM requests WHERE form_values_json LIKE '%Fake-Plaintext-password%'`).Scan(&count))
+		`SELECT COUNT(*) FROM requests WHERE form_values_json::text LIKE '%Fake-Plaintext-password%'`).Scan(&count))
 	assert.Zero(t, count, "no request row may ever contain the plaintext")
 }
