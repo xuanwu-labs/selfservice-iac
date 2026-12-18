@@ -144,15 +144,15 @@ func shouldReplayRequest(status string, stackExists bool) bool {
 // no longer exists (destroyed) must NOT replay — the user is legitimately
 // re-requesting the same resource and used to be silently blocked.
 func (h *LifecycleHandler) shouldReplay(ctx context.Context, existing generated.Request, catalogItemID int64) bool {
-	// Only terminal statuses consult the stacks table; the lookup defaults to
-	// "alive" on error so a transient DB hiccup keeps the conservative
-	// double-submit replay rather than minting a duplicate request.
+	// Only terminal statuses consult the stacks table (repo.HasStackForTarget
+	// is the single copy of that query — the duplicate-target guard uses it
+	// too). The lookup defaults to "alive" on error so a transient DB hiccup
+	// keeps the conservative double-submit replay rather than minting a
+	// duplicate request.
 	stackExists := true
 	if orchestrator.IsTerminal(existing.Status) {
-		var alive bool
-		if err := h.pool.QueryRow(ctx,
-			`SELECT EXISTS(SELECT 1 FROM stacks WHERE catalog_item_id = $1 AND env = $2 AND tenant_id = $3 AND owner_team_id = $4)`,
-			catalogItemID, existing.EnvID, existing.TenantID, existing.TeamID).Scan(&alive); err == nil {
+		if alive, err := repo.HasStackForTarget(ctx, h.pool,
+			catalogItemID, existing.EnvID, existing.TenantID, existing.TeamID); err == nil {
 			stackExists = alive
 		}
 	}
