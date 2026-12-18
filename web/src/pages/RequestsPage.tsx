@@ -5,6 +5,7 @@ import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
 import { cancelRequest, fetchRequests, type Env, type IaCRequest, type RequestStatus } from '../api'
+import { isTerminalStatus } from '../requestStatus'
 
 const statusColor: Partial<Record<RequestStatus, string>> = {
   draft: 'default',
@@ -79,7 +80,11 @@ export default function RequestsPage() {
   }, [load])
 
   // Terminal statuses — cancel is only valid for non-terminal requests.
-  const terminalStatuses = ['completed', 'failed', 'cancelled', 'rejected']
+  // isTerminalStatus mirrors the backend state machine's terminalStates; the
+  // old inline array used the dead UI keys 'completed'/'failed', so
+  // succeeded/failed_terminal rows wrongly kept a cancel button (the backend
+  // rejected every click). Colors/labels below already cover BOTH key sets
+  // (statusToKey's canonical keys and the legacy aliases), so no change there.
 
   const handleCancel = async (id: string) => {
     try {
@@ -151,7 +156,7 @@ export default function RequestsPage() {
           {record.status === 'plan_ready' && (
             <Button type="link" onClick={() => navigate(`/requests/${record.id}`)}>Plan</Button>
           )}
-          {!terminalStatuses.includes(record.status) && (
+          {!isTerminalStatus(record.status) && (
             <Popconfirm
               title="确认取消该工单？"
               description="取消后工单进入终态，无法继续推进。"
