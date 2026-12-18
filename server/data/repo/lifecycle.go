@@ -274,8 +274,8 @@ func (r *LifecycleRepo) MergeAndPush(ctx context.Context, requestID int64) error
 	// 2. Create a scratch worktree to merge. `--detach` avoids moving main's
 	// HEAD ref in the bare repo (a bare main must stay where the remote is).
 	scratch := filepath.Join(base, fmt.Sprintf("merge-%d", requestID))
-	os.RemoveAll(scratch)
-	defer os.RemoveAll(scratch)
+	_ = os.RemoveAll(scratch)
+	defer func() { _ = os.RemoveAll(scratch) }() // best effort
 	// Drop stale worktree registrations left by a previous (failed) run —
 	// RemoveAll deletes the dir but not the bare repo's registration.
 	if out, err := execGit(ctx, repoDir, "worktree", "prune"); err != nil {
@@ -322,7 +322,7 @@ func (r *LifecycleRepo) PrepareMainWorktree(ctx context.Context, name string) (s
 	base := filepath.Join(r.worktreeRoot, "default")
 	repoDir := filepath.Join(base, "repo")
 	dir := filepath.Join(base, name)
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir)
 	if out, err := execGit(ctx, repoDir, "worktree", "prune"); err != nil {
 		_ = out
 	}
@@ -350,14 +350,14 @@ func (r *LifecycleRepo) RemoveStackDirFromMain(ctx context.Context, repoPath, re
 	base := filepath.Join(r.worktreeRoot, "default")
 	repoDir := filepath.Join(base, "repo")
 	dir := filepath.Join(base, "rmstack")
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir)
 	if out, err := execGit(ctx, repoDir, "worktree", "prune"); err != nil {
 		_ = out
 	}
 	if out, err := execGit(ctx, repoDir, "worktree", "add", "--detach", dir, "main"); err != nil {
 		return fmt.Errorf("lifecycle: worktree add: %s: %v", out, err)
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }() // best effort
 	defer func() { _, _ = execGit(ctx, repoDir, "worktree", "prune") }()
 
 	// POSIX repo path works with git -C on Windows via forward slashes.
@@ -380,7 +380,7 @@ func (r *LifecycleRepo) RemoveStackDirFromMain(ctx context.Context, repoPath, re
 
 // RemoveMainWorktree removes a scratch worktree created by PrepareMainWorktree.
 func (r *LifecycleRepo) RemoveMainWorktree(ctx context.Context, dir string) {
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir)
 	repoDir := filepath.Join(r.worktreeRoot, "default", "repo")
 	_, _ = execGit(ctx, repoDir, "worktree", "prune")
 }

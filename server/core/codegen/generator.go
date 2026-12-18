@@ -42,10 +42,10 @@ var templateFS embed.FS
 // funcMap is the shared template FuncMap. renderHCL is the only custom
 // function; it turns a Go value into HCL attribute syntax (see hcl.go).
 var funcMap = template.FuncMap{
-	"renderHCL":         renderHCLValue,
-	"joinRequiredCore":  joinSpace, // ["~> 1.0", ">= 1.0.0"] → "~> 1.0 >= 1.0.0"
-	"joinConstraints":   joinSpace, // same helper, version constraints are space-joined
-	"tagSafe":           tagSafe,   // "layer:global" → "layer/global" (terramate tag charset: [a-z0-9._-/])
+	"renderHCL":        renderHCLValue,
+	"joinRequiredCore": joinSpace, // ["~> 1.0", ">= 1.0.0"] → "~> 1.0 >= 1.0.0"
+	"joinConstraints":  joinSpace, // same helper, version constraints are space-joined
+	"tagSafe":          tagSafe,   // "layer:global" → "layer/global" (terramate tag charset: [a-z0-9._-/])
 }
 
 // tagSafe converts an internal tag like "layer:global" to terramate's valid

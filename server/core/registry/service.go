@@ -168,7 +168,7 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 	if err != nil {
 		return nil, fmt.Errorf("registry: create temp dir: %w", err)
 	}
-	defer os.RemoveAll(cloneDest)
+	defer func() { _ = os.RemoveAll(cloneDest) }() // best effort
 
 	// Resolve the git credential (if any) into a CloneAuth. The plaintext
 	// lives only for the duration of Clone; we zero it immediately after.
