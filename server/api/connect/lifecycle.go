@@ -41,6 +41,7 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
@@ -290,13 +291,13 @@ func (h *LifecycleHandler) CreateRequest(
 				"缺少必填参数：%s", strings.Join(missing, "、"))
 		}
 
-		// D52 表单输入允许清单: only keys declared in the form schema (plus
+		// D52 input allowlist: only keys declared in the form schema (plus
 		// the platform-merged __upstream_* keys, which UnknownFormFields
 		// allows by prefix) may be submitted. Runs AFTER the upstream merge
 		// above so those keys are already in the map. A schema that cannot
 		// be parsed keeps the skip-and-log behavior, matching the required
-		// guard (治理裁剪 = 只暴露少数字段; a caller able to write undeclared
-		// keys would bypass it).
+		// guard (governance exposes only a few fields; a caller able to
+		// write undeclared keys would bypass that).
 		unknown, uerr := catalog.UnknownFormFields(string(formSchemaJSON), formValues)
 		if uerr != nil {
 			log.Printf("[lifecycle] create request: golden form schema unparseable, skipping input allowlist validation: %v", uerr)
@@ -306,7 +307,7 @@ func (h *LifecycleHandler) CreateRequest(
 		}
 	}
 
-	// D51 密封: form_hash was computed from the PLAINTEXT map above
+	// D51 sealing: form_hash was computed from the PLAINTEXT map above
 	// (encodeFormValues — idempotency semantics unchanged); the map that is
 	// PERSISTED carries sealed values for contract-sensitive variables. A
 	// filled sensitive value with no wired box errors out here — it never
@@ -1443,7 +1444,7 @@ func dbRequestToProto(r *generated.Request) *lifecyclev1.LifecycleRequest {
 	}
 	if len(r.FormValuesJson) > 0 {
 		_ = json.Unmarshal(r.FormValuesJson, &out.FormValues)
-		// D51 接口不回显: sealed (secbox:v1:*) values never leave the server —
+		// D51 no echo: sealed (secbox:v1:*) values never leave the server —
 		// GetRequest and ListRequests both map through here.
 		out.FormValues = redactSealedFormValues(out.FormValues)
 	}
@@ -1832,8 +1833,13 @@ func encodeFormValues(m map[string]string) ([]byte, string, error) {
 	return b, hex.EncodeToString(sum[:]), nil
 }
 
-// redactSealedFormValues blanks every form value carrying the sealed
-// envelope prefix (D51: the API never echoes ciphertext). Ordinary values
+// scrubbedPlaceholder is what migration 025 wrote over the plaintext
+// sensitive values of requests stored before sealing existed.
+const scrubbedPlaceholder = "<scrubbed>"
+
+// redactSealedFormValues blanks every form value that must not leave the
+// server: sealed envelopes (D51: the API never echoes ciphertext) and the
+// migration-025 placeholder that replaced older plaintext. Ordinary values
 // (including empty strings) pass through. The input map is not mutated.
 func redactSealedFormValues(m map[string]string) map[string]string {
 	if m == nil {
@@ -1841,7 +1847,7 @@ func redactSealedFormValues(m map[string]string) map[string]string {
 	}
 	out := make(map[string]string, len(m))
 	for k, v := range m {
-		if secrets.IsSealed(v) {
+		if secrets.IsSealed(v) || v == scrubbedPlaceholder {
 			out[k] = ""
 			continue
 		}
@@ -1851,9 +1857,10 @@ func redactSealedFormValues(m map[string]string) map[string]string {
 }
 
 // sealSensitiveFormValues returns a COPY of formValues in which the value of
-// every contract-sensitive variable is replaced by its sealed envelope
-// (D51: CreateRequest 落库密封). The caller computes form_hash from the
-// ORIGINAL map BEFORE calling this — idempotency stays plaintext-based.
+// every contract-sensitive variable is replaced by its sealed envelope (D51:
+// values are sealed before they are persisted). The caller computes form_hash
+// from the ORIGINAL map BEFORE calling this — idempotency stays
+// plaintext-based.
 //
 // Rules:
 //   - sensitive + non-empty + not already sealed → box.Seal(varName, value)
@@ -1868,12 +1875,7 @@ func sealSensitiveFormValues(
 	formValues map[string]string,
 	box *secrets.Box,
 ) (map[string]string, error) {
-	var contract struct {
-		Variables []struct {
-			Name      string `json:"name"`
-			Sensitive bool   `json:"sensitive"`
-		} `json:"variables"`
-	}
+	var contract registry.Contract
 	if err := json.Unmarshal(contractJSON, &contract); err != nil {
 		return nil, fmt.Errorf("seal form values: parse variables contract: %w", err)
 	}

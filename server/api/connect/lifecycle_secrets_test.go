@@ -77,6 +77,16 @@ func TestRedactSealedFormValues(t *testing.T) {
 		require.Contains(t, out, "password")
 		assert.Empty(t, out["password"])
 	})
+
+	t.Run("the migration-025 placeholder is blanked as well", func(t *testing.T) {
+		// Rows scrubbed before sealing existed carry "<scrubbed>", not an
+		// envelope; the API must still answer an empty string for them.
+		out := redactSealedFormValues(map[string]string{
+			"instance_name": "web",
+			"password":      "<scrubbed>",
+		})
+		assert.Equal(t, map[string]string{"instance_name": "web", "password": ""}, out)
+	})
 }
 
 func TestSealSensitiveFormValues_SealsFilledSensitiveVars(t *testing.T) {

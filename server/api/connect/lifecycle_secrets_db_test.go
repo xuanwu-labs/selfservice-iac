@@ -126,7 +126,7 @@ func TestCreateRequest_DB_SealsSensitiveValues(t *testing.T) {
 		RequestId: resp.Msg.Request.Id,
 	}))
 	require.NoError(t, err)
-	assert.Equal(t, "", getResp.Msg.Request.FormValues["password"], "接口不回显: sealed values return empty")
+	assert.Equal(t, "", getResp.Msg.Request.FormValues["password"], "no echo: sealed values return empty")
 	assert.Equal(t, "ecs.g7.large", getResp.Msg.Request.FormValues["instance_type"])
 
 	// 3. Allowlist: an undeclared key is rejected with SCHEMA_INVALID.
