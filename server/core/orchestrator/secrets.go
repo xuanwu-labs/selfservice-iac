@@ -10,11 +10,26 @@
 package orchestrator
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 )
+
+// decodeFormValues parses the stored form values of a request. Unreadable or
+// non-object JSON is an error: going on with an empty map would silently drop
+// every sealed value and let terraform fall back to the module defaults.
+func decodeFormValues(raw []byte) (map[string]any, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var values map[string]any
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return nil, fmt.Errorf("resolver: parse form values: %w", err)
+	}
+	return values, nil
+}
 
 // unsealSecretVars builds the PlanCtx.SecretVars map: for each sensitive
 // contract variable, a stored value that IsSealed is opened with box; the

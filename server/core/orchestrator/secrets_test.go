@@ -108,3 +108,30 @@ func TestUnsealSecretVars_NilContractOrEmptyValues(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
+
+// ResolvePlanCtx used to drop the error of decoding the stored form values
+// and go on with an empty map: every sealed value would silently vanish and
+// terraform would fall back to the module defaults.
+func TestDecodeFormValues(t *testing.T) {
+	t.Run("empty means no values", func(t *testing.T) {
+		got, err := decodeFormValues(nil)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("an object decodes", func(t *testing.T) {
+		got, err := decodeFormValues([]byte(`{"password":"secbox:v1:x","instance_name":"web"}`))
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{"password": "secbox:v1:x", "instance_name": "web"}, got)
+	})
+
+	t.Run("unreadable JSON is an error instead of an empty map", func(t *testing.T) {
+		_, err := decodeFormValues([]byte(`{"password":`))
+		require.Error(t, err)
+	})
+
+	t.Run("a non-object is an error", func(t *testing.T) {
+		_, err := decodeFormValues([]byte(`["x"]`))
+		require.Error(t, err)
+	})
+}

@@ -443,9 +443,9 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 			return nil, fmt.Errorf("resolver: unmarshal contract: %w", err)
 		}
 	}
-	var formValues map[string]any
-	if len(req.FormValuesJson) > 0 {
-		_ = json.Unmarshal(req.FormValuesJson, &formValues)
+	formValues, err := decodeFormValues(req.FormValuesJson)
+	if err != nil {
+		return nil, err
 	}
 	secretVars, err := unsealSecretVars(&contract, formValues, r.box)
 	if err != nil {
