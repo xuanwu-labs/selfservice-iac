@@ -19,11 +19,13 @@ package terramate
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // StackOutput is one Terraform output as persisted in stacks.outputs_json.
@@ -190,4 +192,68 @@ func indexKeyText(raw json.RawMessage) string {
 		return compact.String()
 	}
 	return string(raw)
+}
+
+// StackInventory is the sanitized result of CollectInventory: parsed outputs
+// and resources ready for stacks.outputs_json / stacks.resources_json.
+type StackInventory struct {
+	Outputs   []StackOutput
+	Resources []StackResource
+}
+
+// inventoryCmdTimeout bounds each collection subprocess (D48 risk note: the
+// two extra commands must not extend reconciling indefinitely; on timeout the
+// collection fails and the pipeline moves on without changing the result).
+const inventoryCmdTimeout = 2 * time.Minute
+
+// CollectInventory runs `terraform output -json` and `terraform state pull`
+// in dir — the same Adapter + buildEnv credential path RunPlan/RunApply use —
+// and parses both into the sanitized StackInventory. Any subprocess or parse
+// failure aborts the whole collection (the caller logs it and moves on; the
+// request result is unaffected).
+func (r *PlanApplyRunner) CollectInventory(ctx context.Context, dir string, pctx *PlanCtx) (*StackInventory, error) {
+	if dir == "" {
+		return nil, fmt.Errorf("terramate: CollectInventory dir is empty")
+	}
+	env, err := r.buildEnv(ctx, pctx)
+	if err != nil {
+		return nil, fmt.Errorf("terramate: collect inventory: %w", err)
+	}
+
+	outRes, err := r.runInventoryCmd(ctx, dir, env,
+		[]string{"run", "--", r.tfBinary, "output", "-json", "-no-color"})
+	if err != nil {
+		return nil, fmt.Errorf("terramate: terraform output failed: %w", err)
+	}
+	stateRes, err := r.runInventoryCmd(ctx, dir, env,
+		[]string{"run", "--", r.tfBinary, "state", "pull", "-no-color"})
+	if err != nil {
+		return nil, fmt.Errorf("terramate: state pull failed: %w", err)
+	}
+
+	outputs, err := ParseTerraformOutputs([]byte(outRes.Stdout))
+	if err != nil {
+		return nil, fmt.Errorf("terramate: %w", err)
+	}
+	resources, err := ParseTerraformState([]byte(stateRes.Stdout))
+	if err != nil {
+		return nil, fmt.Errorf("terramate: %w", err)
+	}
+	return &StackInventory{Outputs: outputs, Resources: resources}, nil
+}
+
+// runInventoryCmd runs one inventory subprocess under a per-command timeout,
+// treating both a transport error and a non-zero exit as failure (stderr tail
+// kept for the operator-facing log line).
+func (r *PlanApplyRunner) runInventoryCmd(ctx context.Context, dir string, env, args []string) (RunResult, error) {
+	cmdCtx, cancel := context.WithTimeout(ctx, inventoryCmdTimeout)
+	defer cancel()
+	res, err := r.adapter.RunWithEnv(cmdCtx, dir, args, env)
+	if err != nil {
+		return res, fmt.Errorf("%v (exit %d, stderr tail: %s)", err, res.ExitCode, tail(res.Stderr, 400))
+	}
+	if res.ExitCode != 0 {
+		return res, fmt.Errorf("exit %d, stderr tail: %s", res.ExitCode, tail(res.Stderr, 400))
+	}
+	return res, nil
 }
