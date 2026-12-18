@@ -1,7 +1,7 @@
 {{- /* backend.tf.tmpl — multi-cloud state backend rendering.
    Supports: s3 (AWS + MinIO), oss (Alibaba Cloud), cos (Tencent Cloud).
    Per-industry best practices (HashiCorp docs + cloud provider guides):
-     - s3:   bucket + region + key + DynamoDB lock_table + endpoint (MinIO)
+     - s3:   bucket + region + key + DynamoDB lock_table + endpoints.s3 (MinIO)
      - oss:  bucket + region + key + prefix + TableStore lock (tablestore_endpoint/tablestore_table)
      - cos:  bucket + region + key + prefix + encrypt
    Credentials are NEVER rendered here — injected via env at runtime.
@@ -13,7 +13,9 @@ terraform {
     region = "{{.Backend.Region}}"
     key    = "{{.StateKey}}"
     {{- if .Backend.Endpoint}}
-    endpoint                    = "{{.Backend.Endpoint}}"
+    endpoints = {
+      s3 = "{{.Backend.Endpoint}}"
+    }
     use_path_style              = true
     skip_credentials_validation = true
     skip_metadata_api_check     = true

@@ -9,7 +9,9 @@ data "terraform_remote_state" "{{.Alias}}" {
     region = "{{$.Backend.Region}}"
     key    = "{{.StateKey}}"
     {{- if $.Backend.Endpoint}}
-    endpoint                    = "{{$.Backend.Endpoint}}"
+    endpoints = {
+      s3 = "{{$.Backend.Endpoint}}"
+    }
     use_path_style              = true
     skip_credentials_validation = true
     skip_metadata_api_check     = true
