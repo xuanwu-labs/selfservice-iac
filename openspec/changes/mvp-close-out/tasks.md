@@ -27,7 +27,7 @@
 - [x] 4.2 实现：`terramate.ParseTerraformOutputs`、`ParseTerraformState` 纯函数（输出打码、属性白名单）与 `PlanApplyRunner.CollectInventory`（`server/core/terramate`）
 - [x] 4.3 测试：解析纯函数的表驱动用例（含 sensitive 输出、`password` 与 `private_key` 属性被丢弃）；`CollectInventory` 用 fake Adapter（`go test ./core/terramate/...`）
 - [x] 4.4 实现：reconciling 阶段调用采集并写入 stacks，记录最近工单；失败记事件、不改变结果（`server/core/orchestrator`、`server/data/repo`）
-- [x] 4.5 测试：`go test ./core/orchestrator/...`（fake runner + fake recorder，覆盖成功与失败两条路径）；`go test ./data/repo/...`
+- [x] 4.5 测试：`go test ./core/orchestrator/...`（fake runner + fake recorder，覆盖成功与失败两条路径）；`go test ./data/repo/...`（数据库用例在真实的空库上跑通：测试写好后第一次能跑时暴露出造数缺字段、没初始化 id 生成器、没造工单行三处问题，已修）
 - [x] 4.6 实现：`Stack` 追加 `outputs`、`resources`、`last_request_id` 并 `buf generate`；`ListStacks`、`ListUpstreamStacks` 填充新字段
 - [x] 4.7 实现：资源清单详情抽屉（输出值、资源清单、最近工单、commit；未采集时显示"暂无"）
 - [x] 4.8 测试：清单展示纯函数的 vitest 用例；界面核对与接口数据一致（浏览器实测：抽屉里的采集时间、6 个输出值、2 条资源、最近工单、commit 与 `ListStacks` 返回逐项一致；核对中发现并修复了 4.9 的两处缺陷）
@@ -47,6 +47,11 @@
 - [x] 5.7 实现：状态后端模板改用 `endpoints` 映射，去除 Terraform 的弃用告警（`server/core/codegen/templates`）
 - [x] 5.7b 测试：`TestGenerate_S3EndpointUsesEndpointsMap`（`go test ./core/codegen/...`）
 - [x] 5.8 测试：`ProviderSet` 必须登记本包全部 handler 构造器（补 5.3 所在提交缺的复现测试；两轴评审发现）
+- [x] 5.9 实现：迁移 013 的三条种子语句补上与带条件唯一索引匹配的 `WHERE deleted_at IS NULL`——此前任何空库都过不了 013，全仓的数据库测试因此从未真正运行过（开发库的 013 是在文件被改动前执行的，所以没暴露）
+- [x] 5.9b 测试：`TestNew_FreshDatabaseIsMigratedAndSeeded`（空库上应用整条迁移链并核对种子；`go test ./pkg/db/`，需 Docker）
+- [x] 5.10 实现：清理 golangci-lint 存量 50 条（合并门槛 `make lint` 全绿），其中两处是真实缺陷——`ListCloudAccounts` 与 `SaveTeamGrant` 里被变量遮蔽吞掉的查询错误
+- [x] 5.10b 测试：两个 handler 的查询失败路径用例（连不可达的连接池；`go test ./api/connect/`）
+- [x] 5.11 测试：修到本 change 的 4 个数据库用例在真实的空库上通过（密封落库、迁移 025 回归、清单持久化两个）——写的时候没有可用 Docker，修好了迁移 013 之后才第一次运行
 
 ## 06-敏感输入保护
 
@@ -72,4 +77,4 @@
 ## 08-收口
 
 - [x] 8.1 两轴 code-review（规范轴 / 规格轴），修复属实发现。共两轮：第一轮覆盖分支全部提交，第二轮覆盖敏感输入接线的 11 个提交。属实的代码发现全部修复——迁移 025 第一版会静默一行都不清洗、两个数据库测试的造数缺非空列（到 CI 必然失败）、解封时表单值解析失败被静默忽略、被清洗的存量值经接口回显占位符、敏感变量非空默认值被写成字面量；另修了 registry 两处错误码、资源清单的状态列与"部署于"列、lint 残留与注释里的本机路径。判断性意见里留到后续的：目标四元组类型化、handler 业务逻辑下沉、`wire_gen.go` 手工维护
-- [ ] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证
+- [x] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证。结果：`make lint` 0 条；`go build` / `go vet` / 短测试 35 个包通过（本机没有 make 与 C 编译器，用等价的底层命令跑的，未带 `-race`）。含数据库的全量测试（`make test-db`，经 `server/AGENTS.md` 写明的远程 Docker）本轮才第一次真正跑通：本 change 的数据库用例全部通过；另有 11 个本分支未触碰的旧数据库测试仍失败，属之前就存在的问题，处理方式待维护者决定
