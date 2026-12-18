@@ -8,7 +8,6 @@ package orchestrator
 
 import (
 	"encoding/base64"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -19,22 +18,15 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 )
 
-// newTestBox builds a Box over a fresh pinned key.
+// newTestBox builds a Box over a fresh pinned key. t.Setenv pins and
+// auto-restores AETHER_SECRET_KEY.
 func newTestBox(t *testing.T) *secrets.Box {
 	t.Helper()
 	key := make([]byte, 32)
 	for i := range key {
 		key[i] = byte(i + 1)
 	}
-	prev, hadPrev := os.LookupEnv("AETHER_SECRET_KEY")
 	t.Setenv("AETHER_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
-	t.Cleanup(func() {
-		if hadPrev {
-			os.Setenv("AETHER_SECRET_KEY", prev)
-		} else {
-			os.Unsetenv("AETHER_SECRET_KEY")
-		}
-	})
 	store, err := secrets.NewSecretStore(zap.NewNop(), false)
 	require.NoError(t, err)
 	return secrets.NewBox(store)

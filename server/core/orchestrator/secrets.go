@@ -16,16 +16,12 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 )
 
-// scrubbedPlaceholder is what migration 025 wrote over legacy plaintext. It
-// is NOT ciphertext — unsealing must skip it (the request's secret is gone
-// and the request must be re-created to obtain a working one).
-const scrubbedPlaceholder = "<scrubbed>"
-
 // unsealSecretVars builds the PlanCtx.SecretVars map: for each sensitive
 // contract variable, a stored value that IsSealed is opened with box; the
-// migration placeholder, empty values and legacy plaintext are skipped. A
-// sealed value with a nil box, or a failed GCM open, returns an error — the
-// error names the variable but never echoes the ciphertext.
+// migration-025 placeholder ("<scrubbed>" — see the migration), empty values
+// and legacy plaintext are skipped. A sealed value with a nil box, or a
+// failed GCM open, returns an error — the error names the variable but never
+// echoes the ciphertext.
 func unsealSecretVars(
 	contract *registry.Contract,
 	formValues map[string]any,

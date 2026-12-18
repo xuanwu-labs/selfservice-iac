@@ -10,7 +10,6 @@ package connect
 import (
 	"encoding/base64"
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,22 +20,14 @@ import (
 )
 
 // newSealTestBox builds a Box over a pinned 32-byte key (independent of the
-// host environment).
+// host environment). t.Setenv pins and auto-restores AETHER_SECRET_KEY.
 func newSealTestBox(t *testing.T) *secrets.Box {
 	t.Helper()
 	key := make([]byte, 32)
 	for i := range key {
 		key[i] = byte(i + 1)
 	}
-	prev, hadPrev := os.LookupEnv("AETHER_SECRET_KEY")
 	t.Setenv("AETHER_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
-	t.Cleanup(func() {
-		if hadPrev {
-			os.Setenv("AETHER_SECRET_KEY", prev)
-		} else {
-			os.Unsetenv("AETHER_SECRET_KEY")
-		}
-	})
 	store, err := secrets.NewSecretStore(zap.NewNop(), false)
 	require.NoError(t, err)
 	return secrets.NewBox(store)
