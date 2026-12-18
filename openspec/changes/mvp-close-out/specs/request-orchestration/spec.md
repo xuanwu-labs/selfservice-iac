@@ -67,3 +67,29 @@ reconciling 阶段 MUST 在 apply 成功后采集 Terraform 输出与资源清�
 
 - **WHEN** 同目标只有 failed_terminal / cancelled / rejected 的历史工单，且没有资源栈
 - **THEN** 允许新建工单
+
+### Requirement: 敏感值在执行期注入
+
+`ResolvePlanCtx` MUST 解封本工单的敏感值放进 `PlanCtx.SecretVars`（变量名到明文的映射）。`PlanApplyRunner` MUST 在 plan、apply、destroy 三条路径上把每个有值的敏感变量以 `TF_VAR_<name>` 注入 terraform 子进程的环境；没有提供值的敏感变量不注入。`PlanCtx` MUST NOT 以任何形式进入日志或错误消息。
+
+#### Scenario: 带密码的工单执行 plan
+
+- **WHEN** 工单的 `password` 是密封值，状态进入 planning
+- **THEN** 子进程环境含 `TF_VAR_password`，值为解封后的明文
+- **AND** 该值只出现在子进程环境，不写入工作区的任何文件
+
+#### Scenario: 未提供敏感值
+
+- **WHEN** 工单没有提供 `password`
+- **THEN** 子进程环境不含 `TF_VAR_password`
+
+#### Scenario: 解封失败
+
+- **WHEN** 密文被篡改，或主密钥与密封时不一致
+- **THEN** `ResolvePlanCtx` 返回错误，工单按既有的 plan 阶段失败路径处理
+- **AND** 错误消息不含密文内容
+
+#### Scenario: 销毁同样注入
+
+- **WHEN** 对带敏感值的栈执行销毁
+- **THEN** destroy 子进程的环境同样含 `TF_VAR_<name>`

@@ -39,14 +39,27 @@
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 
-## 06-模块库与全链路一对一验证
+## 06-敏感输入保护
 
-- [ ] 6.1 实现：修正 ECS 模块 `instance_type` 校验与可用的规格 / 镜像默认值；打通 nat-gateway 链路
-- [ ] 6.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留
-- [ ] 6.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）
-- [ ] 6.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入）
+- [ ] 6.1 实现：`core/secrets` 的 `Box`（密封 / 解封，`secbox:v1:` 前缀，附加认证数据绑定变量名）；`CreateRequest` 对模块契约标记 `sensitive` 的输入值先密封再落库，`form_hash` 仍按明文计算（`server/core/secrets`、`server/api/connect/lifecycle.go`）
+- [ ] 6.2 测试：`Box` 往返、篡改密文或换变量名解封失败；落库值为密封格式且 `form_hash` 不变
+- [ ] 6.3 实现：codegen 对敏感变量不写字面值——模块参数转接为 `var.<name>`，生成 `sensitive = true` 的根变量声明；按实例区分的敏感字段报错；溯源快照写 `<secret>`（`server/core/codegen`）
+- [ ] 6.4 测试：golden 文件断言生成物不含明文；溯源快照不含明文（`go test ./core/codegen/...`）
+- [ ] 6.5 实现：`ResolvePlanCtx` 解封本工单的敏感值放进 `PlanCtx.SecretVars`；`PlanApplyRunner` 以 `TF_VAR_<name>` 注入子进程环境，plan / apply / destroy 共用；`PlanCtx` 不进日志（`server/core/orchestrator`、`server/core/terramate`）
+- [ ] 6.6 测试：fake Adapter 断言环境含 `TF_VAR_password`；缺值时不注入；`PlanCtx` 的格式化输出不含明文
+- [ ] 6.7 实现：`CreateRequest` 输入允许清单（表单 schema 之外的键拒绝，`SCHEMA_INVALID`）；`GetRequest` / `ListRequests` 对敏感值返回空串；工单详情对密码控件字段显示"已隐藏"（`server/core/catalog`、`server/api/connect/lifecycle.go`、`web/src`）
+- [ ] 6.8 测试：允许清单纯函数的表驱动用例；proto 映射打码；前端显示逻辑的 vitest 用例
+- [ ] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；删除开发机上含明文的遗留请求工作树
+- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文
 
-## 07-收口
+## 07-模块库与全链路一对一验证
 
-- [ ] 7.1 两轴 code-review（规范轴 / 规格轴），修复属实发现
-- [ ] 7.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证
+- [ ] 7.1 实现：定位并修正 ECS 申请在真实云上 apply 失败的原因；打通 nat-gateway 链路
+- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留
+- [ ] 7.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）
+- [ ] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段）
+
+## 08-收口
+
+- [ ] 8.1 两轴 code-review（规范轴 / 规格轴），修复属实发现
+- [ ] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证

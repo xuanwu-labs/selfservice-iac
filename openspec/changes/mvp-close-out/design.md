@@ -8,6 +8,8 @@
 - 同团队、同环境、同目录项可以反复申请，栈路径相同，后一次会覆盖前一次。
 - 对 W19–W32 的两轴评审共 34 条属实发现（主提案 `assess/code-review-w19-w32-20261218.md`）。
 - 真实云上只验证了 VPC、VSwitch、安全组；ECS 九次申请全部在 apply 阶段失败，nat-gateway 从未申请。
+- 模块契约里标了 `sensitive = true` 的变量（如 ECS 的 `password`）没有按主设计处理：用户填写的值被原样写进生成的 HCL，明文存在工单的 `form_values_json` 与 `resolved_params_json` 里，并随 `ListRequests` 返回。执行仓库的 main 里目前没有明文，只因为 ECS 的 apply 一直没成功——生成代码到 reconciling 阶段才推送。主设计 docs/06 §5.2 的占位符契约是针对 provider 块写的（环境变量优先于字面值），对模块参数不成立，一直没有可执行的方案。
+- `CreateRequest` 不校验输入键是否在表单 schema 内：表单没暴露的字段（包括敏感字段和 `create`、`deletion_protection` 这类开关）可以直接经接口写入。
 
 约束：不改 Terramate；proto 只做向后兼容的追加；按设计属 Phase 2 的能力（OIDC、RBAC、容器执行器、审批 DSL、异步执行）不在本 change。
 
@@ -19,6 +21,7 @@
 - M3 申请后能看进度、看结果、看资源（输出值、资源清单、关联工单与 commit）。
 - M4 手册每个功能点一对一验证通过。
 - M5 两轴评审的属实发现全部修复，且修复带测试。
+- M6 用户填写的敏感值不出现在 Git、接口响应和日志里，落库为密文；执行期由平台注入。
 
 **非目标**：身份认证与 RBAC、容器化执行器、审批 DSL、异步执行；抽象与接口隔离的调整；前端重新设计（换 UI 库）。这三项在 MVP 之后另行立项。
 
@@ -44,6 +47,21 @@
 - **决策**：`Stack` 消息追加 `outputs`（`repeated StackOutput`）、`resources`（`repeated StackResource`）、`last_request_id`。不新增 RPC。数据随 `LifecycleService.ListStacks`（Server 层）一次返回。
 - **备选**：新增 `GetStack` / `ListStackResources` RPC——多出请求和权限面，清单页一次取够即可。
 
+### D51 — 敏感变量：Git 只留声明，运行期注入
+- **决策**：以模块契约的 `sensitive` 标记为唯一判据，贯穿四处。
+  1. **落库**：`CreateRequest` 对敏感变量的输入值先密封再写入 `form_values_json`。密封值是带版本前缀的字符串 `secbox:v1:<base64>`，由 `core/secrets` 的 `Box` 用平台主密钥（`AETHER_SECRET_KEY`，与云凭据同一把）做 AES-GCM，附加认证数据绑定变量名。幂等用的 `form_hash` 仍按明文计算，幂等语义不变。
+  2. **生成**：codegen 对敏感变量不写字面值。模块参数写成 `password = var.password`，并在栈的根模块生成 `variable "password" { type = string, sensitive = true }`。是否提供过值不影响生成结果，确定性不变。`resolved_params_json` 的溯源快照里，敏感变量的值写固定占位 `<secret>`。
+  3. **执行**：`ResolvePlanCtx` 解封本工单的敏感值放进 `PlanCtx.SecretVars`，`PlanApplyRunner` 以 `TF_VAR_<name>` 注入子进程环境。plan、apply、destroy 三条路径共用 `buildEnv`，只实现一处。`PlanCtx` 不进日志，不进错误消息。
+  4. **接口**：`GetRequest`、`ListRequests` 返回的表单值里，敏感变量一律为空串，界面显示"已隐藏"。
+- **理由**：`TF_VAR_` 是 Terraform 的原生机制，Git 里的代码可以直接 `terraform plan`；密文内嵌在工单里，不需要改表结构。
+- **备选**：按主设计 docs/06 §5.2 把 `__TM_SECRET_<NAME>__` 写进 HCL、执行前由执行器替换——执行前改写工作区文件会让工作区与 Git 不一致。把敏感值存进 `credentials` 表——要改表的 kind 约束和轮换语义，收益只是复用一张表。
+- **不做**：map 基数下按实例区分的敏感字段（codegen 遇到即报错；MVP 没有这种目录项）；敏感值的轮换，以及引用已有凭据而不是填写明文（Phase 2）。
+
+### D52 — 表单输入允许清单
+- **决策**：`CreateRequest` 只接受表单 schema（`form_schema_json`）里声明的键，以及平台自己合并的 `__upstream_*` 键；其余键返回 `SCHEMA_INVALID` + `invalid_argument`，消息列出多余的字段。规则是 `server/core/catalog` 里的纯函数，与必填校验 `MissingRequiredFields` 并列。表单 schema 解析失败时跳过这项校验并记日志，与必填校验的既有行为一致。
+- **理由**：表单裁剪的治理含义是"只暴露少数字段，其余走默认值"。后端没有允许清单时，调用方经接口就能写入未暴露的变量，绕过治理。
+- **备选**：只拒绝敏感键——开关类的隐藏字段同样不该被绕过，且规则会随敏感标记的准确性变化。
+
 ### 错误语义（沿用 D 系列既有原则，不新开编号）
 - core 层保留 sentinel 链（`%w`），handler 用 `errors.Is` 识别后映射。
 - 参数解析失败、校验失败 → `SCHEMA_INVALID` + `invalid_argument`；重复版本 → 已存在语义；重复申请 → `STATE_CONFLICT` + `failed_precondition`。
@@ -54,9 +72,11 @@
 - `server/core/registry`：注册路径校验、sentinel。
 - `server/api/connect/registry.go`：错误映射抽成纯函数。
 - `server/api/connect/lifecycle.go`：`shouldReplayRequest`、重复申请判定、`clientMessage` 抽成纯函数并由 handler 调用。handler 层业务逻辑的完整下沉不在本 change，这里只抽出可测的 seam。
-- `server/core/catalog`：`missingRequiredFields`（黄金表单必填校验）。
-- `server/core/terramate`：`CollectInventory` 与两个解析纯函数。
-- `server/core/orchestrator`：reconciling 阶段调用采集；导出 `ScrubPaths`。
+- `server/core/catalog`：`missingRequiredFields`（黄金表单必填校验）；表单输入允许清单。
+- `server/core/secrets`：`Box`（密封 / 解封工单里的敏感值）。
+- `server/core/codegen`：敏感变量转接为根变量；溯源快照里写占位。
+- `server/core/terramate`：`CollectInventory` 与两个解析纯函数；`TF_VAR_` 注入。
+- `server/core/orchestrator`：reconciling 阶段调用采集；`ResolvePlanCtx` 解封敏感值；导出 `ScrubPaths`。
 - `server/data/repo`：`stacks` 增列与更新方法；重复判定查询。
 - `contracts/platform/v1/lifecycle/dto.proto`：追加字段；`buf generate` 重出 Go / TS。
 - `web/src`：资源清单详情抽屉；版本字段；`statusToKey` 单一映射。
@@ -66,6 +86,8 @@
 - 新增 goose 迁移：`stacks` 追加 `outputs_json`（默认 `{}`）、`resources_json`（默认 `[]`）、`inventory_captured_at`、`last_request_id`（可空）；down 删列。
 - 代码回滚后新增列闲置，无害。
 - 既有栈的新增列为空，界面显示"暂无（部署于旧版本）"；下一次 apply 后补齐。
+- 新增 goose 迁移清洗存量：已有工单的 `form_values_json` 与 `resolved_params_json` 里，属于敏感变量的明文值替换为占位 `<scrubbed>`，按各自模块契约的 `sensitive` 标记判定。这些工单的敏感值不可恢复，重试时需重新申请。开发库里受影响的只有 9 条失败的 ECS 测试工单。
+- 开发机上遗留的请求工作树（`server/tmp/workspaces/default/req-*`）里有含明文的旧 `main.tf`，随本次一并删除；工作树按需重建，不保存任何唯一数据。
 
 ## 06-测试策略
 
@@ -73,12 +95,16 @@
 - 数据库测试（testcontainers，CI 执行；无 Docker 的开发机显式 `t.Skip`）：`go test ./data/repo/...`。
 - 前端逻辑：`npm test`（vitest）。界面改动在行为可用后用浏览器核对，不先写端到端测试。
 - 真实云一对一验证：五个模块各走一遍全链；零上下文 agent 按手册逐项走查。
+- 敏感值不落明文：对生成物（golden 文件）、溯源快照、proto 映射、runner 的环境变量分别断言。真实云上带密码申请一次 ECS 成功后，核对执行仓库、元数据库、接口响应均无明文。
 - 收口：`make build`、`make test`、`make lint`。
 
 ## 07-风险与开放问题
 
 - [采集延长 reconciling 时长] → 两个命令各设超时；失败不阻塞结果。
 - [敏感信息入库] → D49 脱敏；测试覆盖 sensitive 输出与 `password`、`private_key` 属性被丢弃。
+- [存量清洗不可逆] → 只改敏感键；迁移前先按同样条件计数核对。受影响的全是测试工单。
+- [敏感值经环境变量进入子进程] → 与云凭据走同一条 `buildEnv` 路径，子进程结束即消失；`PlanCtx` 的格式化输出不包含 `SecretVars`。Terraform 对 `sensitive` 变量的值在 plan / apply 输出里打码。
+- [允许清单误伤既有调用方] → 只拦表单 schema 之外的键；前端提交的就是 schema 内的字段加 `__upstream_*`，不受影响。
 - [重复拦截误伤] → 只拦"已有栈"与"进行中工单"；失败、取消、拒绝的不拦；幂等重放优先。
 - [ECS 可购规格取决于云账号授权] → 验证阶段实测；若账号确实无购买权限，记录为外部限制并在手册注明。
 - 开放问题：同目标多实例应该用基数配置还是实例名表达——MVP 之后的抽象评估里定。

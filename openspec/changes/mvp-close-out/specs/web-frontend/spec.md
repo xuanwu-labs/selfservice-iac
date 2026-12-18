@@ -43,3 +43,19 @@
 - **WHEN** 远端分支 / 标签拉取失败，或用户需要填写 commit SHA
 - **THEN** 用户可以直接输入任意 Git ref
 - **AND** 提交值不含下拉项的装饰前缀（如分支、标签图标）
+
+## ADDED Requirements
+
+### Requirement: 敏感字段不显示明文
+
+申请表单里以密码控件（`ui:widget` 为 `password`）声明的字段 MUST 以密码框录入。工单详情展示表单值时，这类字段 MUST 显示为"已隐藏"，界面不得出现明文。
+
+#### Scenario: 密码框录入
+
+- **WHEN** 申请表单包含以密码控件声明的 `password` 字段
+- **THEN** 输入内容以掩码显示
+
+#### Scenario: 详情页不回显
+
+- **WHEN** 用户打开一个填写过密码的工单详情
+- **THEN** `password` 一栏显示"已隐藏"
