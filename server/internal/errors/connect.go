@@ -2,6 +2,8 @@ package errors
 
 import (
 	"context"
+	stderrors "errors"
+	"log"
 
 	"connectrpc.com/connect"
 
@@ -15,13 +17,21 @@ import (
 // message — they get a typed INTERNAL_ERROR.
 //
 // Errors already structured via errors.New (IsConnectError == true) pass
-// through unchanged so their original code/details are preserved.
+// through with their original code/details preserved.
+//
+// Task 2.1 close-out: this is the single EXIT for every client-bound error
+// message, so it is also where path scrubbing is enforced uniformly — each
+// outgoing message goes through ScrubPaths (the same scrubber the timeline
+// events use). When scrubbing actually changed the message, the raw text is
+// logged once so operators keep the full copy. Handlers that pre-scrub via
+// clientMessage (and log the raw error themselves) simply produce messages
+// the exit scrubber no longer changes, so they never double-log.
 //
 // Known limitation: the check is IsConnectError, which is true for ANY
 // *connect.Error — including ones a handler built directly via connect.NewError
-// without going through this package. Such errors pass through. Enforcing
-// "every structured error must come from errors.New" requires a lint rule or a
-// custom error type; deferred. Place this AFTER business interceptors.
+// without going through this package. Such errors pass through (scrubbed).
+// Enforcing "every structured error must come from errors.New" requires a lint
+// rule or a custom error type; deferred. Place this AFTER business interceptors.
 func WrapInterceptor() connect.Interceptor {
 	return &wrapInterceptor{}
 }
@@ -34,13 +44,7 @@ func (i *wrapInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		if err == nil {
 			return resp, nil
 		}
-		if IsConnectError(err) {
-			// Already a structured *connect.Error — preserve it.
-			return resp, err
-		}
-		// Raw error — wrap as INTERNAL_ERROR so the client gets a structured
-		// error instead of a leaked internal message.
-		return resp, NewFromError(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal, err)
+		return resp, ScrubbedExitError(err)
 	}
 }
 
@@ -54,11 +58,49 @@ func (i *wrapInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc
 		if err == nil {
 			return nil
 		}
-		if IsConnectError(err) {
-			return err
-		}
-		return NewFromError(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal, err)
+		return ScrubbedExitError(err)
 	}
+}
+
+// ScrubbedExitError is the last stop before an error message reaches a
+// client. Raw (unstructured) errors keep the existing behavior — wrapped as
+// a structured INTERNAL_ERROR — while every message, raw or structured, is
+// run through ScrubPaths. Structured errors keep their gRPC code, business
+// code (ErrorInfo reason) and details; a rebuilt *connect.Error is only
+// produced when scrubbing actually changed the message, so untouched errors
+// pass through by identity. A message that changed is logged once with its
+// original text.
+func ScrubbedExitError(err error) error {
+	cerr := new(connect.Error)
+	if !stderrors.As(err, &cerr) {
+		// Raw error — wrap as INTERNAL_ERROR so the client gets a structured
+		// error instead of a leaked internal message (existing behavior),
+		// scrubbing the message first.
+		msg := err.Error()
+		scrubbed := ScrubPaths(msg)
+		if scrubbed != msg {
+			log.Printf("[errors] client-bound error message scrubbed (raw text kept in server log): %s", msg)
+		}
+		return NewFromError(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal, stderrors.New(scrubbed))
+	}
+
+	msg := cerr.Message()
+	scrubbed := ScrubPaths(msg)
+	if scrubbed == msg {
+		// Nothing to scrub — preserve the original error untouched.
+		return err
+	}
+	log.Printf("[errors] client-bound error message scrubbed (raw text kept in server log): %s", msg)
+	out := connect.NewError(cerr.Code(), stderrors.New(scrubbed))
+	for key, vals := range cerr.Meta() {
+		for _, v := range vals {
+			out.Meta().Set(key, v)
+		}
+	}
+	for _, d := range cerr.Details() {
+		out.AddDetail(d)
+	}
+	return out
 }
 
 // Compile-time check: wrapInterceptor implements connect.Interceptor.

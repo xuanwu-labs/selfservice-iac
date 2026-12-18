@@ -45,7 +45,7 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/auth"
 	pkgerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
-	"github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/common"
+	commonv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/common"
 	lifecyclev1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle"
 	lifecyclev1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle/lifecyclev1connect"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
@@ -1727,7 +1727,10 @@ func parseSnowflake(field, v string) (int64, error) {
 // (worktree dirs, tool paths); the server log keeps the raw text — pass the
 // formatted message through this before handing it to pkgerrors.New.
 func clientMessage(format string, args ...any) string {
-	return orchestrator.ScrubPaths(fmt.Sprintf(format, args...))
+	// ScrubPaths lives in internal/errors (the transport-boundary package);
+	// the WrapInterceptor exit scrubs everything anyway — pre-scrubbing here
+	// exists only so the raw message can be logged first at the call sites.
+	return pkgerrors.ScrubPaths(fmt.Sprintf(format, args...))
 }
 
 // notFoundOrInternal maps a pgx.ErrNoRows to NOT_FOUND and anything else to

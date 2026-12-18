@@ -9,7 +9,7 @@
 
 ## 02-申请生命周期缺陷清零
 
-- [ ] 2.1 实现：返回客户端的错误消息统一经 `clientMessage`（格式化 + `orchestrator.ScrubPaths`），覆盖 plan 与 destroy 的失败路径；服务端日志保留原文（`server/api/connect/lifecycle.go`、`server/core/orchestrator/events.go`）
+- [x] 2.1 实现：返回客户端的错误消息统一经 `clientMessage`（格式化 + 脱敏）覆盖 plan 与 destroy 的失败路径，并在 `WrapInterceptor` 出口统一经 `errors.ScrubPaths`（`server/internal/errors`）脱敏兜底；服务端日志保留原文（`server/api/connect/lifecycle.go`、`server/core/orchestrator/events.go`）
 - [x] 2.2 测试：`clientMessage` 与 `ScrubPaths` 的表驱动用例（含带空格的路径、尾冒号路径）
 - [x] 2.3 实现：修复 `events.go`、`scrub_test.go` 注释里的回车字节；恢复 `lifecycle.go` 与 `web/src/api.ts` 两处被截断的文档注释
 - [x] 2.4 补测试：`Pipeline.Retry`、`shouldReplayRequest`、`missingRequiredFields`（`server/core/catalog`）、`statusToKey`（`go test ./core/orchestrator/... ./api/connect/... ./core/catalog/...`；`npm test`）

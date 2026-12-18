@@ -65,7 +65,7 @@
 ### 错误语义（沿用 D 系列既有原则，不新开编号）
 - core 层保留 sentinel 链（`%w`），handler 用 `errors.Is` 识别后映射。
 - 参数解析失败、校验失败 → `SCHEMA_INVALID` + `invalid_argument`；重复版本 → 已存在语义；重复申请 → `STATE_CONFLICT` + `failed_precondition`。
-- 返回客户端的消息经 `orchestrator.ScrubPaths` 脱敏；服务端日志保留原文。
+- 返回客户端的消息在 `WrapInterceptor` 出口统一经 `errors.ScrubPaths`（`server/internal/errors`，时间线事件共用同一实现）脱敏；服务端日志保留原文。
 
 ## 04-涉及的模块
 
@@ -76,7 +76,7 @@
 - `server/core/secrets`：`Box`（密封 / 解封工单里的敏感值）。
 - `server/core/codegen`：敏感变量转接为根变量；溯源快照里写占位。
 - `server/core/terramate`：`CollectInventory` 与两个解析纯函数；`TF_VAR_` 注入。
-- `server/core/orchestrator`：reconciling 阶段调用采集；`ResolvePlanCtx` 解封敏感值；导出 `ScrubPaths`。
+- `server/core/orchestrator`：reconciling 阶段调用采集；`ResolvePlanCtx` 解封敏感值；`ScrubPaths` 归属 `server/internal/errors`（不再由 orchestrator 导出）。
 - `server/data/repo`：`stacks` 增列与更新方法；重复判定查询。
 - `contracts/platform/v1/lifecycle/dto.proto`：追加字段；`buf generate` 重出 Go / TS。
 - `web/src`：资源清单详情抽屉；版本字段；`statusToKey` 单一映射。

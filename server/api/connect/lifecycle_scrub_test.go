@@ -10,22 +10,23 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
+	pkgerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
 )
 
-// TestScrubPathsExported pins the shared scrubber seam: a Windows path loses
-// its host directory prefix and keeps the basename; text without paths
+// TestScrubPathsShared pins the shared scrubber seam (implementation lives in
+// internal/errors; its full contract table is tested there): a Windows path
+// loses its host directory prefix and keeps the basename; text without paths
 // passes through unchanged.
-func TestScrubPathsExported(t *testing.T) {
+func TestScrubPathsShared(t *testing.T) {
 	t.Run("absolute path collapses to basename", func(t *testing.T) {
-		out := orchestrator.ScrubPaths(`plan failed: exec in E:\Iac\x\y\terraform.exe: exit 1`)
+		out := pkgerrors.ScrubPaths(`plan failed: exec in E:\Iac\x\y\terraform.exe: exit 1`)
 		assert.NotContains(t, out, `E:\Iac`, "host filesystem layout must be scrubbed")
 		assert.Contains(t, out, "terraform.exe", "basename must survive for diagnosis")
 	})
 
 	t.Run("plain message is unchanged", func(t *testing.T) {
 		const in = "state lock timeout after 30s"
-		assert.Equal(t, in, orchestrator.ScrubPaths(in))
+		assert.Equal(t, in, pkgerrors.ScrubPaths(in))
 	})
 }
 
