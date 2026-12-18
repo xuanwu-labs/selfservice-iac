@@ -1,11 +1,11 @@
 ## 01-模块注册缺陷清零
 
-- [ ] 1.1 实现：注册路径在持久化依赖之前调用 `registry.ValidateDependencyDeclarations`，失败返回 sentinel（`registry.ErrInvalidDependencyDeclarations`，`%w` 包装）；单条依赖落库失败记日志（`server/core/registry/service.go`）
-- [ ] 1.2 测试：`go test ./core/registry/...` —— 自引用、未知变量、不存在的输出键被拒且不落库；合法声明正常落库
-- [ ] 1.3 实现：同版本重复注册保留 sentinel 链并映射为"已存在"语义；registry handler 的参数 / 校验错误改用 SCHEMA_INVALID（`server/api/connect/registry.go`）
-- [ ] 1.4 测试：错误映射纯函数的表驱动用例（`go test ./api/connect/...`）
-- [ ] 1.5 实现：`DeprecateModule` 不再吞掉加载依赖的错误；Go 注释去中文；`suggest_test.go`、`validate_deps_test.go` 改为表驱动 + `t.Run` + testify
-- [ ] 1.6 测试：`go test ./core/registry/... ./api/connect/...`
+- [x] 1.1 实现：注册路径在持久化依赖之前调用 `registry.ValidateDependencyDeclarations`，失败返回 sentinel（`registry.ErrInvalidDependencyDeclarations`，`%w` 包装）；单条依赖落库失败记日志（`server/core/registry/service.go`）
+- [x] 1.2 测试：`go test ./core/registry/...` —— 自引用、未知变量、不存在的输出键被拒且不落库；合法声明正常落库
+- [x] 1.3 实现：同版本重复注册保留 sentinel 链并映射为"已存在"语义；registry handler 的参数 / 校验错误改用 SCHEMA_INVALID（`server/api/connect/registry.go`）
+- [x] 1.4 测试：错误映射纯函数的表驱动用例（`go test ./api/connect/...`）
+- [x] 1.5 实现：`DeprecateModule` 不再吞掉加载依赖的错误；Go 注释去中文；`suggest_test.go`、`validate_deps_test.go` 改为表驱动 + `t.Run` + testify
+- [x] 1.6 测试：`go test ./core/registry/... ./api/connect/...`
 
 ## 02-申请生命周期缺陷清零
 
@@ -32,10 +32,11 @@
 
 ## 05-工程卫生与前端缺陷
 
-- [ ] 5.1 实现：注册表单版本字段恢复可手动输入（`normalizeVersionRef` 去掉装饰前缀）；Git 源拉取加 300ms 防抖（`web/src/pages/ModulesPage.tsx`）
-- [ ] 5.2 测试：`normalizeVersionRef` 的 vitest 用例；`npx tsc --noEmit -p .`
-- [ ] 5.3 实现：契约注释变更后 `buf generate`；`NewEntitlementHandler` 进 ProviderSet 并 `make wire-gen`；前端源码去除内网 IP
-- [ ] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
+- [x] 5.1 实现：注册表单版本字段恢复可手动输入（`normalizeVersionRef` 去掉装饰前缀）；Git 源拉取加 300ms 防抖（`web/src/pages/ModulesPage.tsx`）
+- [x] 5.2 测试：`normalizeVersionRef` 的 vitest 用例；`npx tsc --noEmit -p .`
+- [x] 5.3 实现：契约注释变更后 `buf generate`（远端插件已钉版本）；`NewEntitlementHandler` 进 ProviderSet；前端源码去除内网 IP
+- [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项
+- [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [ ] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 
 ## 06-模块库与全链路一对一验证
