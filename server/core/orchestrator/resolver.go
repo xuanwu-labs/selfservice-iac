@@ -14,13 +14,16 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel/pathgenerator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 )
@@ -29,6 +32,16 @@ import (
 // pool for the JOIN queries and is safe for concurrent use.
 type Resolver struct {
 	pool *pgxpool.Pool
+	// box seals/opens request sensitive variables (D51). Optional until
+	// wired — SetSecretBox is called from wire_gen; a sealed value met with
+	// a nil box fails loudly instead of leaking.
+	box *secrets.Box
+}
+
+// SetSecretBox wires the sealed-box collaborator used by ResolvePlanCtx to
+// unseal the request's sensitive variables (called from wire_gen).
+func (r *Resolver) SetSecretBox(b *secrets.Box) {
+	r.box = b
 }
 
 // NewResolver constructs a Resolver.
@@ -62,7 +75,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 
 	// 2. module_versions + modules → contract, providers, commit, source.
 	var (
-		contractJSON, providersJSON     []byte
+		contractJSON, providersJSON      []byte
 		commitSHA, gitSource, modulePath string
 	)
 	err = r.pool.QueryRow(ctx,
@@ -184,7 +197,7 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 			LockTable: backendLockTable,
 			Encrypt:   backendEncrypt,
 		},
-		Region:      cloudRegion,
+		Region:       cloudRegion,
 		Dependencies: deps,
 	}, nil
 }
@@ -194,10 +207,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (codegen.CodegenInp
 // (Spacelift-style: stack-to-stack DAG dependencies via terraform_remote_state).
 //
 // Resolution priority per dependency:
-//   1. User-selected stack ID (from request's selected_upstream_stacks map)
-//   2. Auto-select if exactly one matching stack exists in stacks table
-//   3. If required + zero candidates → error (blocked: "请先申请 VPC")
-//   4. If not required + zero candidates → silently skip
+//  1. User-selected stack ID (from request's selected_upstream_stacks map)
+//  2. Auto-select if exactly one matching stack exists in stacks table
+//  3. If required + zero candidates → error (blocked: "请先申请 VPC")
+//  4. If not required + zero candidates → silently skip
 func (r *Resolver) resolveDependencies(
 	ctx context.Context,
 	moduleVersionID int64,
@@ -328,13 +341,23 @@ func (r *Resolver) resolveDependencies(
 // W10: now matches the module's required_providers to the correct cloud_account
 // provider, so a module requiring alicloud gets the alicloud account's creds.
 func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.PlanCtx, error) {
-	// 1. Look up the module's required_providers to know which cloud we need.
-	var providersJSON []byte
-	_ = r.pool.QueryRow(ctx,
-		`SELECT mv.required_providers_json
+	// 1. Look up the module's required_providers (cloud selection) and the
+	// variables contract (which variables are sensitive — D51 unsealing).
+	var providersJSON, contractJSON []byte
+	err := r.pool.QueryRow(ctx,
+		`SELECT mv.required_providers_json, mv.variables_contract_json
 		 FROM catalog_items ci
 		 JOIN module_versions mv ON mv.id = ci.module_version_id
-		 WHERE ci.id = $1`, req.CatalogItemID).Scan(&providersJSON)
+		 WHERE ci.id = $1`, req.CatalogItemID).Scan(&providersJSON, &contractJSON)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Missing catalog item: tolerated here — the cloud-account lookup
+			// below surfaces the friendly operator error (historical behavior).
+			providersJSON, contractJSON = nil, nil
+		} else {
+			return nil, fmt.Errorf("resolver: catalog item %d contract lookup: %w", req.CatalogItemID, err)
+		}
+	}
 
 	// Parse required_providers to extract the provider source (e.g. "aliyun/alicloud").
 	requiredProvider := ""
@@ -381,7 +404,7 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 	}
 	query += ` ORDER BY ca.id LIMIT 1`
 
-	err := r.pool.QueryRow(ctx, query, args...).Scan(&cloudAccountID, &region, &provider, &credID)
+	err = r.pool.QueryRow(ctx, query, args...).Scan(&cloudAccountID, &region, &provider, &credID)
 	if err != nil {
 		if cloudProviderFilter != "" {
 			return nil, fmt.Errorf("resolver: 团队 %d 无授权的 %s 云账号（模块需要 provider: %s），请在管理设置→云账号→团队授权 中配置", req.TeamID, cloudProviderFilter, requiredProvider)
@@ -409,11 +432,30 @@ func (r *Resolver) ResolvePlanCtx(ctx context.Context, req Request) (*terramate.
 		`SELECT credential_id FROM state_backends WHERE is_default = TRUE LIMIT 1`).
 		Scan(&stateBackendCredID)
 
+	// D51: unseal the request's sensitive variables into PlanCtx.SecretVars.
+	// Only secbox:v1:* values are ciphertext; the migration placeholder and
+	// legacy plaintext are skipped (nothing to inject).
+	var contract registry.Contract
+	if len(contractJSON) > 0 {
+		if err := json.Unmarshal(contractJSON, &contract); err != nil {
+			return nil, fmt.Errorf("resolver: unmarshal contract: %w", err)
+		}
+	}
+	var formValues map[string]any
+	if len(req.FormValuesJson) > 0 {
+		_ = json.Unmarshal(req.FormValuesJson, &formValues)
+	}
+	secretVars, err := unsealSecretVars(&contract, formValues, r.box)
+	if err != nil {
+		return nil, err
+	}
+
 	return &terramate.PlanCtx{
 		CloudAccountID:           *credID,
 		Region:                   region,
 		ProviderEnvPrefix:        prefix,
 		StateBackendCredentialID: stateBackendCredID,
+		SecretVars:               secretVars,
 	}, nil
 }
 
