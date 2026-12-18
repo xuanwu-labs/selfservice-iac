@@ -253,20 +253,19 @@ func (h *LifecycleHandler) CreateRequest(
 			"团队 %q 不存在，请刷新后重选", in.TeamId)
 	}
 
-	// W29 (agent-found B4): server-side golden-form guard. An empty submit
-	// used to sail through codegen + a ~20s plan just to die at terraform
-	// validation. Mirror the frontend rule: every schema property with no
-	// usable default (missing or empty-string) must arrive non-empty. The
-	// rule lives in catalog.MissingRequiredFields (pure, unit-tested); a
-	// schema the catalog cannot parse keeps the historical skip behavior but
-	// is now logged instead of vanishing.
+	// W29 (agent-found B4): server-side required guard, so an incomplete
+	// submit is rejected before codegen and a ~20s plan. The rule is the
+	// frontend's: a field is mandatory exactly when the form schema lists it
+	// in `required` (derived from the module contract at publish time). It
+	// lives in catalog.MissingRequiredFields (pure, unit-tested); a schema the
+	// catalog cannot parse keeps the historical skip behavior but is logged.
 	if len(formSchemaJSON) > 0 && string(formSchemaJSON) != `""` {
 		missing, ferr := catalog.MissingRequiredFields(string(formSchemaJSON), formValues)
 		if ferr != nil {
 			log.Printf("[lifecycle] create request: golden form schema unparseable, skipping required validation: %v", ferr)
 		} else if len(missing) > 0 {
 			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
-				"缺少必填参数：%s（这些字段无模块默认值，必须填写）", strings.Join(missing, "、"))
+				"缺少必填参数：%s", strings.Join(missing, "、"))
 		}
 	}
 

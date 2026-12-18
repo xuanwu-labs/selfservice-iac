@@ -62,6 +62,11 @@
 - **理由**：表单裁剪的治理含义是"只暴露少数字段，其余走默认值"。后端没有允许清单时，调用方经接口就能写入未暴露的变量，绕过治理。
 - **备选**：只拒绝敏感键——开关类的隐藏字段同样不该被绕过，且规则会随敏感标记的准确性变化。
 
+### D53 — 表单必填只认 schema 的 required
+- **决策**：`CreateRequest` 的必填校验只看表单 schema 的 `required` 数组，与前端一致。`required` 在发布目录项时由 `GenerateFormSchema` 按模块契约生成（没有默认值的变量）。不再从"空串默认值"推断必填，也不再依赖描述里的"留空 / 为空"字样。
+- **理由**：W29 加的服务端校验把所有没有可用默认值的字段都当成必填，只靠描述里的关键词豁免。真实链路上它要求 ECS 申请必须填写 `key_name`、`kms_encrypted_password` 等九个可选字段，交换机申请必须填写描述；而前端只认 `required`，前后端不一致。模块里"默认空串 + validation"的写法（如 `vpc_cidr`）让契约看不出语义上的必填，这是模块侧的问题：在模块仓库里改成地道的写法（必填变量不声明默认值）后重新注册即可，平台不为此猜。
+- **备选**：保留推断、给模块描述补关键词——规则继续依赖文案；提取器解析 validation 块来推断——要改契约并重新注册所有模块。
+
 ### 错误语义（沿用 D 系列既有原则，不新开编号）
 - core 层保留 sentinel 链（`%w`），handler 用 `errors.Is` 识别后映射。
 - 参数解析失败、校验失败 → `SCHEMA_INVALID` + `invalid_argument`；重复版本 → 已存在语义；重复申请 → `STATE_CONFLICT` + `failed_precondition`。
@@ -72,7 +77,7 @@
 - `server/core/registry`：注册路径校验、sentinel。
 - `server/api/connect/registry.go`：错误映射抽成纯函数。
 - `server/api/connect/lifecycle.go`：`shouldReplayRequest`、重复申请判定、`clientMessage` 抽成纯函数并由 handler 调用。handler 层业务逻辑的完整下沉不在本 change，这里只抽出可测的 seam。
-- `server/core/catalog`：`missingRequiredFields`（黄金表单必填校验）；表单输入允许清单。
+- `server/core/catalog`：`missingRequiredFields`（只认 schema 的 `required`）；表单输入允许清单。
 - `server/core/secrets`：`Box`（密封 / 解封工单里的敏感值）。
 - `server/core/codegen`：敏感变量转接为根变量；溯源快照里写占位。
 - `server/core/terramate`：`CollectInventory` 与两个解析纯函数；`TF_VAR_` 注入。
@@ -105,6 +110,7 @@
 - [存量清洗不可逆] → 只改敏感键；迁移前先按同样条件计数核对。受影响的全是测试工单。
 - [敏感值经环境变量进入子进程] → 与云凭据走同一条 `buildEnv` 路径，子进程结束即消失；`PlanCtx` 的格式化输出不包含 `SecretVars`。Terraform 对 `sensitive` 变量的值在 plan / apply 输出里打码。
 - [允许清单误伤既有调用方] → 只拦表单 schema 之外的键；前端提交的就是 schema 内的字段加 `__upstream_*`，不受影响。
+- [模块用"默认空串 + validation"表达必填] → 修正模块写法之前，这类字段不会被提前拦截；提交后由 terraform 在 plan 阶段报出校验错误，损失约 20 秒和一次失败工单。
 - [重复拦截误伤] → 只拦"已有栈"与"进行中工单"；失败、取消、拒绝的不拦；幂等重放优先。
 - [ECS 可购规格取决于云账号授权] → 验证阶段实测；若账号确实无购买权限，记录为外部限制并在手册注明。
 - 开放问题：同目标多实例应该用基数配置还是实例名表达——MVP 之后的抽象评估里定。

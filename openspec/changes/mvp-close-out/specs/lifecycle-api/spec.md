@@ -73,3 +73,23 @@ handler 返回给客户端的错误消息 MUST 经过本机路径脱敏，服务
 
 - **WHEN** 同一身份对同一目录项以完全相同的表单（含密码）重复提交
 - **THEN** 返回原工单
+
+### Requirement: 表单必填校验以 schema 的 required 为准
+
+`CreateRequest` MUST 在表单 schema 的 `required` 列出的字段取值为空时返回 SCHEMA_INVALID + invalid_argument，消息列出缺失的字段；不在 `required` 里的字段 MUST NOT 被要求填写。`required` 由目录项发布时按模块契约生成（没有默认值的变量）。表单 schema 无法解析时跳过这项校验并记日志。
+
+#### Scenario: 缺少必填字段
+
+- **WHEN** 目录项的表单 schema 的 `required` 含 `instance_type`，提交时该字段为空
+- **THEN** 返回 SCHEMA_INVALID + invalid_argument，消息包含 `instance_type`
+- **AND** requests 不新增行
+
+#### Scenario: 可选字段留空
+
+- **WHEN** 提交时 `description`、`key_name` 这类不在 `required` 里的字段为空或未提交
+- **THEN** 正常建单
+
+#### Scenario: 与前端一致
+
+- **WHEN** 前端按同一份表单 schema 校验通过并提交
+- **THEN** 后端的必填校验同样通过

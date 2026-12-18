@@ -13,6 +13,7 @@
 - [x] 2.2 测试：`clientMessage` 与 `ScrubPaths` 的表驱动用例（含带空格的路径、尾冒号路径）
 - [x] 2.3 实现：修复 `events.go`、`scrub_test.go` 注释里的回车字节；恢复 `lifecycle.go` 与 `web/src/api.ts` 两处被截断的文档注释
 - [x] 2.4 补测试：`Pipeline.Retry`、`shouldReplayRequest`、`missingRequiredFields`（`server/core/catalog`）、`statusToKey`（`go test ./core/orchestrator/... ./api/connect/... ./core/catalog/...`；`npm test`）
+- [x] 2.5 实现：`CreateRequest` 的必填校验只认表单 schema 的 `required`（与前端一致），去掉"空串默认即必填"与描述关键词推断；真实链路上旧规则强制 ECS 申请填写 `key_name`、`kms_encrypted_password` 等九个可选字段（`server/core/catalog/required_fields.go`、`server/api/connect/lifecycle.go`；测试与实现同一提交）
 
 ## 03-重复申请防护
 

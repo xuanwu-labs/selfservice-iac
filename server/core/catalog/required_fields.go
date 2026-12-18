@@ -1,45 +1,43 @@
-// Package catalog: required_fields.go — server-side golden-form required
-// guard (W29 B4), extracted from api/connect/lifecycle.go into this pure
-// function so the rule is unit-testable without a DB (seam D).
+// Package catalog: required_fields.go — server-side form required guard,
+// extracted from api/connect/lifecycle.go into this pure function so the rule
+// is unit-testable without a DB (seam D).
 //
-// Rule (mirrors the frontend): every schema property must arrive non-empty
-// UNLESS (a) it has a usable default (non-nil, non-empty-string — a boolean
-// `false` default IS usable) or (b) its description marks it legitimately
-// emptyable with "留空" / "为空" ("留空则由系统自动分配", "为空则归属默认资源组"
-// — the provider treats "" as "use the cloud default").
+// Rule (the same one the frontend applies): a form value is mandatory exactly
+// when the form schema lists it in `required`. `required` is derived from the
+// module contract when the catalog item is published (GenerateFormSchema: a
+// variable without a default), so the schema is the single source. Defaults
+// and description wording play no part: inferring "mandatory" from an
+// empty-string default made every optional string field mandatory unless its
+// description happened to contain a keyword.
 package catalog
 
 import (
 	"encoding/json"
 	"sort"
-	"strings"
 )
 
-// MissingRequiredFields parses formSchemaJSON and returns the sorted names of
-// properties whose form value is absent or empty although the property has no
-// usable default and is not marked emptyable. An unparseable schema returns
+// MissingRequiredFields parses formSchemaJSON and returns the sorted names
+// listed in `required` whose form value is absent or empty. A missing or null
+// `required` array means nothing is mandatory. An unparseable schema returns
 // an error so the caller can decide whether to skip or reject.
 func MissingRequiredFields(formSchemaJSON string, values map[string]string) ([]string, error) {
 	var schema struct {
-		Properties map[string]struct {
-			Default     any    `json:"default"`
-			Description string `json:"description"`
-		} `json:"properties"`
+		Required []string `json:"required"`
 	}
 	if err := json.Unmarshal([]byte(formSchemaJSON), &schema); err != nil {
 		return nil, err
 	}
-	missing := make([]string, 0, len(schema.Properties))
-	for name, prop := range schema.Properties {
-		hasDefault := prop.Default != nil && prop.Default != ""
-		emptyable := strings.Contains(prop.Description, "留空") || strings.Contains(prop.Description, "为空")
-		v, ok := values[name]
-		if !hasDefault && !emptyable && (!ok || v == "") {
+	seen := make(map[string]struct{}, len(schema.Required))
+	missing := make([]string, 0, len(schema.Required))
+	for _, name := range schema.Required {
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		if values[name] == "" {
 			missing = append(missing, name)
 		}
 	}
-	// Map iteration order is random; sort so the client-facing message (and
-	// tests) are deterministic.
 	sort.Strings(missing)
 	return missing, nil
 }
