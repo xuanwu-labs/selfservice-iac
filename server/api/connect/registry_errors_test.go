@@ -85,12 +85,12 @@ func TestMapRegisterModuleError(t *testing.T) {
 
 func TestGitRefsFailureMessageHidesLocalDetail(t *testing.T) {
 	raw := errors.New(`registry: list refs: exit status 128: fatal: unable to access ` +
-		`'C:\Users\yaoya\AppData\Local\Temp\aether-register-123456\': Failed to connect`)
+		`'C:\Users\alice\AppData\Local\Temp\aether-register-123456\': Failed to connect`)
 	msg := gitRefsFailureMessage(raw)
 
 	assert.NotEmpty(t, msg, "client still gets a generic actionable message")
 	assert.NotContains(t, msg, raw.Error(), "raw git error must not reach the client")
 	assert.NotContains(t, msg, "C:\\")
-	assert.NotContains(t, msg, "yaoya")
+	assert.NotContains(t, msg, "alice")
 	assert.NotContains(t, msg, "Temp")
 }

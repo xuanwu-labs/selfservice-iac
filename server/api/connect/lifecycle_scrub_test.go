@@ -19,8 +19,8 @@ import (
 // passes through unchanged.
 func TestScrubPathsShared(t *testing.T) {
 	t.Run("absolute path collapses to basename", func(t *testing.T) {
-		out := pkgerrors.ScrubPaths(`plan failed: exec in E:\Iac\x\y\terraform.exe: exit 1`)
-		assert.NotContains(t, out, `E:\Iac`, "host filesystem layout must be scrubbed")
+		out := pkgerrors.ScrubPaths(`plan failed: exec in C:\work\x\y\terraform.exe: exit 1`)
+		assert.NotContains(t, out, `C:\work`, "host filesystem layout must be scrubbed")
 		assert.Contains(t, out, "terraform.exe", "basename must survive for diagnosis")
 	})
 
@@ -35,9 +35,9 @@ func TestScrubPathsShared(t *testing.T) {
 // never leak E:\... paths into a client toast.
 func TestClientMessage(t *testing.T) {
 	t.Run("path-bearing error is scrubbed", func(t *testing.T) {
-		msg := clientMessage("pipeline execute: %v", fmt.Errorf(`run plan: chdir E:\Iac\wt\stack: no such file`))
+		msg := clientMessage("pipeline execute: %v", fmt.Errorf(`run plan: chdir C:\work\wt\stack: no such file`))
 		assert.Contains(t, msg, "pipeline execute:")
-		assert.NotContains(t, msg, `E:\Iac`)
+		assert.NotContains(t, msg, `C:\work`)
 	})
 
 	t.Run("plain error passes through verbatim", func(t *testing.T) {

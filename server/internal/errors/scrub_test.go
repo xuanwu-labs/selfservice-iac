@@ -28,9 +28,9 @@ func TestScrubPaths(t *testing.T) {
 	}{
 		{
 			name:            "drive paths with spaces collapse to basename",
-			in:              `running D:\develop tools\terramate\terraform.exe apply (in /application/ecs-dev): worktree E:\Iac\tmp\plan.tfplan`,
+			in:              `running C:\Program Files\terramate\terraform.exe apply (in /application/ecs-dev): worktree C:\work\tmp\plan.tfplan`,
 			wantContains:    []string{"terraform.exe", "plan.tfplan", "/application/ecs-dev"},
-			wantNotContains: []string{`D:\develop`, `E:\Iac`, `\terramate`, `\tmp`},
+			wantNotContains: []string{`C:\Program Files`, `C:\work`, `\terramate`, `\tmp`},
 		},
 		{
 			name:            "trailing-colon path is scrubbed",
@@ -40,9 +40,9 @@ func TestScrubPaths(t *testing.T) {
 		},
 		{
 			name:            "quoted path scrubs up to the quote",
-			in:              `open "E:\Iac\x\plan.tfplan": no such file`,
+			in:              `open "C:\work\x\plan.tfplan": no such file`,
 			wantContains:    []string{"plan.tfplan"},
-			wantNotContains: []string{`E:\Iac`},
+			wantNotContains: []string{`C:\work`},
 		},
 		{
 			name:            "drive-less backslash fragment collapses",
@@ -133,28 +133,28 @@ func reasonOf(t *testing.T, err error) string {
 func TestWrapInterceptorScrubbedExit(t *testing.T) {
 	t.Run("structured error keeps code and business reason, message scrubbed", func(t *testing.T) {
 		in := New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
-			"stack dir E:\\Iac\\wt\\stack already exists")
+			"stack dir C:\\work\\wt\\stack already exists")
 		logged, clientErr := runWrapUnary(t, in)
 
 		cerr := new(connect.Error)
 		require.True(t, stderrors.As(clientErr, &cerr))
 		assert.Equal(t, connect.CodeFailedPrecondition, cerr.Code(), "gRPC code must be preserved")
 		assert.Equal(t, "STATE_CONFLICT", reasonOf(t, clientErr), "business code must be preserved")
-		assert.NotContains(t, cerr.Message(), `E:\Iac`)
+		assert.NotContains(t, cerr.Message(), `C:\work`)
 		assert.Contains(t, cerr.Message(), "stack", "message context survives")
-		assert.Contains(t, logged, `E:\Iac\wt\stack`, "raw message must be logged once")
+		assert.Contains(t, logged, `C:\work\wt\stack`, "raw message must be logged once")
 	})
 
 	t.Run("raw error wraps to INTERNAL_ERROR with a scrubbed message", func(t *testing.T) {
-		in := stderrors.New(`exec: chdir E:\Iac\wt\req-1\stack: no such file`)
+		in := stderrors.New(`exec: chdir C:\work\wt\req-1\stack: no such file`)
 		logged, clientErr := runWrapUnary(t, in)
 
 		cerr := new(connect.Error)
 		require.True(t, stderrors.As(clientErr, &cerr))
 		assert.Equal(t, connect.CodeInternal, cerr.Code())
 		assert.Equal(t, "INTERNAL_ERROR", reasonOf(t, clientErr))
-		assert.NotContains(t, cerr.Message(), `E:\Iac`)
-		assert.Contains(t, logged, `E:\Iac\wt\req-1\stack`)
+		assert.NotContains(t, cerr.Message(), `C:\work`)
+		assert.Contains(t, logged, `C:\work\wt\req-1\stack`)
 	})
 
 	t.Run("plain message passes through untouched and is NOT logged", func(t *testing.T) {

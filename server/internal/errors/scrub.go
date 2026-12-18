@@ -2,7 +2,7 @@
 // transport-boundary concern: EVERY error crossing the API edge (the
 // WrapInterceptor exit, plus callers that pre-scrub to log the raw text)
 // runs through ScrubPaths so local filesystem layout (worktree dirs, tool
-// paths like E:\Iac\...\terramate.exe) never reaches a client toast while
+// paths like C:\work\...\terramate.exe) never reaches a client toast while
 // stack context survives.
 package errors
 
@@ -13,9 +13,9 @@ import (
 
 // ScrubPaths collapses Windows absolute paths in user-facing message text
 // down to their final segment (keeps stack context, drops host filesystem
-// layout like E:\Iac\...\terramate.exe). Two passes: (1) drive-prefixed paths
-// (D:\develop tools\...terraform.exe — spaces stop the match mid-path), then
-// (2) the leftover backslash fragments (tools\terramate\terraform.exe).
+// layout like C:\work\...\terramate.exe). Two passes: (1) drive-prefixed paths
+// (C:\Program Files\...\terraform.exe — spaces stop the match mid-path),
+// then (2) the leftover backslash fragments (tools\terramate\terraform.exe).
 var windowsPathRe = regexp.MustCompile(`[A-Za-z]:\\[^\s"]*`)
 
 var backslashFragmentRe = regexp.MustCompile(`[^\s":\\]+(?:\\[^\s":\\]*)+`)
