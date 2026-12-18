@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	registryv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry"
 	platformerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
+	registryv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry"
 )
 
 // assertSchemaInvalid checks the structured error carries the business reason
