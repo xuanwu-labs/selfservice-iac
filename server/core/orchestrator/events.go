@@ -51,7 +51,7 @@ func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, a
 		// to retain the preserved head (the concrete API error). W30 C2:
 		// local absolute paths are scrubbed from the user-facing copy (server
 		// logs keep the raw text for operators).
-		msg += " | " + scrubPaths(tailRunes(cause, 1600))
+		msg += " | " + ScrubPaths(tailRunes(cause, 1600))
 	}
 	return l.recorder.RecordEvent(ctx, requestID, fromPtr, toPtr, actor, time.Now(), msg)
 }
@@ -124,16 +124,19 @@ func (m *MemEventRecorder) Count() int {
 	return len(m.Events)
 }
 
-// scrubPaths collapses Windows absolute paths in user-facing event text down
+// ScrubPaths collapses Windows absolute paths in user-facing event text down
 // to their final segment (keeps stack context, drops host filesystem layout
 // like E:\Iac\...\terramate.exe). Two passes: (1) drive-prefixed paths
 // (D:\develop tools\...terraform.exe — spaces stop the match mid-path), then
 // (2) the leftover backslash fragments (tools\terramate\terraform.exe).
+//
+// Exported so the API layer can run client-bound messages (error strings the
+// UI renders as toasts) through the SAME scrubber as timeline events.
 var windowsPathRe = regexp.MustCompile(`[A-Za-z]:\\[^\s"]*`)
 
 var backslashFragmentRe = regexp.MustCompile(`[^\s":\\]+(?:\\[^\s":\\]*)+`)
 
-func scrubPaths(s string) string {
+func ScrubPaths(s string) string {
 	basename := func(m string) string {
 		// Trailing separators/colons are common in error text ("E:epo:"),
 		// and a bare LastIndexAny would return the match unchanged.

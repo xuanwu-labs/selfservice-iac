@@ -22,15 +22,15 @@ package connect
 
 import (
 	"context"
-	"maps"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"strconv"
+	"maps"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -610,8 +610,11 @@ func (h *LifecycleHandler) StartPlan(
 		}
 	}
 	if err := h.pipeline.Execute(ctx, id); err != nil {
+		// Raw error goes to the server log (operators need the real paths);
+		// the client-bound copy is scrubbed (the UI renders it as a toast).
+		log.Printf("[lifecycle] start plan %d failed: %v", id, err)
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_TERRAMATE_EXECUTION_FAILED, connect.CodeInternal,
-			"pipeline execute: %v", err)
+			"%s", clientMessage("pipeline execute: %v", err))
 	}
 	latest, err := h.getRequestByID(ctx, id)
 	if err != nil {
@@ -971,8 +974,9 @@ func (h *LifecycleHandler) StartApply(
 		return nil, err
 	}
 	if err := h.pipeline.Execute(ctx, id); err != nil {
+		log.Printf("[lifecycle] start apply %d failed: %v", id, err)
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_TERRAMATE_EXECUTION_FAILED, connect.CodeInternal,
-			"pipeline execute (apply): %v", err)
+			"%s", clientMessage("pipeline execute (apply): %v", err))
 	}
 	return connect.NewResponse(&lifecyclev1.StartApplyResponse{
 		CorrelationId: correlationIDFrom(ctx),
@@ -1026,12 +1030,12 @@ func (h *LifecycleHandler) ListStacks(
 	out := []*lifecyclev1.Stack{}
 	for rows.Next() {
 		var (
-			id, stackID, catalogItemID, spaceID, layer, component, envID, tenantID string
+			id, stackID, catalogItemID, spaceID, layer, component, envID, tenantID         string
 			ownerTeamID, repoPath, stateKey, pinnedCommit, migrationStatus, sunsetDeadline string
-			stateBackendID                                                        string
-			tagsJSON                                                              []byte
-			version                                                               int32
-			createdAt, updatedAt                                                  time.Time
+			stateBackendID                                                                 string
+			tagsJSON                                                                       []byte
+			version                                                                        int32
+			createdAt, updatedAt                                                           time.Time
 		)
 		_ = ownerTeamID
 		_ = createdAt
@@ -1045,21 +1049,21 @@ func (h *LifecycleHandler) ListStacks(
 		var tags []string
 		_ = json.Unmarshal(tagsJSON, &tags)
 		out = append(out, &lifecyclev1.Stack{
-			Id:              id,
-			StackId:         stackID,
-			CatalogItemId:   catalogItemID,
-			SpaceId:         spaceID,
-			Layer:           layer,
-			Component:       component,
-			Env:             envID,
-			TenantId:        tenantID,
-			OwnerTeamId:     ownerTeamID,
-			RepoPath:        repoPath,
-			StateKey:        stateKey,
-			TerramateTags:   tags,
-			StateBackendId:  stateBackendID,
-			PinnedCommit:    pinnedCommit,
-			SunsetDeadline:  sunsetDeadline,
+			Id:             id,
+			StackId:        stackID,
+			CatalogItemId:  catalogItemID,
+			SpaceId:        spaceID,
+			Layer:          layer,
+			Component:      component,
+			Env:            envID,
+			TenantId:       tenantID,
+			OwnerTeamId:    ownerTeamID,
+			RepoPath:       repoPath,
+			StateKey:       stateKey,
+			TerramateTags:  tags,
+			StateBackendId: stateBackendID,
+			PinnedCommit:   pinnedCommit,
+			SunsetDeadline: sunsetDeadline,
 			// W17 fix: was never set → proto default 0 → UI showed 未知.
 			MigrationStatus: migrationStatusToProto(migrationStatus),
 		})
@@ -1143,14 +1147,14 @@ func (h *LifecycleHandler) ListUpstreamStacks(
 					continue
 				}
 				candidate.Candidates = append(candidate.Candidates, &lifecyclev1.Stack{
-					Id:       sID,
-					StackId:  sStackID,
-					Layer:    sLayer,
+					Id:        sID,
+					StackId:   sStackID,
+					Layer:     sLayer,
 					Component: sComponent,
-					Env:      sEnv,
-					TenantId: sTenant,
-					RepoPath: sRepoPath,
-					StateKey: sStateKey,
+					Env:       sEnv,
+					TenantId:  sTenant,
+					RepoPath:  sRepoPath,
+					StateKey:  sStateKey,
 				})
 			}
 			stackRows.Close()
@@ -1322,10 +1326,10 @@ func dbRequestToProto(r *generated.Request) *lifecyclev1.LifecycleRequest {
 // dbArtifactToProto maps a plan_artifacts row.
 func dbArtifactToProto(p *generated.PlanArtifact) *lifecyclev1.PlanArtifact {
 	out := &lifecyclev1.PlanArtifact{
-		Id:                   strconv.FormatInt(p.ID, 10),
-		RequestId:            strconv.FormatInt(p.RequestID, 10),
-		Status:               artifactStatusToProto(p.Status),
-		PlanHash:             p.PlanHash,
+		Id:        strconv.FormatInt(p.ID, 10),
+		RequestId: strconv.FormatInt(p.RequestID, 10),
+		Status:    artifactStatusToProto(p.Status),
+		PlanHash:  p.PlanHash,
 		// W32 (agent-found leak): storage_uri is a host-local worktree path; not surfaced.
 		StorageUri:           "",
 		Sha256:               p.Sha256,
@@ -1635,6 +1639,15 @@ func parseSnowflake(field, v string) (int64, error) {
 	return id, nil
 }
 
+// clientMessage formats an error message bound for the CLIENT (toast / banner
+// copy) and scrubs local absolute paths from it, the same way timeline events
+// are scrubbed. Pipeline / terramate errors embed host filesystem layout
+// (worktree dirs, tool paths); the server log keeps the raw text — pass the
+// formatted message through this before handing it to pkgerrors.New.
+func clientMessage(format string, args ...any) string {
+	return orchestrator.ScrubPaths(fmt.Sprintf(format, args...))
+}
+
 // notFoundOrInternal maps a pgx.ErrNoRows to NOT_FOUND and anything else to
 // INTERNAL. entity is the human label; id is the caller-provided id.
 func notFoundOrInternal(entity, id string, err error) error {
@@ -1817,8 +1830,11 @@ func (h *LifecycleHandler) DestroyStack(
 		}
 	}
 	if err != nil {
+		// Server log keeps the raw error + output tail (real paths aid
+		// diagnosis); the client toast gets the scrubbed copy.
+		log.Printf("[destroy] stack %d failed: %v | tail: %s", stackID, err, lastLines(output, 12))
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
-			"terraform destroy failed: %v | tail: %s", err, lastLines(output, 12))
+			"%s", clientMessage("terraform destroy failed: %v | tail: %s", err, lastLines(output, 12)))
 	}
 
 	// 5. Remove the stack row (inventory no longer shows it).

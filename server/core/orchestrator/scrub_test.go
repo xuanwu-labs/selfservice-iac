@@ -7,7 +7,7 @@ import (
 
 func TestScrubPaths(t *testing.T) {
 	in := "running D:" + "\\" + "develop tools" + "\\" + "terramate" + "\\" + "terraform.exe apply (in /application/ecs-dev): worktree E:" + "\\" + "Iac" + "\\" + "tmp" + "\\" + "plan.tfplan"
-	out := scrubPaths(in)
+	out := ScrubPaths(in)
 	if !strings.Contains(out, "terraform.exe") || !strings.Contains(out, "plan.tfplan") {
 		t.Fatalf("basenames must survive, got: %s", out)
 	}
@@ -18,7 +18,7 @@ func TestScrubPaths(t *testing.T) {
 	// ("E:epo: exec: ...") — the old basename guard returned those
 	// unchanged (agent-found R3).
 	in2 := "shared clone req-1 <- E:" + chr(92) + "repo: exec: " + chr(34) + "git" + chr(34) + ": not found"
-	out2 := scrubPaths(in2)
+	out2 := ScrubPaths(in2)
 	if strings.Contains(out2, "E:"+chr(92)) {
 		t.Fatalf("trailing-colon path must be scrubbed, got: %s", out2)
 	}
