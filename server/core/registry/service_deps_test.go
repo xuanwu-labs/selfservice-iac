@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/adapters/git"
+	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
@@ -217,4 +218,26 @@ func TestRegistryService_RegisterModule_DependencyDeclarations(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRegistryService_RegisterModule_DuplicateVersionKeepsSentinel pins the
+// sentinel chain for the same-version-conflict path: the friendly Chinese
+// copy must wrap (not replace) repo.ErrModuleVersionAlreadyRegistered so the
+// Connect layer can map it to conflict semantics via errors.Is.
+func TestRegistryService_RegisterModule_DuplicateVersionKeepsSentinel(t *testing.T) {
+	svc, mods, _ := newDepsTestService(t)
+	mods.regErr = repo.ErrModuleVersionAlreadyRegistered
+
+	_, err := svc.RegisterModule(context.Background(), RegisterModuleInput{
+		GitSource:   "git@example.com:stub.git",
+		Version:     "v1.0.0",
+		Name:        "rds",
+		OwnerTeamID: 1,
+	})
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, repo.ErrModuleVersionAlreadyRegistered,
+		"same-version conflict must keep the sentinel chain (errors.Is)")
+	assert.Contains(t, err.Error(), "已注册", "user-facing message keeps the Chinese copy")
+	assert.Contains(t, err.Error(), "rds@v1.0.0")
 }

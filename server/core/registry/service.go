@@ -269,7 +269,10 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 	mod, _, err := s.moduleRepo.RegisterOrBumpVersion(ctx, modArg, verArg)
 	if err != nil {
 		if errors.Is(err, repo.ErrModuleVersionAlreadyRegistered) {
-			return nil, fmt.Errorf("registry: 模块 %s@%s 已注册（同一 Git 源）。如需更新代码，请先在 Git 仓库打新 tag 或换分支再注册", in.Name, in.Version)
+			// Keep the sentinel chain (%w) so the Connect layer can map this
+			// to conflict semantics instead of a 500; the message stays the
+			// user-facing Chinese copy.
+			return nil, fmt.Errorf("registry: 模块 %s@%s 已注册（同一 Git 源）。如需更新代码，请先在 Git 仓库打新 tag 或换分支再注册: %w", in.Name, in.Version, err)
 		}
 		return nil, fmt.Errorf("registry: persist module+version: %w", err)
 	}

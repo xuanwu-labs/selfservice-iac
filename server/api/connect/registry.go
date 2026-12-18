@@ -10,8 +10,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
+	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -57,22 +58,22 @@ func NewRegistryHandler(svc *registry.RegistryService, pool *pgxpool.Pool) *Regi
 // Module struct omits. created_at / updated_at are NOT NULL in the schema, so
 // plain time.Time works with pgx.RowToStructByName.
 type moduleRow struct {
-	ID              int64     `db:"id"`
-	Name            string    `db:"name"`
-	GitSource       string    `db:"git_source"`
-	ModulePath      string    `db:"module_path"`
-	Provider        string    `db:"provider"`
-	Status          string    `db:"status"`
-	Description     string    `db:"description"`
-	OwnerTeamID     int64     `db:"owner_team_id"`
-	CreatedAt       time.Time `db:"created_at"`
-	UpdatedAt       time.Time `db:"updated_at"`
+	ID          int64     `db:"id"`
+	Name        string    `db:"name"`
+	GitSource   string    `db:"git_source"`
+	ModulePath  string    `db:"module_path"`
+	Provider    string    `db:"provider"`
+	Status      string    `db:"status"`
+	Description string    `db:"description"`
+	OwnerTeamID int64     `db:"owner_team_id"`
+	CreatedAt   time.Time `db:"created_at"`
+	UpdatedAt   time.Time `db:"updated_at"`
 	// W8: version + contract summary (LEFT JOIN module_versions).
-	VersionID       int64     `db:"version_id"`
-	Version         string    `db:"version"`
-	CommitSHA       string    `db:"commit_sha"`
-	ContractJSON    []byte    `db:"variables_contract_json"`
-	ProvidersJSON   []byte    `db:"providers_json"`
+	VersionID     int64  `db:"version_id"`
+	Version       string `db:"version"`
+	CommitSHA     string `db:"commit_sha"`
+	ContractJSON  []byte `db:"variables_contract_json"`
+	ProvidersJSON []byte `db:"providers_json"`
 }
 
 // moduleSelectColumns is the canonical column list for module reads, WITH a
@@ -98,7 +99,7 @@ func (h *RegistryHandler) RegisterModule(
 	// proto OwnerTeamId is string; DB expects int64 (snowflake). Parse.
 	ownerTeamID, err := strconv.ParseInt(in.OwnerTeamId, 10, 64)
 	if err != nil {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"owner_team_id must be a numeric snowflake ID, got %q", in.OwnerTeamId)
 	}
 
@@ -112,7 +113,7 @@ func (h *RegistryHandler) RegisterModule(
 	if raw := req.Header().Get("x-git-credential-id"); raw != "" {
 		gitCredentialID, err = strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 				"x-git-credential-id must be a numeric snowflake ID, got %q", raw)
 		}
 	}
@@ -162,8 +163,9 @@ func (h *RegistryHandler) RegisterModule(
 		UpstreamOutputs: upstreams,
 	})
 	if err != nil {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
-			"register module: %v", err)
+		// Sentinel-aware mapping: duplicate version → conflict semantics,
+		// invalid dependency declarations → SCHEMA_INVALID, rest → INTERNAL.
+		return nil, mapRegisterModuleError(err)
 	}
 
 	// Build the Module proto message for the response.
@@ -281,22 +283,26 @@ func (h *RegistryHandler) ListGitRefs(
 ) (*connect.Response[registryv1.ListGitRefsResponse], error) {
 	in := req.Msg
 	if in.GetGitSource() == "" {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"git_source is required")
 	}
 	credID := int64(0)
 	if raw := in.GetCredentialId(); raw != "" {
 		v, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+			return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 				"credential_id must be a numeric snowflake ID, got %q", raw)
 		}
 		credID = v
 	}
 	branches, tags, err := h.svc.ListGitRefs(ctx, in.GetGitSource(), credID)
 	if err != nil {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
-			"list git refs: %v", err)
+		// Upstream git failure — internal semantics. Git errors embed local
+		// machine detail (temp clone paths, stderr), so the client gets a
+		// generic message and the raw error goes to the server log only.
+		log.Printf("[registry] list git refs for %q: %v", in.GetGitSource(), err)
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"%s", gitRefsFailureMessage(err))
 	}
 	return connect.NewResponse(&registryv1.ListGitRefsResponse{Branches: branches, Tags: tags}), nil
 }
@@ -316,7 +322,7 @@ func (h *RegistryHandler) AddModuleDependencies(
 	in := req.Msg
 	versionID, err := strconv.ParseInt(in.GetModuleVersionId(), 10, 64)
 	if err != nil {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"module_version_id must be a numeric snowflake ID, got %q", in.GetModuleVersionId())
 	}
 	var exists bool
@@ -364,7 +370,7 @@ func (h *RegistryHandler) AddModuleDependencies(
 		for _, ve := range verrs {
 			msgs = append(msgs, ve.Error())
 		}
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"依赖声明校验失败：%s", strings.Join(msgs, "；"))
 	}
 
