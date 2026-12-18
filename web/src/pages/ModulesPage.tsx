@@ -39,6 +39,7 @@ import {
   type ModuleStatus,
   type Team,
 } from '../api'
+import { normalizeVersionRef } from '../versionRef'
 
 const { Text } = Typography
 
@@ -236,6 +237,9 @@ export default function ModulesPage() {
   const handleRegister = async () => {
     try {
       const values = await form.validateFields()
+      // Strip dropdown decoration prefixes / whitespace from the version
+      // field; '' (= default branch) falls back to 'main' like before.
+      const version = normalizeVersionRef(values.version ?? '')
       // Determine credential: preset source wins (Delegation); manual URL uses
       // inline token via registerModule's gitCredentialId header mechanism —
       // for manual URLs with a token, we create a transient credential by
@@ -252,7 +256,7 @@ export default function ModulesPage() {
       const result = await registerModule({
         gitSource: values.gitSource,
         modulePath: values.modulePath,
-        version: values.version || 'main', // default to main branch if not specified
+        version: version || 'main', // '' (empty) = default branch, backend default is main
         provider: '', // AUTO-EXTRACTED from required_providers — no longer user-chosen
         name: values.displayName,
         ownerTeamId: values.team,
@@ -264,7 +268,7 @@ export default function ModulesPage() {
           (d: any) => d?.variableName && d?.dependsOnModule && d?.outputKey,
         ),
       })
-      message.success(`已注册模块 ${values.displayName}@${values.version}`)
+      message.success(`已注册模块 ${values.displayName}@${version || 'main'}`)
       form.resetFields()
       load()
 
@@ -288,7 +292,7 @@ export default function ModulesPage() {
             name: values.displayName,
             gitSource: values.gitSource,
             modulePath: values.modulePath,
-            version: values.version,
+            version: version || 'main',
             provider: values.provider,
             varCount: 0,
             outputCount: 0,
@@ -477,12 +481,14 @@ export default function ModulesPage() {
           <Form.Item
             label="版本/分支"
             name="version"
-            tooltip="Git ref（tag/branch/commit）。选择 Git 源后自动拉取远端分支与标签；留空则用默认分支"
+            tooltip="Git ref（tag/branch/commit）。选择 Git 源后自动拉取远端分支与标签，也可直接输入任意 ref（commit SHA 等）；留空则用默认分支"
           >
-            <Select
+            {/* AutoComplete (not Select): the field must accept free-typed
+                refs too — ListGitRefs fails for private repos / git@ URLs,
+                and commit SHAs are never listed. Display labels carry a
+                decoration prefix; normalizeVersionRef strips it at submit. */}
+            <AutoComplete
               style={{ width: 180 }}
-              loading={refsLoading}
-              showSearch
               allowClear
               placeholder={refsLoading ? '拉取远端…' : '留空=默认分支'}
               notFoundContent={refsLoading ? '拉取远端…' : '可手动输入分支/标签'}
@@ -490,6 +496,9 @@ export default function ModulesPage() {
                 ...(gitRefs?.branches ?? []).map((b) => ({ value: b, label: `⑂ ${b}` })),
                 ...(gitRefs?.tags ?? []).map((t) => ({ value: t, label: `🏷 ${t}` })),
               ]}
+              filterOption={(input, option) =>
+                (option?.value as string)?.toLowerCase().includes(input.toLowerCase())
+              }
             />
           </Form.Item>
           <Form.Item label="显示名" name="displayName" rules={[{ required: true, message: '请填写显示名' }]}>
