@@ -1202,9 +1202,9 @@ func (h *LifecycleHandler) ListUpstreamStacks(
 			for stackRows.Next() {
 				var (
 					sID, sStackID, sLayer, sComponent, sEnv, sTenant, sRepoPath, sStateKey string
-					sOutputsJSON, sResourcesJSON                                          []byte
-					sCapturedAt                                                           *time.Time
-					sLastRequestID                                                        *int64
+					sOutputsJSON, sResourcesJSON                                           []byte
+					sCapturedAt                                                            *time.Time
+					sLastRequestID                                                         *int64
 				)
 				if err := stackRows.Scan(&sID, &sStackID, &sLayer, &sComponent, &sEnv, &sTenant, &sRepoPath, &sStateKey,
 					&sOutputsJSON, &sResourcesJSON, &sCapturedAt, &sLastRequestID); err != nil {
