@@ -134,6 +134,8 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, approvalService)
 	// W17: destroy-from-the-UI collaborators (runner + worktree + cred resolution).
 	lifecycleHandler.SetDestroyCollaborators(planApplyRunner, lifecycleRepo, orchestratorResolver)
+	// D48: reconciling-stage inventory collection (same runner + repo).
+	pipeline.SetInventoryCollector(planApplyRunner, lifecycleRepo)
 
 	// Admin handler writes a row per Create/Delete/Save for compliance via the
 	// shared audit logger (registered on the bus above).
