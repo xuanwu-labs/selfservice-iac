@@ -10,7 +10,7 @@
 |---|---|
 | 服务在线 | 打开 `http://localhost:8080/healthz` 应显示 `{"status":"ok"}` |
 | 数据库已迁移 | `make migrate-status` 全部 applied（当前 v25） |
-| 依赖服务 | Gitea `http://<intranet-host>:3180`、MinIO `http://<intranet-host>:9900`、PG `:5433` 可达 |
+| 依赖服务 | Gitea、MinIO、PostgreSQL 可达（地址见 `server/config.yaml`） |
 
 ---
 
