@@ -66,7 +66,12 @@ var moduleDefaults = []defaultsRule{
 	{
 		match: "ecs",
 		defaults: map[string]any{
-			"instance_type": "ecs.s6.large",
+			// ecs.hfc6.large is sold in the Alicloud test zone (cn-hangzhou-h),
+			// accepts ESSD disks and the current public images, and passes the
+			// ECS module's instance_type validation. Instance type
+			// availability is zone- and account-specific: override it per
+			// catalog item wherever those differ.
+			"instance_type": "ecs.hfc6.large",
 		},
 	},
 }
