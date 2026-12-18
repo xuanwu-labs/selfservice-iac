@@ -21,13 +21,13 @@
 
 ## 04-资源可见性
 
-- [ ] 4.1 迁移：`stacks` 追加 `outputs_json`、`resources_json`、`inventory_captured_at`、`last_request_id`（可空或带默认，可回滚）
-- [ ] 4.2 实现：`terramate.ParseTerraformOutputs`、`ParseTerraformState` 纯函数（输出打码、属性白名单）与 `PlanApplyRunner.CollectInventory`（`server/core/terramate`）
-- [ ] 4.3 测试：解析纯函数的表驱动用例（含 sensitive 输出、`password` 与 `private_key` 属性被丢弃）；`CollectInventory` 用 fake Adapter（`go test ./core/terramate/...`）
-- [ ] 4.4 实现：reconciling 阶段调用采集并写入 stacks，记录最近工单；失败记事件、不改变结果（`server/core/orchestrator`、`server/data/repo`）
-- [ ] 4.5 测试：`go test ./core/orchestrator/...`（fake runner + fake recorder，覆盖成功与失败两条路径）；`go test ./data/repo/...`
-- [ ] 4.6 实现：`Stack` 追加 `outputs`、`resources`、`last_request_id` 并 `buf generate`；`ListStacks`、`ListUpstreamStacks` 填充新字段
-- [ ] 4.7 实现：资源清单详情抽屉（输出值、资源清单、最近工单、commit；未采集时显示"暂无"）
+- [x] 4.1 迁移：`stacks` 追加 `outputs_json`、`resources_json`、`inventory_captured_at`、`last_request_id`（可空或带默认，可回滚）
+- [x] 4.2 实现：`terramate.ParseTerraformOutputs`、`ParseTerraformState` 纯函数（输出打码、属性白名单）与 `PlanApplyRunner.CollectInventory`（`server/core/terramate`）
+- [x] 4.3 测试：解析纯函数的表驱动用例（含 sensitive 输出、`password` 与 `private_key` 属性被丢弃）；`CollectInventory` 用 fake Adapter（`go test ./core/terramate/...`）
+- [x] 4.4 实现：reconciling 阶段调用采集并写入 stacks，记录最近工单；失败记事件、不改变结果（`server/core/orchestrator`、`server/data/repo`）
+- [x] 4.5 测试：`go test ./core/orchestrator/...`（fake runner + fake recorder，覆盖成功与失败两条路径）；`go test ./data/repo/...`
+- [x] 4.6 实现：`Stack` 追加 `outputs`、`resources`、`last_request_id` 并 `buf generate`；`ListStacks`、`ListUpstreamStacks` 填充新字段
+- [x] 4.7 实现：资源清单详情抽屉（输出值、资源清单、最近工单、commit；未采集时显示"暂无"）
 - [ ] 4.8 测试：清单展示纯函数的 vitest 用例；界面核对与接口数据一致
 
 ## 05-工程卫生与前端缺陷
