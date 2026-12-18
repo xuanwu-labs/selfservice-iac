@@ -286,7 +286,23 @@ export default function RequestDetailPage() {
         </Col>
         <Col span={12}>
           <Card title="状态时间线">
-            <Timeline items={detail.timeline.map((t) => ({ color: t.color, children: <Text><strong>{t.content}</strong><br /><Text type="secondary">{t.time}</Text></Text> }))} />
+            <Timeline
+              items={detail.timeline.map((t) => ({
+                color: t.color,
+                children: (
+                  <Text>
+                    <strong>{t.content}</strong>
+                    {t.detail ? (
+                      <pre style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0', maxHeight: 260, overflow: 'auto', fontSize: 12 }}>
+                        {t.detail}
+                      </pre>
+                    ) : null}
+                    <br />
+                    <Text type="secondary">{t.time}</Text>
+                  </Text>
+                ),
+              }))}
+            />
           </Card>
         </Col>
       </Row>

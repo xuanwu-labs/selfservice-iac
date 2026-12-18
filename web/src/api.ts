@@ -10,6 +10,7 @@
 // inference for createClient with no casts.
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { catalogStatusToKey, migrationStatusToKey, moduleStatusToKey } from './enums'
+import { timelineRows } from './requestTimeline'
 
 // normalizeMigrationStatus accepts the numeric enum or its full/short proto
 // name ("STACK_MIGRATION_STATUS_STABLE" / "STABLE") and returns the short key.
@@ -1127,31 +1128,16 @@ export async function fetchRequestDetail(id: string): Promise<RequestDetail> {
   // first for chronological display). Fall back to a single submit row.
   const names = await idNameLookups()
   const events = await fetchRequestEvents(id)
-  // W15: human-readable transition content, adjacent duplicates collapsed,
-  // localized timestamps (the raw "submitted -> generating" + duplicate
-  // rows + ISO strings were the #1 acceptance complaint).
-  const rawEvents = [...events].sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1))
-  const seen = new Set<string>()
-  const timeline = rawEvents.length
-    ? rawEvents
-        .map((ev) => {
-          const shortFrom = ev.fromStatus ? String(ev.fromStatus).replace('REQUEST_STATUS_', '').toUpperCase() : ''
-          const shortTo = ev.toStatus ? String(ev.toStatus).replace('REQUEST_STATUS_', '').toUpperCase() : ''
-          const from = shortFrom ? (requestStatusCN[shortFrom] ?? shortFrom) : ''
-          const to = shortTo ? (requestStatusCN[shortTo] ?? shortTo) : ''
-          return {
-            color: ev.toStatus === 'SUCCEEDED' ? 'green' : ev.toStatus?.includes('FAILED') ? 'red' : 'blue',
-            content: from && to && from !== to ? `${from} → ${to}` : ev.message || to || '状态变更',
-            key: `${ev.fromStatus}|${ev.toStatus}|${ev.stage ?? ''}`,
-            time: ev.occurredAt ? new Date(ev.occurredAt).toLocaleString() : '',
-          }
-        })
-        .filter((ev) => {
-          if (seen.has(ev.key)) return false
-          seen.add(ev.key)
-          return true
-        })
-        .map(({ key, ...rest }) => rest)
+  // Readable transitions with adjacent duplicates collapsed (W15). The cause
+  // the backend attaches to a failure event is kept as the row's detail —
+  // it used to be dropped, leaving only the transition text.
+  const timeline = events.length
+    ? timelineRows(events, requestStatusCN).map((row) => ({
+        color: row.color,
+        content: row.transition || row.detail || '状态变更',
+        detail: row.detail,
+        time: row.time,
+      }))
     : [{ color: 'green', content: '提交工单', time: r.createdAt ? new Date(r.createdAt).toLocaleString() : '' }]
 
   // Try to fetch the plan diff summary. getArtifact requires a plan_artifact_id
@@ -1310,7 +1296,7 @@ export interface RequestDetail {
   statusKey: RequestStatus
   statusName: string
   steps: { title: string; description: string; status: 'finish' | 'process' | 'wait' | 'error' }[]
-  timeline: { color: string; content: string; time?: string }[]
+  timeline: { color: string; content: string; detail?: string; time?: string }[]
   planDiff: string
   info: { label: string; value: string }[]
 }
