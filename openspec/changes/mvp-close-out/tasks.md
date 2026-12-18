@@ -31,7 +31,8 @@
 - [x] 4.6 实现：`Stack` 追加 `outputs`、`resources`、`last_request_id` 并 `buf generate`；`ListStacks`、`ListUpstreamStacks` 填充新字段
 - [x] 4.7 实现：资源清单详情抽屉（输出值、资源清单、最近工单、commit；未采集时显示"暂无"）
 - [x] 4.8 测试：清单展示纯函数的 vitest 用例；界面核对与接口数据一致（浏览器实测：抽屉里的采集时间、6 个输出值、2 条资源、最近工单、commit 与 `ListStacks` 返回逐项一致；核对中发现并修复了 4.9 的两处缺陷）
-- [x] 4.9 实现：界面核对发现的两处缺陷——资源清单状态列恒为"未知"（前端把已归一的状态键又转换了一次）、"部署于"列恒为空（`ListStacks` 没填 `created_at` / `updated_at`，前端行映射也没带时间戳）（测试与实现同一提交）
+- [x] 4.9 实现：界面核对发现的两处缺陷——资源清单状态列恒为"未知"（前端把已归一的状态键又转换了一次）、"部署于"列恒为空（`ListStacks` 没填 `created_at` / `updated_at`，前端行映射也没带时间戳）
+- [x] 4.10 测试：4.9 的复现用例——`TestApplyStackTimes`（`go test ./api/connect/`），vitest 的 `migrationStatusTag` 与 `toStackResource`（`npm test`）
 
 ## 05-工程卫生与前端缺陷
 
@@ -41,8 +42,10 @@
 - [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项。手工写入的装配现有三处：W17 销毁协作者、D48 清单采集、D51 密封盒；重新生成时必须保留
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
-- [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`；测试与实现同一提交）
-- [x] 5.7 实现：状态后端模板改用 `endpoints` 映射，去除 Terraform 的弃用告警（`server/core/codegen/templates`；测试与实现同一提交）
+- [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`）
+- [x] 5.6b 测试：`TestSplitFlags`（`go test ./cmd/migrate/`）
+- [x] 5.7 实现：状态后端模板改用 `endpoints` 映射，去除 Terraform 的弃用告警（`server/core/codegen/templates`）
+- [x] 5.7b 测试：`TestGenerate_S3EndpointUsesEndpointsMap`（`go test ./core/codegen/...`）
 - [x] 5.8 测试：`ProviderSet` 必须登记本包全部 handler 构造器（补 5.3 所在提交缺的复现测试；两轴评审发现）
 
 ## 06-敏感输入保护
