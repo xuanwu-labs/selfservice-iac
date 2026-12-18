@@ -64,7 +64,7 @@
 - [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）；`ecs.c6t.large` 另需开通 KMS
 - [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留。VPC、vSwitch、安全组三个模块已通过；ECS 与 nat-gateway 同 7.1b，受账号计费状态阻断
 - [ ] 7.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）
-- [ ] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段）
+- [x] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段、ECS / NAT 的账号前提）
 
 ## 08-收口
 
