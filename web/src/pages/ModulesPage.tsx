@@ -40,6 +40,7 @@ import {
   type Team,
 } from '../api'
 import { normalizeVersionRef } from '../versionRef'
+import { createGitRefsFetcher } from '../gitRefs'
 
 const { Text } = Typography
 
@@ -130,15 +131,17 @@ export default function ModulesPage() {
   const [selectedSource, setSelectedSource] = useState<ModuleSource | null>(null)
   // W23: remote refs auto-fetched for the version picker (ls-remote via
   // backend ListGitRefs — the operator picks what the remote actually has).
+  // The fetch is debounced (300ms) and stale responses are discarded: the
+  // git source input used to fire one backend ls-remote per keystroke.
   const [gitRefs, setGitRefs] = useState<{ branches: string[]; tags: string[] } | null>(null)
   const [refsLoading, setRefsLoading] = useState(false)
+  const gitRefsFetcher = useMemo(
+    () => createGitRefsFetcher(listGitRefs, setGitRefs, setRefsLoading),
+    [],
+  )
+  useEffect(() => () => gitRefsFetcher.cancel(), [gitRefsFetcher])
   const fetchGitRefs = (gitUrl: string, credId?: string) => {
-    if (!gitUrl || !/^https?:\/\//.test(gitUrl) && !gitUrl.startsWith('git@')) return
-    setRefsLoading(true)
-    listGitRefs(gitUrl, credId)
-      .then(setGitRefs)
-      .catch(() => setGitRefs(null))
-      .finally(() => setRefsLoading(false))
+    gitRefsFetcher.schedule(gitUrl, credId)
   }
   // W7 dynamic categories: fetched from catalog_categories table (admin-curated).
   // Replaces the hardcoded categoryOptions list.
