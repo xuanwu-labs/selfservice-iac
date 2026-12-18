@@ -2,8 +2,8 @@ package orchestrator
 
 import (
 	"context"
-	"regexp"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -138,7 +138,7 @@ var backslashFragmentRe = regexp.MustCompile(`[^\s":\\]+(?:\\[^\s":\\]*)+`)
 
 func ScrubPaths(s string) string {
 	basename := func(m string) string {
-		// Trailing separators/colons are common in error text ("E:epo:"),
+		// Trailing separators/colons are common in error text ("E:\repo:"),
 		// and a bare LastIndexAny would return the match unchanged.
 		m = strings.TrimRight(m, `\/:`)
 		i := strings.LastIndexAny(m, `\/:`)

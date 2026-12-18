@@ -15,7 +15,7 @@ func TestScrubPaths(t *testing.T) {
 		t.Fatalf("absolute path fragments must be scrubbed, got: %s", out)
 	}
 	// W30 regression: git error text formats paths with a trailing colon
-	// ("E:epo: exec: ...") — the old basename guard returned those
+	// ("E:\repo: exec: ...") — the old basename guard returned those
 	// unchanged (agent-found R3).
 	in2 := "shared clone req-1 <- E:" + chr(92) + "repo: exec: " + chr(34) + "git" + chr(34) + ": not found"
 	out2 := ScrubPaths(in2)
