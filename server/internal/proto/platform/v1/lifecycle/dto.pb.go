@@ -49,9 +49,9 @@ type LifecycleRequest struct {
 	// status (e.g. "codegen", "plan", "apply"). Coarse-grained UI hint;
 	// the authoritative state is `status` + `version` (docs/00 GetRequest).
 	CurrentStage string `protobuf:"bytes,20,opt,name=current_stage,json=currentStage,proto3" json:"current_stage,omitempty"`
-	// resolved_params_json: D28 provenance audit. Each resolved variable
-	// carries {value, source, rank, overridden_from, user_attempted_override}.
-	// Approvers need this to understand "where did this vpc_id come from".
+	// resolved_params_json: D28 provenance snapshot persisted at codegen:
+	// {component, cardinality, form_values, dependencies, defaults, governance}.
+	// (Finer per-variable {value, source, rank} provenance is Phase 2.)
 	ResolvedParamsJson string `protobuf:"bytes,21,opt,name=resolved_params_json,json=resolvedParamsJson,proto3" json:"resolved_params_json,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
