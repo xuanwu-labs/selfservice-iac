@@ -11,7 +11,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -21,30 +21,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// nonTestGoFile keeps the package's regular sources only.
-func nonTestGoFile(fi fs.FileInfo) bool {
-	return !strings.HasSuffix(fi.Name(), "_test.go")
-}
-
 // handlerConstructors returns the sorted names of the New…Handler functions
 // declared by this package's regular sources — the constructors the guide
 // says must be wired.
 func handlerConstructors(t *testing.T) []string {
 	t.Helper()
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", nonTestGoFile, 0)
+	entries, err := os.ReadDir(".")
 	require.NoError(t, err)
+	fset := token.NewFileSet()
 	var names []string
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			for _, decl := range file.Decls {
-				fn, ok := decl.(*ast.FuncDecl)
-				if !ok || fn.Recv != nil {
-					continue
-				}
-				if strings.HasPrefix(fn.Name.Name, "New") && strings.HasSuffix(fn.Name.Name, "Handler") {
-					names = append(names, fn.Name.Name)
-				}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		require.NoError(t, err)
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil {
+				continue
+			}
+			if strings.HasPrefix(fn.Name.Name, "New") && strings.HasSuffix(fn.Name.Name, "Handler") {
+				names = append(names, fn.Name.Name)
 			}
 		}
 	}
