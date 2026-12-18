@@ -7,6 +7,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// allowListSchema is the fixture for the allowlist rule: only the property
+// names matter here, so the defaults and descriptions are representative
+// of a generated form but otherwise arbitrary.
+const allowListSchema = `{"properties":{
+	"vpc_cidr":{"type":"string","description":"VPC IPv4 CIDR 块"},
+	"vpc_name":{"type":"string","default":"","description":"VPC 名称"},
+	"vpc_description":{"type":"string","default":"managed by terraform","description":"VPC 描述"},
+	"resource_group":{"type":"string","description":"资源组，留空则由系统自动分配"},
+	"owner_tag":{"type":"string","description":"为空则归属默认资源组"},
+	"create":{"type":"boolean","default":true},
+	"forced":{"type":"boolean","default":false}
+}}`
+
 // TestUnknownFormFields pins the D52 form-input allowlist rule: CreateRequest
 // must only accept keys declared in the form schema's properties, plus the
 // platform-merged __upstream_* stack-selection keys. The caller maps the
@@ -21,7 +34,7 @@ func TestUnknownFormFields(t *testing.T) {
 	}{
 		{
 			name:   "declared keys pass",
-			schema: vpcLikeSchema,
+			schema: allowListSchema,
 			values: map[string]string{
 				"vpc_cidr": "10.0.0.0/16",
 				"vpc_name": "billing-vpc",
@@ -31,7 +44,7 @@ func TestUnknownFormFields(t *testing.T) {
 		},
 		{
 			name:   "undeclared keys are reported",
-			schema: vpcLikeSchema,
+			schema: allowListSchema,
 			values: map[string]string{
 				"vpc_cidr": "10.0.0.0/16",
 				"create":   "true",
@@ -40,7 +53,7 @@ func TestUnknownFormFields(t *testing.T) {
 		},
 		{
 			name:   "upstream selection keys never count as unknown",
-			schema: vpcLikeSchema,
+			schema: allowListSchema,
 			values: map[string]string{
 				"__upstream_vpc_id":     "req-123",
 				"__upstream_vswitch_id": "req-456",
@@ -50,7 +63,7 @@ func TestUnknownFormFields(t *testing.T) {
 		},
 		{
 			name:   "empty submit has no unknown fields",
-			schema: vpcLikeSchema,
+			schema: allowListSchema,
 			values: map[string]string{},
 			want:   []string{},
 		},
