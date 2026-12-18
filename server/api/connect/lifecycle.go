@@ -132,18 +132,31 @@ func NewLifecycleHandler(
 // requests protects against double submits. But a TERMINAL request whose stack
 // no longer exists (destroyed) must NOT replay — the user is legitimately
 // re-requesting the same resource and used to be silently blocked.
+// shouldReplayRequest is the pure replay decision (test seam): a TERMINAL
+// request replays only while its deployed stack still exists — a destroyed
+// stack means the user is legitimately rebuilding, so the fresh INSERT must
+// go through. Everything else (in-flight) replays unconditionally.
+func shouldReplayRequest(status string, stackExists bool) bool {
+	if orchestrator.IsTerminal(status) {
+		return stackExists
+	}
+	return true
+}
+
 func (h *LifecycleHandler) shouldReplay(ctx context.Context, existing generated.Request, catalogItemID int64) bool {
-	switch existing.Status {
-	case "succeeded", "failed_terminal", "cancelled", "rejected":
-		// Terminal: replay only while the deployed stack still exists.
+	// Only terminal statuses consult the stacks table; the lookup defaults to
+	// "alive" on error so a transient DB hiccup keeps the conservative
+	// double-submit replay rather than minting a duplicate request.
+	stackExists := true
+	if orchestrator.IsTerminal(existing.Status) {
 		var alive bool
 		if err := h.pool.QueryRow(ctx,
 			`SELECT EXISTS(SELECT 1 FROM stacks WHERE catalog_item_id = $1 AND env = $2 AND tenant_id = $3 AND owner_team_id = $4)`,
-			catalogItemID, existing.EnvID, existing.TenantID, existing.TeamID).Scan(&alive); err == nil && !alive {
-			return false // stack destroyed → allow a fresh request
+			catalogItemID, existing.EnvID, existing.TenantID, existing.TeamID).Scan(&alive); err == nil {
+			stackExists = alive
 		}
 	}
-	return true
+	return shouldReplayRequest(existing.Status, stackExists)
 }
 
 // sha256(actor + catalog_item_id + form_hash + day): a replay returns the
