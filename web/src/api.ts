@@ -400,6 +400,46 @@ export async function startApply(requestId: string) {
 }
 
 // W8-B: Stacks (resource inventory — shows deployed resources, not catalog items)
+
+// StackOutputEntry mirrors proto StackOutput: one Terraform output of a
+// deployed stack. Sensitive outputs carry an empty value (redacted
+// server-side, D49) — the UI masks them via the sensitive flag, never
+// reconstructing the value.
+export interface StackOutputEntry {
+  name: string
+  value: string
+  sensitive: boolean
+}
+
+// StackResourceEntry mirrors proto StackResource: one state-pulled resource.
+// Empty module = root module; empty index = unindexed. attributes keep only
+// identifier-class whitelist keys (D49).
+export interface StackResourceEntry {
+  type: string
+  name: string
+  module: string
+  index: string
+  attributes: Record<string, string>
+}
+
+function mapStackOutputs(list: any[]): StackOutputEntry[] {
+  return (list || []).map((o: any) => ({
+    name: o?.name || '',
+    value: o?.value || '',
+    sensitive: !!o?.sensitive,
+  }))
+}
+
+function mapStackResourceEntries(list: any[]): StackResourceEntry[] {
+  return (list || []).map((r: any) => ({
+    type: r?.type || '',
+    name: r?.name || '',
+    module: r?.module || '',
+    index: r?.index || '',
+    attributes: { ...(r?.attributes || {}) },
+  }))
+}
+
 export interface StackResource {
   id: string
   stackId: string
@@ -415,6 +455,13 @@ export interface StackResource {
   migrationStatus: string
   createdAt?: string
   updatedAt?: string
+  // Inventory (mvp-close-out 4.6): empty arrays / '' until captured.
+  outputs: StackOutputEntry[]
+  resources: StackResourceEntry[]
+  // lastRequestId: decimal snowflake of the most recent request; '' = unknown.
+  lastRequestId: string
+  // inventoryCapturedAt: RFC3339; '' = inventory never captured.
+  inventoryCapturedAt: string
 }
 
 export async function listStacks(filter?: { layer?: string; env?: string; teamId?: string }): Promise<StackResource[]> {
@@ -438,6 +485,10 @@ export async function listStacks(filter?: { layer?: string; env?: string; teamId
     // proto may deliver the enum as number OR name string depending on the
     // transport encoding — normalize to the short KEY once (enums.ts).
     migrationStatus: normalizeMigrationStatus(s.migrationStatus),
+    outputs: mapStackOutputs(s.outputs),
+    resources: mapStackResourceEntries(s.resources),
+    lastRequestId: s.lastRequestId || '',
+    inventoryCapturedAt: s.inventoryCapturedAt || '',
   }))
 }
 
@@ -476,6 +527,10 @@ export async function listUpstreamStacks(catalogItemId: string, env: string): Pr
       repoPath: s.repoPath || '',
       catalogItemId: '', ownerTeamId: '', tenantId: '',
       pinnedCommit: '', migrationStatus: '',
+      outputs: mapStackOutputs(s.outputs),
+      resources: mapStackResourceEntries(s.resources),
+      lastRequestId: s.lastRequestId || '',
+      inventoryCapturedAt: s.inventoryCapturedAt || '',
     })),
   }))
 }

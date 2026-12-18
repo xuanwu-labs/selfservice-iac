@@ -7,14 +7,16 @@
 
 import { destroyStack, listStacks, listTeams } from '../api'
 import { migrationStatusLabels, migrationStatusToKey } from '../enums'
+import { stackInventoryDetail } from '../stackInventory'
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography,
+  Alert, Button, Card, Drawer, Empty, Input, Modal, Space, Table, Tag, Typography,
   message, Tooltip,
 } from 'antd'
 import {
   GlobalOutlined, CloudServerOutlined, AppstoreOutlined,
-  ReloadOutlined, DeleteOutlined,
+  ReloadOutlined, DeleteOutlined, EyeInvisibleOutlined, LinkOutlined,
 } from '@ant-design/icons'
 import { PageContainer } from '@ant-design/pro-components'
 import type { ColumnsType } from 'antd/es/table'
@@ -67,6 +69,13 @@ export default function LayerCatalogPage() {
   const [destroyTarget, setDestroyTarget] = useState<StackResource | null>(null)
   const [confirmName, setConfirmName] = useState('')
   const openDestroy = destroyTarget !== null
+  // mvp-close-out 4.7: per-row detail drawer (outputs / resources / last
+  // request / commit / capture time). Display decisions live in the pure
+  // view model (stackInventory.ts) — the drawer only renders it.
+  const [detailTarget, setDetailTarget] = useState<StackResource | null>(null)
+  const openDetail = detailTarget !== null
+  const detail = useMemo(() => stackInventoryDetail(detailTarget), [detailTarget])
+  const navigate = useNavigate()
 
   const load = () => {
     setLoading(true)
@@ -171,18 +180,28 @@ export default function LayerCatalogPage() {
     {
       title: '',
       key: 'action',
-      width: 80,
+      width: 150,
       align: 'right',
       render: (_, record) => (
-        <Button
-          danger
-          type="text"
-          size="small"
-          icon={<DeleteOutlined />}
-          onClick={() => setDestroyTarget(record)}
-        >
-          销毁
-        </Button>
+        <Space size={4}>
+          {/* 4.7: outputs / resources / last request / commit / capture time */}
+          <Button
+            type="text"
+            size="small"
+            onClick={() => setDetailTarget(record)}
+          >
+            详情
+          </Button>
+          <Button
+            danger
+            type="text"
+            size="small"
+            icon={<DeleteOutlined />}
+            onClick={() => setDestroyTarget(record)}
+          >
+            销毁
+          </Button>
+        </Space>
       ),
     },
   ], [teamNames])
@@ -293,6 +312,116 @@ export default function LayerCatalogPage() {
             </>
           )}
         </Modal>
+
+        {/* 4.7: 资源清单详情抽屉 —— 输出值（敏感项打码）、资源清单、最近工单、
+            commit、采集时间；尚未采集时各节显示"暂无"（规格：资源清单详情）。 */}
+        <Drawer
+          title={detailTarget ? `${detailTarget.component}（${detailTarget.env}）` : ''}
+          open={openDetail}
+          onClose={() => setDetailTarget(null)}
+          width={560}
+        >
+          {detailTarget && (
+            <Space direction="vertical" size={20} style={{ width: '100%' }}>
+              <div>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>采集时间</Text>
+                {detail.captured ? (
+                  <Tooltip title={detailTarget.inventoryCapturedAt}>
+                    <Text>{dayjs(detailTarget.inventoryCapturedAt).format('YYYY-MM-DD HH:mm:ss')}</Text>
+                  </Tooltip>
+                ) : (
+                  <Text type="secondary">暂无（部署后首次 Apply 成功时自动采集）</Text>
+                )}
+              </div>
+
+              <div>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>输出（Terraform outputs）</Text>
+                {!detail.captured ? (
+                  <Text type="secondary">暂无</Text>
+                ) : detail.outputs.length === 0 ? (
+                  <Text type="secondary">该栈没有输出</Text>
+                ) : (
+                  <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                    {detail.outputs.map((o) => (
+                      <div key={o.name}>
+                        <Text strong style={{ marginRight: 8 }}>{o.name}</Text>
+                        {o.sensitive ? (
+                          <Tag icon={<EyeInvisibleOutlined />} color="default">已隐藏</Tag>
+                        ) : (
+                          <Text code style={{ fontSize: 12, wordBreak: 'break-all' }}>{o.display}</Text>
+                        )}
+                      </div>
+                    ))}
+                  </Space>
+                )}
+              </div>
+
+              <div>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>资源清单（Terraform state）</Text>
+                {!detail.captured ? (
+                  <Text type="secondary">暂无</Text>
+                ) : detail.resources.length === 0 ? (
+                  <Text type="secondary">该栈没有资源</Text>
+                ) : (
+                  <Table
+                    rowKey="key"
+                    size="small"
+                    dataSource={detail.resources}
+                    pagination={false}
+                    columns={[
+                      { title: '类型', dataIndex: 'type', key: 'type', render: (v: string) => <Text code style={{ fontSize: 12 }}>{v}</Text> },
+                      { title: '名称', dataIndex: 'name', key: 'name' },
+                      { title: '模块', dataIndex: 'module', key: 'module', width: 110 },
+                      { title: '索引', dataIndex: 'index', key: 'index', width: 60 },
+                      {
+                        title: '属性',
+                        dataIndex: 'attributes',
+                        key: 'attributes',
+                        render: (attrs: { key: string; value: string }[]) => (
+                          <Space direction="vertical" size={0}>
+                            {attrs.map((a) => (
+                              <Tooltip key={a.key} title={`${a.key} = ${a.value}`}>
+                                <Text code style={{ fontSize: 12 }}>{a.key}={a.value}</Text>
+                              </Tooltip>
+                            ))}
+                          </Space>
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+
+              <div>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>最近一次工单</Text>
+                {detail.lastRequestId ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<LinkOutlined />}
+                    style={{ paddingInlineStart: 0 }}
+                    onClick={() => navigate(`/requests/${detail.lastRequestId}`)}
+                  >
+                    查看工单详情
+                  </Button>
+                ) : (
+                  <Text type="secondary">暂无</Text>
+                )}
+              </div>
+
+              <div>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>代码 commit</Text>
+                {detail.commit ? (
+                  <Tooltip title={detail.commit}>
+                    <Text code style={{ fontSize: 12 }}>{detail.commit.substring(0, 8)}</Text>
+                  </Tooltip>
+                ) : (
+                  <Text type="secondary">暂无</Text>
+                )}
+              </div>
+            </Space>
+          )}
+        </Drawer>
       </div>
     </PageContainer>
   )
