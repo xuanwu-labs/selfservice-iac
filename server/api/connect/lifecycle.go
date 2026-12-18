@@ -292,6 +292,32 @@ func (h *LifecycleHandler) CreateRequest(
 		}
 	}
 
+	// W33 duplicate-target guard: the stack path is deterministic on
+	// (catalog item, env, tenant, team), so a second live request for the
+	// same target would collide on the same repo dir / state key. Runs AFTER
+	// the idempotency replay above (a same-form replay still returns the
+	// original request) and BEFORE the INSERT. Checked with the same quadruple
+	// shouldReplay uses. Transient lookup errors fail OPEN (proceed) — the
+	// unique stack indexes remain the last-line guard — but are logged.
+	var hasStack bool
+	if err := h.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM stacks WHERE catalog_item_id = $1 AND env = $2 AND tenant_id = $3 AND owner_team_id = $4)`,
+		catalogItemID, in.EnvId, in.TenantId, teamID).Scan(&hasStack); err != nil {
+		log.Printf("[lifecycle] create request: stack existence check failed (guard skipped): %v", err)
+		hasStack = false
+	}
+	inflightID := ""
+	if !hasStack {
+		if id, found, qerr := h.inflightRequestForTarget(ctx, catalogItemID, in.EnvId, in.TenantId, teamID); qerr != nil {
+			log.Printf("[lifecycle] create request: inflight check failed (guard skipped): %v", qerr)
+		} else if found {
+			inflightID = strconv.FormatInt(id, 10)
+		}
+	}
+	if err := duplicateTargetError(hasStack, inflightID); err != nil {
+		return nil, err
+	}
+
 	// Insert.
 	row := generated.Request{
 		ID:             utils.GenerateID(),
@@ -1239,6 +1265,44 @@ func (h *LifecycleHandler) getRequestByIdempotencyKey(ctx context.Context, key s
 		return generated.Request{}, false, err
 	}
 	return r, true, nil
+}
+
+// duplicateTargetError is the pure duplicate-target decision (seam E): an
+// existing stack wins over an in-flight request (the stack is the stronger,
+// already-materialized collision); neither signal returns nil.
+func duplicateTargetError(hasStack bool, inflightRequestID string) error {
+	switch {
+	case hasStack:
+		return pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"该资源已存在（同一目录项、环境、团队只能部署一个资源栈）。请到资源清单查看，或先销毁后再重新申请")
+	case inflightRequestID != "":
+		return pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"已有进行中的工单 %s 正在创建该资源，请等待其完成或先取消后再申请", inflightRequestID)
+	}
+	return nil
+}
+
+// inflightRequestForTarget returns the newest non-terminal request occupying
+// the same (catalog item, env, tenant, team) target, if any. The status set
+// mirrors getRequestByIdempotencyKey's in-flight list minus 'succeeded' —
+// succeeded requests are covered by the stacks check, and failed / cancelled
+// / rejected / expired requests must not block re-creation (W29 B5 kept:
+// failures are re-creatable).
+func (h *LifecycleHandler) inflightRequestForTarget(ctx context.Context, catalogItemID int64, env, tenant string, teamID int64) (int64, bool, error) {
+	const sql = `SELECT id FROM requests
+		WHERE catalog_item_id = $1 AND env_id = $2 AND tenant_id = $3 AND team_id = $4
+		  AND status IN ('submitted', 'pending_admission', 'generating', 'planning',
+		                 'plan_ready', 'pending_approval', 'applying', 'reconciling',
+		                 'reconcile_pending', 'waiting_manual')
+		ORDER BY id DESC LIMIT 1`
+	var id int64
+	if err := h.pool.QueryRow(ctx, sql, catalogItemID, env, tenant, teamID).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, false, nil
+		}
+		return 0, false, err
+	}
+	return id, true, nil
 }
 
 // updateRequestStatus flips status with the optimistic-lock guard.

@@ -17,6 +17,7 @@ package repo
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -465,6 +466,53 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		return fmt.Errorf("lifecycle: record stack: upsert: %w", err)
 	}
 	return nil
+}
+
+// --- Duplicate-target lookups (seam E) ---
+
+// HasStackForTarget reports whether a deployed stack already exists for the
+// (catalog item, env, tenant, team) quadruple. The stack path is
+// deterministic on those four inputs (PathGenerator), so an existing row
+// means a new request for the same target would collide on the same repo
+// dir / state key. The API layer runs this BEFORE inserting a request.
+func (r *LifecycleRepo) HasStackForTarget(ctx context.Context, catalogItemID int64, env, tenantID string, teamID int64) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM stacks WHERE catalog_item_id = $1 AND env = $2 AND tenant_id = $3 AND owner_team_id = $4)`,
+		catalogItemID, env, tenantID, teamID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("lifecycle: check stack existence: %w", err)
+	}
+	return exists, nil
+}
+
+// inflightStatuses are the non-terminal, non-failed request statuses that
+// occupy a deployment target. Mirrors getRequestByIdempotencyKey's in-flight
+// set minus 'succeeded' (succeeded requests are covered by the stacks
+// check); failed_retryable / failed_terminal / rejected / cancelled /
+// expired must NOT block re-creation.
+const inflightStatuses = `'submitted', 'pending_admission', 'generating', 'planning',
+	'plan_ready', 'pending_approval', 'applying', 'reconciling',
+	'reconcile_pending', 'waiting_manual'`
+
+// InflightRequestIDForTarget returns the newest request occupying the
+// (catalog item, env, tenant, team) target that is still in flight, or
+// found=false when the target is free.
+func (r *LifecycleRepo) InflightRequestIDForTarget(ctx context.Context, catalogItemID int64, env, tenantID string, teamID int64) (int64, bool, error) {
+	var id int64
+	err := r.pool.QueryRow(ctx,
+		`SELECT id FROM requests
+		 WHERE catalog_item_id = $1 AND env_id = $2 AND tenant_id = $3 AND team_id = $4
+		   AND status IN (`+inflightStatuses+`)
+		 ORDER BY id DESC LIMIT 1`,
+		catalogItemID, env, tenantID, teamID).Scan(&id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, false, nil
+		}
+		return 0, false, fmt.Errorf("lifecycle: check inflight request: %w", err)
+	}
+	return id, true, nil
 }
 
 // They import codegen + registry which would cycle if placed in data/repo.
