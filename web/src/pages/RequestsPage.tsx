@@ -182,7 +182,9 @@ export default function RequestsPage() {
         { key: 'all', tab: `全部 (${counts.all})` },
         { key: 'pending', tab: `待审批 (${counts.pending})` },
         { key: 'in_progress', tab: `进行中 (${counts.in_progress})` },
-        { key: 'done', tab: `已完成 (${counts.done})` },
+        // The bucket holds every terminal status (succeeded, failed, rejected,
+        // cancelled); "已完成" read as "all of these succeeded".
+        { key: 'done', tab: `已结束 (${counts.done})` },
       ]}
     >
       <Card variant="borderless">
