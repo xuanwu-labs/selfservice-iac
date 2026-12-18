@@ -30,7 +30,7 @@
 - [x] 4.5 测试：`go test ./core/orchestrator/...`（fake runner + fake recorder，覆盖成功与失败两条路径）；`go test ./data/repo/...`
 - [x] 4.6 实现：`Stack` 追加 `outputs`、`resources`、`last_request_id` 并 `buf generate`；`ListStacks`、`ListUpstreamStacks` 填充新字段
 - [x] 4.7 实现：资源清单详情抽屉（输出值、资源清单、最近工单、commit；未采集时显示"暂无"）
-- [ ] 4.8 测试：清单展示纯函数的 vitest 用例；界面核对与接口数据一致
+- [x] 4.8 测试：清单展示纯函数的 vitest 用例；界面核对与接口数据一致（浏览器实测：抽屉里的采集时间、6 个输出值、2 条资源、最近工单、commit 与 `ListStacks` 返回逐项一致；核对中发现并修复了 4.9 的两处缺陷）
 - [x] 4.9 实现：界面核对发现的两处缺陷——资源清单状态列恒为"未知"（前端把已归一的状态键又转换了一次）、"部署于"列恒为空（`ListStacks` 没填 `created_at` / `updated_at`，前端行映射也没带时间戳）（测试与实现同一提交）
 
 ## 05-工程卫生与前端缺陷
@@ -38,7 +38,7 @@
 - [x] 5.1 实现：注册表单版本字段恢复可手动输入（`normalizeVersionRef` 去掉装饰前缀）；Git 源拉取加 300ms 防抖（`web/src/pages/ModulesPage.tsx`）
 - [x] 5.2 测试：`normalizeVersionRef` 的 vitest 用例；`npx tsc --noEmit -p .`
 - [x] 5.3 实现：契约注释变更后 `buf generate`（远端插件已钉版本）；`NewEntitlementHandler` 进 ProviderSet；前端源码去除内网 IP
-- [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项
+- [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项。手工写入的装配现有三处：W17 销毁协作者、D48 清单采集、D51 密封盒；重新生成时必须保留
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 - [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`；测试与实现同一提交）
@@ -47,26 +47,26 @@
 
 ## 06-敏感输入保护
 
-- [ ] 6.1 实现：`core/secrets` 的 `Box`（密封 / 解封，`secbox:v1:` 前缀，附加认证数据绑定变量名）；`CreateRequest` 对模块契约标记 `sensitive` 的输入值先密封再落库，`form_hash` 仍按明文计算（`server/core/secrets`、`server/api/connect/lifecycle.go`）
-- [ ] 6.2 测试：`Box` 往返、篡改密文或换变量名解封失败；落库值为密封格式且 `form_hash` 不变
-- [ ] 6.3 实现：codegen 对敏感变量不写字面值——模块参数转接为 `var.<name>`，生成 `sensitive = true` 的根变量声明；按实例区分的敏感字段报错；溯源快照写 `<secret>`（`server/core/codegen`）
-- [ ] 6.4 测试：golden 文件断言生成物不含明文；溯源快照不含明文（`go test ./core/codegen/...`）
-- [ ] 6.5 实现：`ResolvePlanCtx` 解封本工单的敏感值放进 `PlanCtx.SecretVars`；`PlanApplyRunner` 以 `TF_VAR_<name>` 注入子进程环境，plan / apply / destroy 共用；`PlanCtx` 不进日志（`server/core/orchestrator`、`server/core/terramate`）
-- [ ] 6.6 测试：fake Adapter 断言环境含 `TF_VAR_password`；缺值时不注入；`PlanCtx` 的格式化输出不含明文
-- [ ] 6.7 实现：`CreateRequest` 输入允许清单（表单 schema 之外的键拒绝，`SCHEMA_INVALID`）；`GetRequest` / `ListRequests` 对敏感值返回空串；工单详情对密码控件字段显示"已隐藏"（`server/core/catalog`、`server/api/connect/lifecycle.go`、`web/src`）
-- [ ] 6.8 测试：允许清单纯函数的表驱动用例；proto 映射打码；前端显示逻辑的 vitest 用例
-- [ ] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；开发机遗留请求工作树已复核无明文（本地执行仓库与远端全历史均无）
-- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文
+- [x] 6.1 实现：`core/secrets` 的 `Box`（密封 / 解封，`secbox:v1:` 前缀，附加认证数据绑定变量名）；`CreateRequest` 对模块契约标记 `sensitive` 的输入值先密封再落库，`form_hash` 仍按明文计算（`server/core/secrets`、`server/api/connect/lifecycle.go`）
+- [x] 6.2 测试：`Box` 往返、篡改密文或换变量名解封失败；落库值为密封格式且 `form_hash` 不变（落库部分是数据库端到端测试，CI 执行；本机的证据是真实工单的库内值为密封格式）
+- [x] 6.3 实现：codegen 对敏感变量不写字面值——模块参数转接为 `var.<name>`，生成 `sensitive = true` 的根变量声明；按实例区分的敏感字段报错；契约默认值非空的敏感变量报错；溯源快照写 `<secret>`（`server/core/codegen`）
+- [x] 6.4 测试：golden 文件断言生成物不含明文；溯源快照不含明文（`go test ./core/codegen/...`）
+- [x] 6.5 实现：`ResolvePlanCtx` 解封本工单的敏感值放进 `PlanCtx.SecretVars`；`PlanApplyRunner` 以 `TF_VAR_<name>` 注入子进程环境，plan / apply / destroy 共用；`PlanCtx` 不进日志（`server/core/orchestrator`、`server/core/terramate`）
+- [x] 6.6 测试：fake Adapter 断言环境含 `TF_VAR_password`；缺值时不注入；`PlanCtx` 的格式化输出不含明文
+- [x] 6.7 实现：`CreateRequest` 输入允许清单（表单 schema 之外的键拒绝，`SCHEMA_INVALID`）；`GetRequest` / `ListRequests` 对敏感值返回空串（含被迁移清洗成 `<scrubbed>` 的存量值）；工单详情对密码控件字段显示"已隐藏"（`server/core/catalog`、`server/api/connect/lifecycle.go`、`web/src`）
+- [x] 6.8 测试：允许清单纯函数的表驱动用例；proto 映射打码；前端显示逻辑的 vitest 用例
+- [x] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；开发库已执行，清洗 6 条工单 12 处，迁移前在真实数据副本上验证过；开发机遗留请求工作树已复核无明文（本地执行仓库与远端全历史均无）
+- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文。平台侧已走完 plan 与 apply 两段并核对：生成代码、库、接口、日志、事件、执行仓库本地与 Gitea 全历史 0 处明文；apply 在云侧被账号余额拒绝（`InvalidAccountStatus.NotEnoughBalance`），实例创建成功后的核对待账号恢复
 
 ## 07-模块库与全链路一对一验证
 
 - [x] 7.1 实现（平台侧）：定位并修正 ECS 申请在真实云上 apply 失败的平台侧原因——目录项默认镜像 ID 不存在、默认规格在测试可用区无货（`server/core/catalog/defaults.go`）、必填规则误拦可选字段（见 2.5）、状态后端弃用告警（见 5.7）
 - [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）；`ecs.c6t.large` 另需开通 KMS
-- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留
+- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留。VPC、vSwitch、安全组三个模块已通过；ECS 与 nat-gateway 同 7.1b，受账号计费状态阻断
 - [ ] 7.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）
 - [ ] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段）
 
 ## 08-收口
 
-- [ ] 8.1 两轴 code-review（规范轴 / 规格轴），修复属实发现
+- [x] 8.1 两轴 code-review（规范轴 / 规格轴），修复属实发现。共两轮：第一轮覆盖分支全部提交，第二轮覆盖敏感输入接线的 11 个提交。属实的代码发现全部修复——迁移 025 第一版会静默一行都不清洗、两个数据库测试的造数缺非空列（到 CI 必然失败）、解封时表单值解析失败被静默忽略、被清洗的存量值经接口回显占位符、敏感变量非空默认值被写成字面量；另修了 registry 两处错误码、资源清单的状态列与"部署于"列、lint 残留与注释里的本机路径。判断性意见里留到后续的：目标四元组类型化、handler 业务逻辑下沉、`wire_gen.go` 手工维护
 - [ ] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证
