@@ -335,8 +335,8 @@ func (s *RegistryService) RegisterModule(ctx context.Context, in RegisterModuleI
 
 // ListGitRefs lists a git source's branches and tags without cloning
 // (in-memory ls-remote). credentialID 0 = anonymous. Powers the registration
-// form's version picker (W23: 所见即所得 — the operator picks from what the
-// remote actually has instead of typing free text).
+// form's version picker (W23: what-you-see-is-what-you-get — the operator
+// picks from what the remote actually has instead of typing free text).
 func (s *RegistryService) ListGitRefs(ctx context.Context, gitSource string, credentialID int64) (branches, tags []string, err error) {
 	if gitSource == "" {
 		return nil, nil, fmt.Errorf("registry: git_source is required")
