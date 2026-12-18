@@ -12,10 +12,10 @@ import (
 
 // fakeApplyAdapter records every invocation and replays scripted results.
 type fakeApplyAdapter struct {
-	calls    [][]string // argv per call
-	results  []RunResult
-	errs     []error
-	n        int
+	calls   [][]string // argv per call
+	results []RunResult
+	errs    []error
+	n       int
 }
 
 func (f *fakeApplyAdapter) Run(ctx context.Context, dir string, args []string) (RunResult, error) {
