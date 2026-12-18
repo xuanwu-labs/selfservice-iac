@@ -41,6 +41,7 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/auth"
@@ -75,6 +76,11 @@ type LifecycleHandler struct {
 	destroyRunner destroyer
 	destroyRepo   mainWorktreePreparer
 	planCtxRes    planCtxResolver
+	// D51: sealed-box collaborator for CreateRequest (seal before persist).
+	// Optional until wire_gen calls SetSecretBox — but a request WITH filled
+	// sensitive values and no wired box fails loudly (never persists
+	// plaintext).
+	secretBox *secrets.Box
 }
 
 // destroyer is the terramate destroy surface (satisfied by
@@ -105,6 +111,14 @@ func (h *LifecycleHandler) SetDestroyCollaborators(d destroyer, w mainWorktreePr
 	h.destroyRunner = d
 	h.destroyRepo = w
 	h.planCtxRes = p
+}
+
+// SetSecretBox wires the D51 sealed-box collaborator used by CreateRequest
+// to seal sensitive form values before they are persisted (called from
+// wire_gen). Optional until wired; a filled sensitive value without a box is
+// rejected rather than persisted as plaintext.
+func (h *LifecycleHandler) SetSecretBox(b *secrets.Box) {
+	h.secretBox = b
 }
 
 // NewLifecycleHandler constructs a LifecycleHandler. The pool, pipeline, and
@@ -183,12 +197,17 @@ func (h *LifecycleHandler) CreateRequest(
 	// W29 (agent-found C1): a bogus catalog id used to fall through to the
 	// INSERT and surface as a raw FK SQLSTATE 23503 INTERNAL_ERROR. Validate
 	// existence up-front and return a friendly NOT_FOUND. The same read also
-	// fetches form_schema_json for server-side required validation (B4).
+	// fetches form_schema_json for server-side validation (B4 + D52
+	// allowlist) and the variables contract for D51 sealing.
 	var visJSON []byte
 	var formSchemaJSON []byte
+	var contractJSON []byte
 	itemErr := h.pool.QueryRow(ctx,
-		`SELECT visibility_json, form_schema_json FROM catalog_items WHERE id = $1 AND deleted_at IS NULL`, catalogItemID).
-		Scan(&visJSON, &formSchemaJSON)
+		`SELECT ci.visibility_json, ci.form_schema_json, mv.variables_contract_json
+		 FROM catalog_items ci
+		 JOIN module_versions mv ON mv.id = ci.module_version_id
+		 WHERE ci.id = $1 AND ci.deleted_at IS NULL`, catalogItemID).
+		Scan(&visJSON, &formSchemaJSON, &contractJSON)
 	if itemErr != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_CATALOG_ITEM_NOT_FOUND, connect.CodeNotFound,
 			"目录项 %q 不存在或已删除", in.CatalogItemId)
@@ -237,7 +256,10 @@ func (h *LifecycleHandler) CreateRequest(
 			formValues["__upstream_"+varName] = stackID
 		}
 	}
-	formJSON, formHash, err := encodeFormValues(formValues)
+	// encodeFormValues computes the idempotency hash from the PLAINTEXT map
+	// (D51: form_hash semantics unchanged). The JSON bytes persisted below
+	// come from the sealed map instead.
+	_, formHash, err := encodeFormValues(formValues)
 	if err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"encode form values: %v", err)
@@ -267,6 +289,38 @@ func (h *LifecycleHandler) CreateRequest(
 			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 				"缺少必填参数：%s", strings.Join(missing, "、"))
 		}
+
+		// D52 表单输入允许清单: only keys declared in the form schema (plus
+		// the platform-merged __upstream_* keys, which UnknownFormFields
+		// allows by prefix) may be submitted. Runs AFTER the upstream merge
+		// above so those keys are already in the map. A schema that cannot
+		// be parsed keeps the skip-and-log behavior, matching the required
+		// guard (治理裁剪 = 只暴露少数字段; a caller able to write undeclared
+		// keys would bypass it).
+		unknown, uerr := catalog.UnknownFormFields(string(formSchemaJSON), formValues)
+		if uerr != nil {
+			log.Printf("[lifecycle] create request: golden form schema unparseable, skipping input allowlist validation: %v", uerr)
+		} else if len(unknown) > 0 {
+			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
+				"表单不允许的字段：%s", strings.Join(unknown, "、"))
+		}
+	}
+
+	// D51 密封: form_hash was computed from the PLAINTEXT map above
+	// (encodeFormValues — idempotency semantics unchanged); the map that is
+	// PERSISTED carries sealed values for contract-sensitive variables. A
+	// filled sensitive value with no wired box errors out here — it never
+	// falls through as plaintext.
+	sealedValues, serr := sealSensitiveFormValues(contractJSON, formValues, h.secretBox)
+	if serr != nil {
+		log.Printf("[lifecycle] create request: seal sensitive variables failed: %v", serr)
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"密封敏感参数失败：%v", serr)
+	}
+	sealedJSON, err := json.Marshal(sealedValues)
+	if err != nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"encode sealed form values: %v", err)
 	}
 
 	idempotencyKey := buildIdempotencyKey(subject, in.CatalogItemId, formHash)
@@ -331,7 +385,7 @@ func (h *LifecycleHandler) CreateRequest(
 		Source:         sourceEnumToDB(in.Source),
 		Status:         orchestrator.StatusSubmitted,
 		CurrentStage:   "",
-		FormValuesJson: formJSON,
+		FormValuesJson: sealedJSON,
 		FormHash:       formHash,
 		IdempotencyKey: idempotencyKey,
 		CostCurrency:   "USD",
@@ -1389,6 +1443,9 @@ func dbRequestToProto(r *generated.Request) *lifecyclev1.LifecycleRequest {
 	}
 	if len(r.FormValuesJson) > 0 {
 		_ = json.Unmarshal(r.FormValuesJson, &out.FormValues)
+		// D51 接口不回显: sealed (secbox:v1:*) values never leave the server —
+		// GetRequest and ListRequests both map through here.
+		out.FormValues = redactSealedFormValues(out.FormValues)
 	}
 	// W30 (agent-found B10): the D28 provenance snapshot was persisted but
 	// never mapped into the proto — approvers couldn't see parameter sources.
@@ -1773,6 +1830,76 @@ func encodeFormValues(m map[string]string) ([]byte, string, error) {
 	}
 	sum := sha256.Sum256(b)
 	return b, hex.EncodeToString(sum[:]), nil
+}
+
+// redactSealedFormValues blanks every form value carrying the sealed
+// envelope prefix (D51: the API never echoes ciphertext). Ordinary values
+// (including empty strings) pass through. The input map is not mutated.
+func redactSealedFormValues(m map[string]string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		if secrets.IsSealed(v) {
+			out[k] = ""
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// sealSensitiveFormValues returns a COPY of formValues in which the value of
+// every contract-sensitive variable is replaced by its sealed envelope
+// (D51: CreateRequest 落库密封). The caller computes form_hash from the
+// ORIGINAL map BEFORE calling this — idempotency stays plaintext-based.
+//
+// Rules:
+//   - sensitive + non-empty + not already sealed → box.Seal(varName, value)
+//   - sensitive + empty → left empty (nothing to seal)
+//   - sensitive + already sealed → left as-is (no double sealing)
+//   - anything else → verbatim
+//
+// A filled sensitive value with a nil box, or an unparseable contract,
+// returns an ERROR: the caller must never fall back to persisting plaintext.
+func sealSensitiveFormValues(
+	contractJSON []byte,
+	formValues map[string]string,
+	box *secrets.Box,
+) (map[string]string, error) {
+	var contract struct {
+		Variables []struct {
+			Name      string `json:"name"`
+			Sensitive bool   `json:"sensitive"`
+		} `json:"variables"`
+	}
+	if err := json.Unmarshal(contractJSON, &contract); err != nil {
+		return nil, fmt.Errorf("seal form values: parse variables contract: %w", err)
+	}
+	out := make(map[string]string, len(formValues))
+	for k, v := range formValues {
+		out[k] = v
+	}
+	for _, v := range contract.Variables {
+		if !v.Sensitive || v.Name == "" {
+			continue
+		}
+		val, ok := out[v.Name]
+		if !ok || val == "" || secrets.IsSealed(val) {
+			continue
+		}
+		if box == nil {
+			return nil, fmt.Errorf(
+				"seal form values: sensitive variable %q has a plaintext value but no secret box is wired — refusing to persist plaintext", v.Name)
+		}
+		sealed, err := box.Seal(v.Name, val)
+		if err != nil {
+			return nil, fmt.Errorf("seal form values: seal variable %q: %w", v.Name, err)
+		}
+		out[v.Name] = sealed
+	}
+	return out, nil
 }
 
 // correlationIDFrom reads the correlation id from ctx (set by the Connect

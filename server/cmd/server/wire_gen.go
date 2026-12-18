@@ -91,6 +91,10 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 		cleanup()
 		return nil, nil, err
 	}
+	// D51: the sealed box shares the platform master key with the credential
+	// store. Request sensitive values are sealed on CreateRequest and
+	// unsealed at plan time (resolver + runner).
+	secretBox := secrets.NewBox(secretStore)
 	credsRepo := repo.NewCredentialsRepo(pool, secretStore)
 	moduleSourceRepo := repo.NewModuleSourceRepo(pool)
 	credentialResolver := repo.NewLocalResolver(credsRepo)
@@ -134,6 +138,10 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, approvalService)
 	// W17: destroy-from-the-UI collaborators (runner + worktree + cred resolution).
 	lifecycleHandler.SetDestroyCollaborators(planApplyRunner, lifecycleRepo, orchestratorResolver)
+	// D51: seal sensitive form values on CreateRequest.
+	lifecycleHandler.SetSecretBox(secretBox)
+	// D51: unseal them into PlanCtx.SecretVars at plan/apply/destroy time.
+	orchestratorResolver.SetSecretBox(secretBox)
 	// D48: reconciling-stage inventory collection (same runner + repo).
 	pipeline.SetInventoryCollector(planApplyRunner, lifecycleRepo)
 
