@@ -388,15 +388,24 @@ func (r *LifecycleRepo) RemoveMainWorktree(ctx context.Context, dir string) {
 
 // --- StackRecorder (W8 P0-1) ---
 
-// RecordStack upserts a stacks row when a request reaches reconciling.
-// Joins catalog_items + layer + request to build the stack identity.
-// This is what makes the resource inventory (ListStacks) show deployed resources.
-//
-// D29: the identity quadruple (repo_path/state_key/stack_id/tags) comes from
-// PathGenerator — the SAME component codegen uses. String concatenation here
-// previously produced "global/VPC-dev" while codegen wrote "global/vpc-dev",
-// breaking downstream `after` path resolution in dependent stacks.
-func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) error {
+// stackIdentity is the D29 stack identity computed for a request: the
+// PathGenerator-derived quadruple RecordStack persists. RecordStackInventory
+// reuses it so the inventory update targets EXACTLY the row RecordStack
+// created (or a previous request's row for the same stack).
+type stackIdentity struct {
+	stackID      string
+	repoPath     string
+	stateKey     string
+	tagsJSON     []byte
+	component    string
+	layerLogical string
+	ruleSetVer   int64
+}
+
+// stackIdentityFor resolves a request's stack identity. The path template
+// comes from the ACTIVE layer rule set (D24/W13 B10) with the hardcoded
+// template as fallback — the same source codegen uses.
+func (r *LifecycleRepo) stackIdentityFor(ctx context.Context, req generated.Request) (stackIdentity, error) {
 	// Resolve catalog item details for the stack identity.
 	var (
 		layerLogicalID, displayName string
@@ -406,7 +415,7 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		 FROM catalog_items WHERE id = $1`, req.CatalogItemID).
 		Scan(&layerLogicalID, &displayName)
 	if err != nil {
-		return fmt.Errorf("lifecycle: record stack: resolve catalog item: %w", err)
+		return stackIdentity{}, fmt.Errorf("resolve catalog item: %w", err)
 	}
 
 	// Resolve team slug (application-layer path segment), mirroring the
@@ -421,9 +430,6 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		tenant = "platform-default"
 	}
 
-	// D24: path template comes from the ACTIVE layer rule set (same source
-	// as codegen) with the hardcoded template as fallback — W13 B10 keeps
-	// the recorder and the generator on ONE template.
 	template := pathgenerator.LayerPathTemplate(layerLogicalID)
 	var ruleSetVersion int64
 	var layersJSON []byte
@@ -445,11 +451,39 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		Env:       req.EnvID,
 	}, template)
 	if err != nil {
-		return fmt.Errorf("lifecycle: record stack: generate path: %w", err)
+		return stackIdentity{}, fmt.Errorf("generate path: %w", err)
 	}
 	tagsJSON, _ := json.Marshal(pr.TerramateTags)
+	return stackIdentity{
+		stackID:      pr.StackID,
+		repoPath:     pr.RepoPath,
+		stateKey:     pr.StateKey,
+		tagsJSON:     tagsJSON,
+		component:    pathgenerator.Slugify(displayName),
+		layerLogical: layerLogicalID,
+		ruleSetVer:   ruleSetVersion,
+	}, nil
+}
 
-	id := utils.GenerateID()
+// RecordStack upserts a stacks row when a request reaches reconciling.
+// Joins catalog_items + layer + request to build the stack identity.
+// This is what makes the resource inventory (ListStacks) show deployed resources.
+//
+// D29: the identity quadruple (repo_path/state_key/stack_id/tags) comes from
+// PathGenerator — the SAME component codegen uses. String concatenation here
+// previously produced "global/VPC-dev" while codegen wrote "global/vpc-dev",
+// breaking downstream `after` path resolution in dependent stacks.
+//
+// The upsert touches ONLY pinned_commit + updated_at: re-registering an
+// already-deployed stack (a newer request for the same target) must never
+// clear its collected inventory (RecordStackInventory columns).
+func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) error {
+	id, err := r.stackIdentityFor(ctx, req)
+	if err != nil {
+		return fmt.Errorf("lifecycle: record stack: %w", err)
+	}
+
+	rowID := utils.GenerateID()
 	_, err = r.pool.Exec(ctx,
 		`INSERT INTO stacks
 		  (id, stack_id, catalog_item_id, space_id, layer, component, env,
@@ -460,11 +494,11 @@ func (r *LifecycleRepo) RecordStack(ctx context.Context, req generated.Request) 
 		 ON CONFLICT (stack_id) DO UPDATE SET
 		   pinned_commit = EXCLUDED.pinned_commit,
 		   updated_at = now()`,
-		id, pr.StackID, req.CatalogItemID, layerLogicalID,
-		pathgenerator.Slugify(displayName), req.EnvID,
-		req.TenantID, req.TeamID, pr.RepoPath, pr.StateKey,
-		tagsJSON,
-		ruleSetVersion,
+		rowID, id.stackID, req.CatalogItemID, id.layerLogical,
+		id.component, req.EnvID,
+		req.TenantID, req.TeamID, id.repoPath, id.stateKey,
+		id.tagsJSON,
+		id.ruleSetVer,
 		req.PinnedCommit)
 	if err != nil {
 		return fmt.Errorf("lifecycle: record stack: upsert: %w", err)
@@ -517,6 +551,39 @@ func (r *LifecycleRepo) InflightRequestIDForTarget(ctx context.Context, catalogI
 		return 0, false, fmt.Errorf("lifecycle: check inflight request: %w", err)
 	}
 	return id, true, nil
+}
+
+// RecordStackInventory persists the sanitized inventory the reconciling stage
+// collected (D48, task 4.5) onto the stacks row the request owns: outputsJSON
+// / resourcesJSON are the D49-masked arrays produced by core/terramate's
+// parsers (shapes pinned by its tests), inventory_captured_at records when,
+// last_request_id which request last deployed the stack.
+//
+// The target row is resolved via the SAME stack identity RecordStack uses, so
+// the update can never land on a different stack. Missing row = error (not a
+// silent no-op): the pipeline runs this AFTER RecordStack, so absence means
+// recording failed upstream and must be visible.
+func (r *LifecycleRepo) RecordStackInventory(ctx context.Context, req generated.Request, outputsJSON, resourcesJSON []byte) error {
+	id, err := r.stackIdentityFor(ctx, req)
+	if err != nil {
+		return fmt.Errorf("lifecycle: record stack inventory: %w", err)
+	}
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE stacks SET
+		   outputs_json = $1,
+		   resources_json = $2,
+		   inventory_captured_at = now(),
+		   last_request_id = $3,
+		   updated_at = now()
+		 WHERE stack_id = $4`,
+		outputsJSON, resourcesJSON, req.ID, id.stackID)
+	if err != nil {
+		return fmt.Errorf("lifecycle: record stack inventory: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("lifecycle: record stack inventory: no stacks row for stack_id %s (RecordStack must run first)", id.stackID)
+	}
+	return nil
 }
 
 // They import codegen + registry which would cycle if placed in data/repo.
