@@ -37,7 +37,7 @@
 - [x] 5.3 实现：契约注释变更后 `buf generate`（远端插件已钉版本）；`NewEntitlementHandler` 进 ProviderSet；前端源码去除内网 IP
 - [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
-- [ ] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
+- [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 
 ## 06-模块库与全链路一对一验证
 

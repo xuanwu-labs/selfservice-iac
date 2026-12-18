@@ -76,15 +76,24 @@ Terramate 当前是一个强大的 IaC 编排 CLI，但它直接面向"会写 HC
 
 | Phase / 阶段 | 独立 change | 状态 | 覆盖 capability |
 |---|---|---|---|
-| Phase 0 契约冻结 | `platform-contract-freeze` | ✅ 已归档 | platform-api（契约冻结：5 域 / 6 service / 24 RPC） |
+| Phase 0 契约冻结 | `platform-contract-freeze` | ✅ 已归档 | platform-api（契约冻结时：5 域 / 6 service / 24 RPC；此后随 Wave 增补，现状见下） |
 | 脚手架 | `platform-tech-stack-and-scaffold` | ✅ 已归档 | server/ Go module 骨架 + 技术栈决策 D31-D45 |
 | Wave 1-8 | （待创建各 wave change） | ⏳ 未开始 | module-registry / service-catalog / code-generation / orchestration-engine / ... |
 
-**契约层 MVP 范围**（Phase 0 冻结的 5 域 / 24 RPC）：
-- `registry/`（RegistryAdminService）← module-registry（specs/01）
-- `catalog/`（CatalogService + CatalogAdminService）← service-catalog（specs/02）
-- `lifecycle/`（LifecycleService）← orchestration-engine（specs/06）+ approval-engine（specs/10）
-- `cloud/`（EntitlementService）← cloud-credentials 的用户侧授权查询（specs/16）
+**契约层现状**（2026-12-19 与 `contracts/platform/v1/**/*.proto` 逐个核对：5 域 / 6 service / 48 RPC）：
+
+| service（域） | RPC 数 | RPC |
+|---|---|---|
+| `AdminService`（`admin/`） | 23 | CreateCredential / ListCredentials / DeleteCredential / TestCredential / SaveStateBackend / ListStateBackends / DeleteStateBackend / SaveModuleSource / ListModuleSources / DeleteModuleSource / SaveWorkspace / GetWorkspace / CreateTeam / ListTeams / SaveCloudAccount / ListCloudAccounts / DeleteCloudAccount / SaveTeamGrant / ListTeamGrants / DeleteTeamGrant / SaveCatalogCategory / ListCatalogCategories / DeleteCatalogCategory |
+| `CatalogService`（`catalog/`） | 2 | ListItems / GetCatalogItem |
+| `CatalogAdminService`（`catalog/`） | 1 | PublishCatalogItem |
+| `LifecycleService`（`lifecycle/`） | 15 | CreateRequest / GetRequest / ListRequests / ListRequestEvents / CancelRequest / StartPlan / GetArtifact / EvaluateGate / ListPendingApprovals / GetApprovalRun / DecideApproval / StartApply / ListStacks / ListUpstreamStacks / DestroyStack |
+| `RegistryAdminService`（`registry/`） | 6 | RegisterModule / ListModules / GetModule / DeprecateModule / AddModuleDependencies / ListGitRefs |
+| `EntitlementService`（`cloud/`） | 1 | ListRequestableCloudAccounts |
+
+- 与 Phase 0 冻结（24 RPC）的差异：`AdminService` 是后续 Wave 新增的管理设置域；`LifecycleService` 12 → 15（新增 ListStacks / ListUpstreamStacks / DestroyStack）；`RegistryAdminService` 4 → 6（新增 AddModuleDependencies / ListGitRefs）；W27 删除了无实现的 `ListAvailableStacks` 与 `ListModuleDependencies`，`CatalogService` 收敛为两个；`CatalogAdminService` 收敛为 PublishCatalogItem 一个。
+- `mvp-close-out` 只给 `Stack` 追加字段（outputs / resources / last_request_id），不新增 RPC。
+- 主线规格 `openspec/specs/03-平台契约.md` 的「6 service / 24 RPC」仍是冻结时的清单，待维护者发起 `/opsx:sync` 时一并更新（见 tasks 43.1）。
 - `common/`（共享 enum + dto）
 
 Phase 2+ 能力（tenancy / stack-layout / state-drift / cicd / cmdb-finops / tag-layering 等）的 RPC 推迟到对应 Wave 再冻结，Phase 0 不预留 proto（避免过度设计）。
