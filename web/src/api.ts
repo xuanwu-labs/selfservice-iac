@@ -464,13 +464,9 @@ export interface StackResource {
   inventoryCapturedAt: string
 }
 
-export async function listStacks(filter?: { layer?: string; env?: string; teamId?: string }): Promise<StackResource[]> {
-  const resp = await lifecycleClient.listStacks({
-    layer: filter?.layer ?? '',
-    env: filter?.env ?? '',
-    teamId: filter?.teamId ?? '',
-  })
-  return (resp.stacks || []).map((s: any) => ({
+// toStackResource maps one proto Stack to the row the resource page renders.
+export function toStackResource(s: any): StackResource {
+  return {
     id: s.id || '',
     stackId: s.stackId || '',
     catalogItemId: s.catalogItemId || '',
@@ -485,11 +481,23 @@ export async function listStacks(filter?: { layer?: string; env?: string; teamId
     // proto may deliver the enum as number OR name string depending on the
     // transport encoding — normalize to the short KEY once (enums.ts).
     migrationStatus: normalizeMigrationStatus(s.migrationStatus),
+    // RFC3339 from the stacks row; '' when the API sends none.
+    createdAt: s.createdAt || '',
+    updatedAt: s.updatedAt || '',
     outputs: mapStackOutputs(s.outputs),
     resources: mapStackResourceEntries(s.resources),
     lastRequestId: s.lastRequestId || '',
     inventoryCapturedAt: s.inventoryCapturedAt || '',
-  }))
+  }
+}
+
+export async function listStacks(filter?: { layer?: string; env?: string; teamId?: string }): Promise<StackResource[]> {
+  const resp = await lifecycleClient.listStacks({
+    layer: filter?.layer ?? '',
+    env: filter?.env ?? '',
+    teamId: filter?.teamId ?? '',
+  })
+  return (resp.stacks || []).map((s: any) => toStackResource(s))
 }
 
 // W17: destroy a deployed stack from the UI (terraform destroy in the stack
