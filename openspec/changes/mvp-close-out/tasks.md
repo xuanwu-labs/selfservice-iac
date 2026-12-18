@@ -10,14 +10,14 @@
 ## 02-申请生命周期缺陷清零
 
 - [ ] 2.1 实现：返回客户端的错误消息统一经 `clientMessage`（格式化 + `orchestrator.ScrubPaths`），覆盖 plan 与 destroy 的失败路径；服务端日志保留原文（`server/api/connect/lifecycle.go`、`server/core/orchestrator/events.go`）
-- [ ] 2.2 测试：`clientMessage` 与 `ScrubPaths` 的表驱动用例（含带空格的路径、尾冒号路径）
-- [ ] 2.3 实现：修复 `events.go`、`scrub_test.go` 注释里的回车字节；恢复 `lifecycle.go` 与 `web/src/api.ts` 两处被截断的文档注释
-- [ ] 2.4 补测试：`Pipeline.Retry`、`shouldReplayRequest`、`missingRequiredFields`（`server/core/catalog`）、`statusToKey`（`go test ./core/orchestrator/... ./api/connect/... ./core/catalog/...`；`npm test`）
+- [x] 2.2 测试：`clientMessage` 与 `ScrubPaths` 的表驱动用例（含带空格的路径、尾冒号路径）
+- [x] 2.3 实现：修复 `events.go`、`scrub_test.go` 注释里的回车字节；恢复 `lifecycle.go` 与 `web/src/api.ts` 两处被截断的文档注释
+- [x] 2.4 补测试：`Pipeline.Retry`、`shouldReplayRequest`、`missingRequiredFields`（`server/core/catalog`）、`statusToKey`（`go test ./core/orchestrator/... ./api/connect/... ./core/catalog/...`；`npm test`）
 
 ## 03-重复申请防护
 
-- [ ] 3.1 实现：`CreateRequest` 在幂等重放之后、落库之前检查同（目录项、环境、团队）的资源栈与非终态工单，命中返回 STATE_CONFLICT + failed_precondition（`server/api/connect/lifecycle.go`、`server/data/repo`）
-- [ ] 3.2 测试：判定纯函数的表驱动用例；仓储查询的数据库测试（CI 执行，无 Docker 时 `t.Skip`）
+- [x] 3.1 实现：`CreateRequest` 在幂等重放之后、落库之前检查同（目录项、环境、团队）的资源栈与非终态工单，命中返回 STATE_CONFLICT + failed_precondition（`server/api/connect/lifecycle.go`、`server/data/repo`）
+- [x] 3.2 测试：判定纯函数的表驱动用例；仓储查询的数据库测试（CI 执行，无 Docker 时 `t.Skip`）
 
 ## 04-资源可见性
 
