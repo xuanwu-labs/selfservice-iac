@@ -368,6 +368,10 @@ CREATE TABLE stacks (
     pinned_commit                 TEXT         NOT NULL DEFAULT '',
     migration_status              TEXT         NOT NULL DEFAULT 'stable',
     sunset_deadline               TIMESTAMPTZ  NULL,
+    outputs_json                  JSONB        NULL,
+    resources_json                JSONB        NULL,
+    inventory_captured_at         TIMESTAMPTZ  NULL,
+    last_request_id               BIGINT       NULL REFERENCES requests(id) ON DELETE SET NULL,
     version                       INT          NOT NULL DEFAULT 1,
     created_at                    TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at                    TIMESTAMPTZ  NOT NULL DEFAULT now()

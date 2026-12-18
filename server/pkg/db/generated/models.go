@@ -352,6 +352,10 @@ type Stack struct {
 	PinnedCommit          string             `json:"pinned_commit"`
 	MigrationStatus       string             `json:"migration_status"`
 	SunsetDeadline        pgtype.Timestamptz `json:"sunset_deadline"`
+	OutputsJson           []byte             `json:"outputs_json"`
+	ResourcesJson         []byte             `json:"resources_json"`
+	InventoryCapturedAt   pgtype.Timestamptz `json:"inventory_captured_at"`
+	LastRequestID         *int64             `json:"last_request_id"`
 	Version               int32              `json:"version"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`

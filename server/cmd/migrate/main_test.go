@@ -29,7 +29,7 @@ func cleanSlate(_ *testing.T, _ *sql.DB) {}
 
 // expectedMigrationCount is the number of .sql migration files applied by Up.
 // Update this when adding a new migration file.
-const expectedMigrationCount = 23 // 001_init through 023_idempotency_active_only (000 merged into 001: goose skips v0)
+const expectedMigrationCount = 24 // 001_init through 024_stack_inventory (000 merged into 001: goose skips v0)
 
 func TestMigrationUpDownUpIdempotent(t *testing.T) {
 	if testing.Short() {
