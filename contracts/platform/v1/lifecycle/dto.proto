@@ -352,6 +352,43 @@ message Stack {
   int32 version = 17;                     // optimistic lock
   string created_at = 18;
   string updated_at = 19;
+  // outputs: Terraform outputs captured at the last successful apply
+  // (D48 inventory collection). Sensitive outputs carry an empty value
+  // (redacted before storage, D49); the sensitive flag drives the UI's
+  // masked display. Empty until inventory has been captured.
+  repeated StackOutput outputs = 20;
+  // resources: the state-pulled resource list captured at the last
+  // successful apply (D48). Attributes keep only the identifier-class
+  // whitelist keys (D49) — never secrets. Empty until captured.
+  repeated StackResource resources = 21;
+  // last_request_id: decimal string of the snowflake id of the most
+  // recent request that touched this stack; empty when unknown.
+  string last_request_id = 22;
+  // inventory_captured_at: RFC3339 timestamp of the last inventory
+  // collection; empty means inventory has never been captured.
+  string inventory_captured_at = 23;
+}
+
+// StackOutput is one Terraform output of a deployed stack (D48).
+// value is the JSON-encoded text of the output; sensitive outputs are
+// redacted to an empty value before storage (D49) and only surfaced
+// through the sensitive flag.
+message StackOutput {
+  string name = 1;
+  string value = 2;
+  bool sensitive = 3;
+}
+
+// StackResource is one resource entry pulled from the Terraform state
+// (D48). module is empty for root-module resources; index is empty for
+// unindexed resources. attributes keep only identifier-class whitelist
+// keys (D49).
+message StackResource {
+  string type = 1;
+  string name = 2;
+  string module = 3;
+  string index = 4;
+  map<string, string> attributes = 5;
 }
 
 message StackDependency {
