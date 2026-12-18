@@ -39,6 +39,8 @@
 - [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
+- [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`；测试与实现同一提交）
+- [x] 5.7 实现：状态后端模板改用 `endpoints` 映射，去除 Terraform 的弃用告警（`server/core/codegen/templates`；测试与实现同一提交）
 
 ## 06-敏感输入保护
 
@@ -50,12 +52,13 @@
 - [ ] 6.6 测试：fake Adapter 断言环境含 `TF_VAR_password`；缺值时不注入；`PlanCtx` 的格式化输出不含明文
 - [ ] 6.7 实现：`CreateRequest` 输入允许清单（表单 schema 之外的键拒绝，`SCHEMA_INVALID`）；`GetRequest` / `ListRequests` 对敏感值返回空串；工单详情对密码控件字段显示"已隐藏"（`server/core/catalog`、`server/api/connect/lifecycle.go`、`web/src`）
 - [ ] 6.8 测试：允许清单纯函数的表驱动用例；proto 映射打码；前端显示逻辑的 vitest 用例
-- [ ] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；删除开发机上含明文的遗留请求工作树
+- [ ] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；开发机遗留请求工作树已复核无明文（本地执行仓库与远端全历史均无）
 - [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文
 
 ## 07-模块库与全链路一对一验证
 
-- [ ] 7.1 实现：定位并修正 ECS 申请在真实云上 apply 失败的原因；打通 nat-gateway 链路
+- [x] 7.1 实现（平台侧）：定位并修正 ECS 申请在真实云上 apply 失败的平台侧原因——目录项默认镜像 ID 不存在、默认规格在测试可用区无货（`server/core/catalog/defaults.go`）、必填规则误拦可选字段（见 2.5）、状态后端弃用告警（见 5.7）
+- [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）；`ecs.c6t.large` 另需开通 KMS
 - [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留
 - [ ] 7.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）
 - [ ] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段）

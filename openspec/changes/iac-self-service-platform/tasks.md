@@ -907,12 +907,13 @@ Phase 2（RBAC 匿名策略/异步化/proto3 序列化等）。
 
 ① 不在本 change 继续累积，已拆分到独立 change
 `openspec/changes/mvp-close-out/`（分支 `feat/mvp-close-out`，基于
-`feat/w5-integration`）：范围、验收清单（M1–M6）、设计决策（D46–D52）与任务
+`feat/w5-integration`）：范围、验收清单（M1–M6）、设计决策（D46–D53）与任务
 见该 change 的 proposal / design / tasks；行为变更以五个能力的规格增量表达
 （module-registry / request-orchestration / code-generation / lifecycle-api /
 web-frontend），归档时随 `/opsx:sync` 并入主线。2026-12-19 核实 ECS 失败原因时
-发现模块契约标记 `sensitive` 的变量未按主设计 docs/06 §5 保护（明文进了生成代码、
-工单数据与接口响应），已作为 M6 / D51–D52 纳入该 change。W19–W32 两轴代码评审结论见
+发现两项缺口并已纳入该 change：模块契约标记 `sensitive` 的变量未按主设计 docs/06
+§5 保护（明文进了生成代码、工单数据与接口响应；M6 / D51–D52）；服务端必填校验
+比前端多推断出九个必填字段，误拦合法申请（D53）。W19–W32 两轴代码评审结论见
 `assess/code-review-w19-w32-20261218.md`。
 
 MVP 完成后的后续任务（维护者 2026-12-19 预告，届时按 OpenSpec 规范立项）：
@@ -923,4 +924,6 @@ MVP 完成后的后续任务（维护者 2026-12-19 预告，届时按 OpenSpec 
       归档；`proposal.md` 仍在用 bundle 描述项目组分组；主线规格
       `03-平台契约` 仍写着裁剪前的 24 个 RPC
 - [ ] 43.2 梳理当前阶段与 MVP 之后的路线（抽象 / 配置 / 接口隔离评估、前端
-      重设计），并同步本 change 的任务勾选状态与实际进度
+      重设计），并同步本 change 的任务勾选状态与实际进度。MVP 收口中记下的
+      待评估项：已发布的目录项没有更新 / 下线接口、`wire-gen` 无法生成
+      （依赖注入缺 15 个绑定）、模块库的必填写法与可购规格
