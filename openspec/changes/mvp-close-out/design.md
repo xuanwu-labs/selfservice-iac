@@ -117,6 +117,7 @@
 - [ECS 与 NAT 的真实云验证受云账号计费状态阻断] → 实测：VPC、vSwitch、安全组三个模块的全链路（申请 → 审批 → apply → 清单可见 → 销毁）已通过，销毁后云上资源与资源清单均为零残留。ECS 与 NAT 网关卡在账号计费状态：申请 ECS 返回 `InvalidAccountStatus.NotEnoughBalance`，NAT 返回 `OperationFailed.UnpaidBillsExist`，只有账号所有者能处理。账号恢复可用之前，7.1b 与 6.10 保持未完成。
 - [ECS 平台侧缺陷] → 已修三项并复测到计费拦截为止：目录项默认镜像 ID 不存在（`InvalidImageId.NotFound`）、默认规格在测试可用区无货、必填规则误拦可选字段（D53）。`ecs.c6t.large` 另需在账号内开通 KMS（`InvalidParameter.KmsNotEnabled`），不作为默认规格。
 - [含数据库的测试从未真正运行] → 迁移 013 的三条种子语句与带条件的唯一索引不匹配，任何空库都过不了 013；开发库没暴露，是因为它的 013 在文件被改动之前执行。已修，并补了"在空库上应用整条迁移链"的回归测试。本 change 的 4 个数据库用例写的时候没有可用 Docker，修好 013 后才第一次运行，暴露出造数缺字段、没初始化 id 生成器、没造工单行等问题，均已修到通过。合并门槛是短测试，不受此事影响。
+- [交换机不选可用区会在 apply 阶段失败] → 零上下文走查发现：模块把 `zone_id` 声明成默认空串，表单不标必填；plan 不调用云接口所以通过，审批之后 apply 才被阿里云拒绝（`MissingParameter: ZoneId`），还因为时间线不显示原因（已修）而无从排查。开发库的交换机目录项已补可用区默认值；根治要在模块仓库把 `zone_id` 改成没有默认值的必填变量，并入下面的模块仓库建议。
 - 开放问题：另有 11 个本分支未触碰的旧数据库测试仍然失败——多为造数过时（缺 `teams.kind` / `owner_team_id`、撞上迁移自带的种子、违反后来加的检查约束、没初始化 id 生成器），一条断言自相矛盾；另有一处潜伏缺陷：`ModuleRepo.ListByDynamicFilter` 的查询缺 `module_path` 列（目前没有生产调用方）。不属本 change 范围，处理方式待维护者定。
 - 开放问题：`pkg/db/testdb.go` 在禁用 ryuk 时不会自行清理容器，一次全量测试在远程 Docker 主机上留下 42 个容器（本次已清理）；文档说测试容器名带 `testdb_` 前缀，实际是随机名。helper 应在 `t.Cleanup` 里终止容器，文档说明也需更正。
 - 开放问题：已发布的目录项没有更新或下线的接口（`PublishCatalogItem` 只做插入，`UpdateCatalogItem` 查询已生成但未接入），修正默认值目前只能直接改库。MVP 之后补目录项生命周期。
