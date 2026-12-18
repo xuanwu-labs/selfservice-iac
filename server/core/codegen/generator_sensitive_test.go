@@ -163,10 +163,18 @@ func TestGenerate_SensitiveVar_CarriesContractDefault(t *testing.T) {
 	}
 	// Required-with-no-default keeps NO default line — pinned by
 	// TestGenerate_SensitiveVarProvidedOrNot_Identical.
+}
 
-	// A non-empty scalar default is carried verbatim too (contract defaults
-	// are declared config, not user input).
-	fs2, err := g.Generate(context.Background(), codegen.CodegenInput{
+// TestGenerate_SensitiveVar_NonEmptyDefault_Errors pins the limit of the
+// default rule: only the empty default ("" — "unset") is carried into the
+// generated variables.tf. A non-empty default on a sensitive variable is a
+// secret (or a placeholder for one) committed to the module repository;
+// repeating it in the execution repository would put a sensitive literal in
+// a generated file, which the code-generation spec forbids. The module has
+// to drop the default; the error names the variable, never the value.
+func TestGenerate_SensitiveVar_NonEmptyDefault_Errors(t *testing.T) {
+	g := newGenerator()
+	fs, err := g.Generate(context.Background(), codegen.CodegenInput{
 		Meta: pathgenerator.StackMeta{
 			Layer: "middleware", Tenant: "platform-default", Component: "rds", Env: "prod",
 		},
@@ -181,8 +189,11 @@ func TestGenerate_SensitiveVar_CarriesContractDefault(t *testing.T) {
 		ComponentName: "rds",
 		Backend:       codegen.BackendConfig{Kind: "s3", Bucket: "b", Region: "r"},
 	})
-	require.NoError(t, err)
-	assert.Contains(t, lf(string(fs2[base+"/variables.tf"])), `default   = "changeme-fake"`)
+	require.Error(t, err, "a non-empty default on a sensitive variable must be refused")
+	assert.ErrorIs(t, err, codegen.ErrSensitiveDefaultNotEmpty)
+	assert.Contains(t, err.Error(), "password", "the error names the variable")
+	assert.NotContains(t, err.Error(), "changeme-fake", "the error never echoes the value")
+	assert.Empty(t, fs, "nothing is generated for a refused contract")
 }
 
 // TestGenerate_NoSensitiveVars_UnchangedOutput guards the compatibility rule:

@@ -22,6 +22,7 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"path"
 	"sort"
@@ -350,8 +351,12 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 	// one sensitive variable exists, so contracts without them keep the exact
 	// previous output (no empty-file git noise).
 	if len(sensitiveVars) > 0 {
+		decls, err := sensitiveVarDecls(in.Contract)
+		if err != nil {
+			return nil, fmt.Errorf("codegen: variables.tf: %w", err)
+		}
 		if err := addFile(files, pr.RepoPath, "variables.tf", map[string]any{
-			"Variables": sensitiveVarDecls(in.Contract),
+			"Variables": decls,
 		}); err != nil {
 			return nil, fmt.Errorf("codegen: render variables.tf: %w", err)
 		}
@@ -436,13 +441,20 @@ func getTemplate(filename string) (*template.Template, error) {
 	return tmpl, nil
 }
 
+// ErrSensitiveDefaultNotEmpty is returned when a contract flags a variable
+// sensitive AND gives it a non-empty default: that default is a secret (or a
+// placeholder for one) committed to the module repository, and the generated
+// files must not repeat it. The module has to drop the default.
+var ErrSensitiveDefaultNotEmpty = errors.New("sensitive variable declares a non-empty default")
+
 // sensitiveVarDecl is one root-variable declaration row for variables.tf.
 type sensitiveVarDecl struct {
 	Name     string
 	TypeExpr string
-	// DefaultExpr is the RENDERED HCL default ("" for the common ECS case,
-	// "changeme-fake" for a non-empty contract default). Empty = no default
-	// line (required-with-no-default must stay required).
+	// DefaultExpr is the RENDERED HCL default. Only the empty string default
+	// ("") is ever carried, so an unfilled optional secret falls back to the
+	// module's own default. Empty = no default line (required-with-no-default
+	// must stay required).
 	DefaultExpr string
 }
 
@@ -468,16 +480,18 @@ func sensitiveNames(contract *registry.Contract) []string {
 // taken verbatim (it already is HCL type syntax — e.g. "string",
 // "map(string)"); an empty contract type falls back to string.
 //
-// Default rule (step-2 refinement of D51): when the contract declares a
-// scalar default for the variable, the SAME default is carried into the root
-// variable declaration so an unfilled variable falls back to the module's own
-// default ("terraform 取模块的默认值") instead of hard-failing the plan. A
-// sensitive variable with NO contract default stays default-less — a missing
-// mandatory secret must fail loudly at plan time. User-filled values are
-// never rendered regardless (they live only in the sealed form values).
-func sensitiveVarDecls(contract *registry.Contract) []sensitiveVarDecl {
+// Default rule: when the contract declares the empty string as the default,
+// the SAME default is carried into the root variable declaration so an
+// unfilled variable falls back to the module's own default instead of
+// hard-failing the plan. Any other default is refused with
+// ErrSensitiveDefaultNotEmpty — no value but "" is ever written for a
+// sensitive variable. A sensitive variable with NO contract default stays
+// default-less — a missing mandatory secret must fail loudly at plan time.
+// User-filled values are never rendered regardless (they live only in the
+// sealed form values).
+func sensitiveVarDecls(contract *registry.Contract) ([]sensitiveVarDecl, error) {
 	if contract == nil {
-		return nil
+		return nil, nil
 	}
 	var out []sensitiveVarDecl
 	for _, v := range contract.Variables {
@@ -490,16 +504,20 @@ func sensitiveVarDecls(contract *registry.Contract) []sensitiveVarDecl {
 		}
 		decl := sensitiveVarDecl{Name: v.Name, TypeExpr: typeExpr}
 		if v.Default != nil {
-			// Rendered through the shared HCL value renderer: "" → "", 3 → 3,
-			// true → true. Complex defaults (already nilled out by the
-			// extractor's scalarDefault rule) never reach here.
-			decl.DefaultExpr = renderHCLValue(v.Default)
+			// Complex defaults (already nilled out by the extractor's
+			// scalarDefault rule) never reach here.
+			if expr := renderHCLValue(v.Default); expr == `""` {
+				decl.DefaultExpr = expr
+			} else {
+				// The value is deliberately left out of the error.
+				return nil, fmt.Errorf("%w: %s: remove the default from the module", ErrSensitiveDefaultNotEmpty, v.Name)
+			}
 		}
 		out = append(out, decl)
 	}
 	// Contract slice order is preserved (D19: input slice order is stable and
 	// the contract comes from the DB as a JSON array).
-	return out
+	return out, nil
 }
 
 // afterPaths derives the Terramate `after` list for stack.tm.hcl from the
