@@ -21,44 +21,41 @@
 -- migration ran) is never matched again, so re-running touches 0 rows.
 -- Non-string JSON values (numbers, booleans, objects) are never touched.
 --
+-- The contract is an OBJECT: module_versions.variables_contract_json holds
+-- {"variables": [...], "outputs": [...]} (registry.Contract). The variable
+-- list lives under the "variables" key; iterating the top-level value as an
+-- array finds nothing.
+--
 -- Preview SELECT (run on the dev database BEFORE applying; separate from the
--- UPDATE, same join + same filters — one row per (request, source, variable):
---   WITH sensitive AS (
---       SELECT ci.id AS catalog_item_id, elem ->> 'name' AS var_name
---       FROM catalog_items ci
---       JOIN module_versions mv ON mv.id = ci.module_version_id
---       CROSS JOIN LATERAL jsonb_array_elements(mv.variables_contract_json) elem
---       WHERE jsonb_typeof(mv.variables_contract_json) = 'array'
---         AND COALESCE((elem ->> 'sensitive')::boolean, FALSE)
---   ),
---   candidates AS (
---       SELECT r.id, r.status, 'form_values_json' AS source,
---              fv.key AS var_name, fv.value AS current_value
---       FROM requests r
---       JOIN LATERAL jsonb_each(
---           CASE WHEN jsonb_typeof(r.form_values_json) = 'object'
---                THEN r.form_values_json ELSE '{}'::jsonb END) fv ON TRUE
---       JOIN sensitive s ON s.catalog_item_id = r.catalog_item_id AND s.var_name = fv.key
---       WHERE fv.value <> '"<scrubbed>"'::jsonb
---         AND COALESCE(fv.value #>> '{}', '') NOT LIKE 'secbox:v1:%'
---         AND jsonb_typeof(fv.value) = 'string'
---       UNION ALL
---       SELECT r.id, r.status, 'resolved_params.' || top.key,
---              kv.key AS var_name, kv.value AS current_value
---       FROM requests r
---       JOIN LATERAL jsonb_each(
---           CASE WHEN jsonb_typeof(r.resolved_params_json) = 'object'
---                THEN r.resolved_params_json ELSE '{}'::jsonb END) top ON TRUE
---       CROSS JOIN LATERAL jsonb_each(
---           CASE WHEN top.key IN ('form_values', 'defaults', 'governance')
---                     AND jsonb_typeof(top.value) = 'object'
---                THEN top.value ELSE '{}'::jsonb END) kv ON TRUE
---       JOIN sensitive s ON s.catalog_item_id = r.catalog_item_id AND s.var_name = kv.key
---       WHERE kv.value <> '"<scrubbed>"'::jsonb
---         AND COALESCE(kv.value #>> '{}', '') NOT LIKE 'secbox:v1:%'
---         AND jsonb_typeof(kv.value) = 'string'
---   )
---   SELECT * FROM candidates ORDER BY id, source, var_name;
+-- UPDATE, same join + same filters — one row per (request, source, variable).
+-- Values are reported as lengths so the plaintext never reaches a terminal:
+--   SELECT r.id, r.status, 'form_values_json' AS source, fv.key AS var_name,
+--          length(fv.value #>> '{}') AS value_len
+--   FROM requests r
+--   JOIN LATERAL jsonb_each(
+--       CASE WHEN jsonb_typeof(r.form_values_json) = 'object'
+--            THEN r.form_values_json ELSE '{}'::jsonb END) fv ON TRUE
+--   JOIN sensitive s ON s.catalog_item_id = r.catalog_item_id AND s.var_name = fv.key
+--   WHERE fv.value <> '"<scrubbed>"'::jsonb
+--     AND COALESCE(fv.value #>> '{}', '') NOT LIKE 'secbox:v1:%'
+--     AND jsonb_typeof(fv.value) = 'string'
+--   UNION ALL
+--   SELECT r.id, r.status, 'resolved_params.' || top.key, kv.key,
+--          length(kv.value #>> '{}') AS value_len
+--   FROM requests r
+--   JOIN LATERAL jsonb_each(
+--       CASE WHEN jsonb_typeof(r.resolved_params_json) = 'object'
+--            THEN r.resolved_params_json ELSE '{}'::jsonb END) top ON TRUE
+--   CROSS JOIN LATERAL jsonb_each(
+--       CASE WHEN top.key IN ('form_values', 'defaults', 'governance')
+--                 AND jsonb_typeof(top.value) = 'object'
+--            THEN top.value ELSE '{}'::jsonb END) kv
+--   JOIN sensitive s ON s.catalog_item_id = r.catalog_item_id AND s.var_name = kv.key
+--   WHERE kv.value <> '"<scrubbed>"'::jsonb
+--     AND COALESCE(kv.value #>> '{}', '') NOT LIKE 'secbox:v1:%'
+--     AND jsonb_typeof(kv.value) = 'string'
+--   ORDER BY 1, 3, 4;
+-- ("sensitive" is the first WITH body below, prefixed with WITH ... AS.)
 
 -- +goose Up
 
@@ -66,8 +63,8 @@ WITH sensitive AS (
     SELECT ci.id AS catalog_item_id, elem ->> 'name' AS var_name
     FROM catalog_items ci
     JOIN module_versions mv ON mv.id = ci.module_version_id
-    CROSS JOIN LATERAL jsonb_array_elements(mv.variables_contract_json) elem
-    WHERE jsonb_typeof(mv.variables_contract_json) = 'array'
+    CROSS JOIN LATERAL jsonb_array_elements(mv.variables_contract_json -> 'variables') elem
+    WHERE jsonb_typeof(mv.variables_contract_json -> 'variables') = 'array'
       AND COALESCE((elem ->> 'sensitive')::boolean, FALSE)
 ),
 affected AS (
