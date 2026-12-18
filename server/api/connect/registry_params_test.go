@@ -90,3 +90,22 @@ func TestRegistryHandler_AddModuleDependencies_ParamErrorsAreSchemaInvalid(t *te
 		assertSchemaInvalid(t, err)
 	})
 }
+
+// The spec's error semantics apply to every registry parameter, not only to
+// RegisterModule / ListGitRefs: an unparseable module id is a caller mistake
+// on GetModule and DeprecateModule too.
+func TestRegistryHandler_ModuleLookups_ParamErrorsAreSchemaInvalid(t *testing.T) {
+	h := NewRegistryHandler(nil, unreachablePool(t))
+
+	t.Run("GetModule non-numeric module_id", func(t *testing.T) {
+		req := connect.NewRequest(&registryv1.GetModuleRequest{ModuleId: "abc"})
+		_, err := h.GetModule(context.Background(), req)
+		assertSchemaInvalid(t, err)
+	})
+
+	t.Run("DeprecateModule non-numeric module_id", func(t *testing.T) {
+		req := connect.NewRequest(&registryv1.DeprecateModuleRequest{ModuleId: "abc"})
+		_, err := h.DeprecateModule(context.Background(), req)
+		assertSchemaInvalid(t, err)
+	})
+}

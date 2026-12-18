@@ -472,7 +472,7 @@ func (h *RegistryHandler) GetModule(
 	}
 	id, err := strconv.ParseInt(req.Msg.GetModuleId(), 10, 64)
 	if err != nil {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"module_id must be numeric, got %q", req.Msg.GetModuleId())
 	}
 
@@ -503,7 +503,7 @@ func (h *RegistryHandler) DeprecateModule(
 	}
 	id, err := strconv.ParseInt(req.Msg.GetModuleId(), 10, 64)
 	if err != nil {
-		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInvalidArgument,
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_SCHEMA_INVALID, connect.CodeInvalidArgument,
 			"module_id must be numeric, got %q", req.Msg.GetModuleId())
 	}
 
