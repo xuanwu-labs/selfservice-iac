@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -39,6 +40,12 @@ type PlanCtx struct {
 	// (s3/MinIO). Injected as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY so
 	// terraform init can authenticate to the remote backend. 0 = no state cred.
 	StateBackendCredentialID int64
+	// SecretVars carries the request's UNSEALED sensitive variable values
+	// (D51: variable name → plaintext), injected as TF_VAR_<name> by buildEnv.
+	// Values are held only for the duration of the subprocess call. They MUST
+	// never appear in logs, errors or any formatting of PlanCtx — see the
+	// String/GoString/MarshalJSON/MarshalLogObject methods in planctx.go.
+	SecretVars map[string]string
 }
 
 // PlanApplyRunner implements the orchestrator.TerramateRunner interface using
@@ -216,6 +223,17 @@ func (r *PlanApplyRunner) RunDestroy(ctx context.Context, dir string, pctx *Plan
 	return out, nil
 }
 
+// sortedSecretVarNames returns the SecretVars keys in sorted order so the env
+// slice is deterministic (D19 spirit: same input → same output).
+func sortedSecretVarNames(m map[string]string) []string {
+	names := make([]string, 0, len(m))
+	for k := range m {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
+}
+
 // applyResult wraps a RunResult into an ApplyOutput (nil-safe).
 func applyResult(res RunResult, _ error) *ApplyOutput {
 	return &ApplyOutput{
@@ -250,10 +268,23 @@ func isStalePlan(stderr string) bool {
 // The state backend credential_id is stored in state_backends but was never
 // resolved into the subprocess env — terraform init failed against MinIO.
 func (r *PlanApplyRunner) buildEnv(ctx context.Context, pctx *PlanCtx) ([]string, error) {
-	if pctx == nil || r.creds == nil {
+	if pctx == nil {
 		return nil, nil
 	}
 	var env []string
+
+	// 0. D51: TF_VAR_<name> injection of the request's unsealed sensitive
+	// variables. Sorted for deterministic env ordering; independent of the
+	// credential resolver so secrets flow even without a cloud credential.
+	for _, name := range sortedSecretVarNames(pctx.SecretVars) {
+		env = append(env, "TF_VAR_"+name+"="+pctx.SecretVars[name])
+	}
+
+	// The credential sections need the resolver; without it, secret vars
+	// above are still injected (public providers + secrets is a valid combo).
+	if r.creds == nil {
+		return env, nil
+	}
 
 	// 1. Cloud provider credential (ALICLOUD_*/AWS_*/ARM_* for the module's provider).
 	if pctx.CloudAccountID != 0 {
