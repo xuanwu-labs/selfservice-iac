@@ -55,8 +55,8 @@ func TestCreateRequest_DB_SealsSensitiveValues(t *testing.T) {
 	var cid int64
 	err := pool.QueryRow(ctx, `
 		WITH tm AS (
-			INSERT INTO teams (id, name, slug)
-			VALUES (920000000001, 'seal-team', 'seal-team')
+			INSERT INTO teams (id, name, slug, kind)
+			VALUES (920000000001, 'seal-team', 'seal-team', 'platform')
 			ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name RETURNING id
 		), m AS (
 			INSERT INTO modules (id, name, git_source, module_path, provider, owner_team_id)
@@ -72,12 +72,12 @@ func TestCreateRequest_DB_SealsSensitiveValues(t *testing.T) {
 			        ]}'::jsonb)
 			ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version RETURNING id
 		)
-		INSERT INTO catalog_items (id, module_version_id, display_name, form_schema_json)
+		INSERT INTO catalog_items (id, module_version_id, display_name, form_schema_json, owner_team_id)
 		VALUES (920000000004, (SELECT id FROM mv), 'Seal Item',
 		        '{"type":"object","required":["instance_type","password"],"properties":{
 		          "instance_type":{"type":"string"},
 		          "password":{"type":"string","writeOnly":true,"ui:widget":"password"}
-		        }}'::jsonb)
+		        }}'::jsonb, (SELECT id FROM tm))
 		ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name
 		RETURNING id`).Scan(&cid)
 	require.NoError(t, err, "seed FK chain")
