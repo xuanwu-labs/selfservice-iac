@@ -266,9 +266,6 @@ export interface RegisterModuleResult {
   suggestedDependencies?: ModuleDependency[]
 }
 
-// registerModule calls RegistryAdminService.RegisterModule and returns the new
-// module + module_version IDs so the caller can immediately publish. When
-// input.gitCredentialId is set, it is staged for the transport interceptor to
 // listGitRefs fetches a git source's branches + tags (ls-remote, backend
 // side) for the registration form's version picker — the operator picks
 // what the remote actually has instead of typing free text (W23).
@@ -277,6 +274,9 @@ export async function listGitRefs(gitSource: string, credentialId?: string): Pro
   return { branches: (resp.branches || []) as string[], tags: (resp.tags || []) as string[] }
 }
 
+// registerModule calls RegistryAdminService.RegisterModule and returns the new
+// module + module_version IDs so the caller can immediately publish. When
+// input.gitCredentialId is set, it is staged for the transport interceptor to
 // attach as an x-git-credential-id header on this RPC only.
 export async function registerModule(input: RegisterModuleInput): Promise<RegisterModuleResult> {
   if (input.gitCredentialId) {

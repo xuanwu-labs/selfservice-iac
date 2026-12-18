@@ -126,13 +126,6 @@ func NewLifecycleHandler(
 // --- Request CRUD ---
 // ============================================================
 
-// CreateRequest inserts a new request row and kicks the Pipeline. Per P1-5,
-// the call is idempotent within a 24h window keyed on
-// shouldReplay decides whether an idempotency-key hit returns the existing
-// request (W29, agent-found C6). Replaying in-flight/terminal-with-live-stack
-// requests protects against double submits. But a TERMINAL request whose stack
-// no longer exists (destroyed) must NOT replay — the user is legitimately
-// re-requesting the same resource and used to be silently blocked.
 // shouldReplayRequest is the pure replay decision (test seam): a TERMINAL
 // request replays only while its deployed stack still exists — a destroyed
 // stack means the user is legitimately rebuilding, so the fresh INSERT must
@@ -144,6 +137,11 @@ func shouldReplayRequest(status string, stackExists bool) bool {
 	return true
 }
 
+// shouldReplay decides whether an idempotency-key hit returns the existing
+// request (W29, agent-found C6). Replaying in-flight/terminal-with-live-stack
+// requests protects against double submits. But a TERMINAL request whose stack
+// no longer exists (destroyed) must NOT replay — the user is legitimately
+// re-requesting the same resource and used to be silently blocked.
 func (h *LifecycleHandler) shouldReplay(ctx context.Context, existing generated.Request, catalogItemID int64) bool {
 	// Only terminal statuses consult the stacks table; the lookup defaults to
 	// "alive" on error so a transient DB hiccup keeps the conservative
@@ -160,6 +158,8 @@ func (h *LifecycleHandler) shouldReplay(ctx context.Context, existing generated.
 	return shouldReplayRequest(existing.Status, stackExists)
 }
 
+// CreateRequest inserts a new request row and kicks the Pipeline. Per P1-5,
+// the call is idempotent within a 24h window keyed on
 // sha256(actor + catalog_item_id + form_hash + day): a replay returns the
 // existing request without re-submitting.
 func (h *LifecycleHandler) CreateRequest(
