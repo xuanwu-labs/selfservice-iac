@@ -522,7 +522,14 @@ func (h *RegistryHandler) DeprecateModule(
 	if err != nil {
 		return nil, registryNotFoundOrInternal("module", req.Msg.GetModuleId(), err)
 	}
-	depsByVer, _ := h.loadDependencies(ctx, []int64{row.VersionID})
+	// Same contract as GetModule/ListModules: a dependency-load failure is an
+	// INTERNAL error, not a silently-degraded 200 response (the old "_ ="
+	// discard hid it behind a deprecation that looked fully successful).
+	depsByVer, err := h.loadDependencies(ctx, []int64{row.VersionID})
+	if err != nil {
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,
+			"load module dependencies: %v", err)
+	}
 	return connect.NewResponse(&registryv1.DeprecateModuleResponse{Module: moduleRowToProto(&row, depsByVer[row.VersionID])}), nil
 }
 
