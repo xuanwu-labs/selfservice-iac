@@ -67,8 +67,9 @@ func TestMigration025_ScrubsPlaintextSensitiveValues(t *testing.T) {
 	require.NoError(t, err)
 
 	// A request as stored before sealing existed: the plaintext password in
-	// form_values_json, mirrored into the provenance snapshot, an ordinary
-	// value beside it and a snapshot key that is not a form value.
+	// form_values_json, mirrored into the three provenance sub-objects the
+	// migration scrubs, with ordinary values beside it and a snapshot key
+	// that is not scrubbed.
 	const requestID = 925000000005
 	_, err = pool.Exec(ctx, `
 		INSERT INTO requests (id, catalog_item_id, env_id, tenant_id, team_id, requester_id,
@@ -77,7 +78,8 @@ func TestMigration025_ScrubsPlaintextSensitiveValues(t *testing.T) {
 		        '{"instance_type":"ecs.large","password":"plain-secret"}'::jsonb,
 		        '{"component":"scrub",
 		          "form_values":{"instance_type":"ecs.large","password":"plain-secret"},
-		          "defaults":{"instance_type":"ecs.large"}}'::jsonb,
+		          "defaults":{"instance_type":"ecs.large","password":"plain-secret"},
+		          "governance":{"owner":"platform","password":"plain-secret"}}'::jsonb,
 		        'hash', 'idem-925')`, requestID)
 	require.NoError(t, err)
 
@@ -95,8 +97,9 @@ func TestMigration025_ScrubsPlaintextSensitiveValues(t *testing.T) {
 		"the sensitive value is replaced, the ordinary one is kept")
 	assert.JSONEq(t, `{"component":"scrub",
 		"form_values":{"instance_type":"ecs.large","password":"<scrubbed>"},
-		"defaults":{"instance_type":"ecs.large"}}`, string(resolved),
-		"the snapshot is scrubbed key by key; other keys survive verbatim")
+		"defaults":{"instance_type":"ecs.large","password":"<scrubbed>"},
+		"governance":{"owner":"platform","password":"<scrubbed>"}}`, string(resolved),
+		"each scrubbed sub-object loses the sensitive value only; other keys survive verbatim")
 
 	tag, err = pool.Exec(ctx, up)
 	require.NoError(t, err)
