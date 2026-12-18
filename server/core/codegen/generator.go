@@ -129,9 +129,41 @@ type CodegenInput struct {
 // via golden-file comparison.
 type FileSet map[string][]byte
 
+// secretPlaceholder is the fixed placeholder written into the provenance
+// snapshot (requests.resolved_params_json) for values of sensitive contract
+// variables (D51): the audit trail shows THAT a value was provided, never
+// WHAT it was.
+const secretPlaceholder = "<secret>"
+
+// maskSensitive returns a shallow copy of m in which the values of sensitive
+// contract variables are replaced by secretPlaceholder. The input map is not
+// mutated (the resolved_params_json builder still needs the raw inputs).
+// Only string-ish values matter, but any value type at a sensitive key is
+// masked — the key alone decides.
+func maskSensitive(m map[string]any, contract *registry.Contract) map[string]any {
+	sensitive := sensitiveNames(contract)
+	if m == nil || len(sensitive) == 0 {
+		return m
+	}
+	keys := make(map[string]struct{}, len(sensitive))
+	for _, n := range sensitive {
+		keys[n] = struct{}{}
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		if _, ok := keys[k]; ok {
+			out[k] = secretPlaceholder
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
 // provenanceSnapshot returns the auditable input layers of a codegen run
 // (D28: requests.resolved_params_json). It captures WHAT fed the generation —
-// the per-stage sources — without dumping the entire contract.
+// the per-stage sources — without dumping the entire contract. Values of
+// sensitive contract variables are recorded as secretPlaceholder (D51).
 func (in CodegenInput) ProvenanceSnapshot() map[string]any {
 	deps := make([]map[string]string, 0, len(in.Dependencies))
 	for _, d := range in.Dependencies {
@@ -142,9 +174,9 @@ func (in CodegenInput) ProvenanceSnapshot() map[string]any {
 	return map[string]any{
 		"component":    in.ComponentName,
 		"cardinality":  in.Cardinality,
-		"defaults":     in.Defaults,
-		"form_values":  in.FormValues,
-		"governance":   in.Governance,
+		"defaults":     maskSensitive(in.Defaults, in.Contract),
+		"form_values":  maskSensitive(in.FormValues, in.Contract),
+		"governance":   maskSensitive(in.Governance, in.Contract),
 		"dependencies": deps,
 	}
 }
@@ -231,6 +263,39 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		sharedVars = resolved
 	}
 
+	// Sensitive vars (D51). The contract's sensitive flag is the ONLY input:
+	// a sensitive variable never renders as a literal (user-filled value OR
+	// default), regardless of which pipeline stage supplied it. The module
+	// argument is rewired to var.<name> and the stack root module declares
+	// variable "<name>" (variables.tf).
+	sensitiveVars := sensitiveNames(in.Contract)
+
+	// Map cardinality + per-instance sensitive field is not supported (D51
+	// "不做"): for_each instances are per-instance differentiated, so a secret
+	// would have to differ per instance while TF_VAR_<name> (step 2 wiring)
+	// injects ONE value for the whole stack. Fail loudly, produce no files.
+	if in.Cardinality == "map" && len(in.Instances) > 0 && len(sensitiveVars) > 0 {
+		sensitive := make(map[string]struct{}, len(sensitiveVars))
+		for _, n := range sensitiveVars {
+			sensitive[n] = struct{}{}
+		}
+		for i, inst := range in.Instances {
+			for k := range inst {
+				if _, ok := sensitive[k]; ok {
+					return nil, fmt.Errorf(
+						"codegen: per-instance sensitive field %q (instance #%d) is not supported: "+
+							"sensitive variables must be stack-shared", k, i)
+				}
+			}
+		}
+	}
+
+	// Strip sensitive names from the literal-rendered set: the shared loop
+	// must not see them even when a value exists (defaults included).
+	for _, n := range sensitiveVars {
+		delete(sharedVars, n)
+	}
+
 	files := make(FileSet, 5)
 
 	// Stage 3 — render. Each file is added to the FileSet under
@@ -245,6 +310,7 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		"InstanceKey":       in.InstanceKey,
 		"PerInstanceFields": perInstanceFields,
 		"SharedVars":        sharedVars,
+		"SensitiveVars":     sensitiveVars,
 	}); err != nil {
 		return nil, fmt.Errorf("codegen: render main.tf: %w", err)
 	}
@@ -277,6 +343,18 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		"After":   afterPaths(in.Dependencies),
 	}); err != nil {
 		return nil, fmt.Errorf("codegen: render stack.tm.hcl: %w", err)
+	}
+
+	// variables.tf — root-module variable declarations for the contract's
+	// sensitive variables (D51 敏感变量只留声明). Rendered ONLY when at least
+	// one sensitive variable exists, so contracts without them keep the exact
+	// previous output (no empty-file git noise).
+	if len(sensitiveVars) > 0 {
+		if err := addFile(files, pr.RepoPath, "variables.tf", map[string]any{
+			"Variables": sensitiveVarDecls(in.Contract),
+		}); err != nil {
+			return nil, fmt.Errorf("codegen: render variables.tf: %w", err)
+		}
 	}
 
 	// outputs.tf only when the contract declares outputs (design: avoid an
@@ -356,6 +434,53 @@ func getTemplate(filename string) (*template.Template, error) {
 	// and Parse is deterministic so any winner is correct.
 	tmplCache.Store(filename, tmpl)
 	return tmpl, nil
+}
+
+// sensitiveVarDecl is one root-variable declaration row for variables.tf.
+type sensitiveVarDecl struct {
+	Name     string
+	TypeExpr string
+}
+
+// sensitiveNames returns the sorted names of the contract variables flagged
+// sensitive. The contract flag is the sole criterion (D51); a nil contract
+// means no sensitive variables.
+func sensitiveNames(contract *registry.Contract) []string {
+	if contract == nil {
+		return nil
+	}
+	var out []string
+	for _, v := range contract.Variables {
+		if v.Sensitive {
+			out = append(out, v.Name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// sensitiveVarDecls builds the variables.tf rows for the contract's sensitive
+// variables. The type expression is the contract's declared Terraform type,
+// taken verbatim (it already is HCL type syntax — e.g. "string",
+// "map(string)"); an empty contract type falls back to string.
+func sensitiveVarDecls(contract *registry.Contract) []sensitiveVarDecl {
+	if contract == nil {
+		return nil
+	}
+	var out []sensitiveVarDecl
+	for _, v := range contract.Variables {
+		if !v.Sensitive {
+			continue
+		}
+		typeExpr := strings.TrimSpace(v.Type)
+		if typeExpr == "" {
+			typeExpr = "string"
+		}
+		out = append(out, sensitiveVarDecl{Name: v.Name, TypeExpr: typeExpr})
+	}
+	// Contract slice order is preserved (D19: input slice order is stable and
+	// the contract comes from the DB as a JSON array).
+	return out
 }
 
 // afterPaths derives the Terramate `after` list for stack.tm.hcl from the

@@ -1,0 +1,13 @@
+{{- /* variables.tf.tmpl — root-module declarations for SENSITIVE contract
+   variables (D51 敏感变量只留声明). The module call rewires each sensitive
+   argument to var.<name>; this file declares the matching root variable so
+   the stack stays directly `terraform plan`-able while the value itself is
+   injected at runtime via TF_VAR_<name> (runner, step 2 wiring). Only the
+   declaration lands in git — never the value, and never the module default.
+*/ -}}
+{{range $i, $v := .Variables}}{{if $i}}
+{{end}}variable "{{$v.Name}}" {
+  type      = {{$v.TypeExpr}}
+  sensitive = true
+}
+{{end -}}
