@@ -63,7 +63,9 @@ func TestE2E_ContractExtraction(t *testing.T) {
 	assert.Len(t, c.Providers, 2)
 }
 
-// TestE2E_FormSchemaGeneration verifies FormSchemaGenerator hides sensitive + platform-inferred.
+// TestE2E_FormSchemaGeneration verifies FormSchemaGenerator cropping: sensitive
+// scalar strings become password fields (D51 step 2), platform-injected
+// variables stay hidden, everything else follows the default/defaultless rules.
 func TestE2E_FormSchemaGeneration(t *testing.T) {
 	e := registry.NewContractExtractor()
 	c, err := e.Extract(fixtureDir(t))
@@ -80,9 +82,12 @@ func TestE2E_FormSchemaGeneration(t *testing.T) {
 	// ttl should be in form (has default, user can change).
 	assert.Contains(t, schemaStr, "ttl")
 
-	// secret_key MUST be hidden (sensitive).
-	assert.NotContains(t, schemaStr, "secret_key",
-		"sensitive field must be hidden from form_schema")
+	// secret_key is exposed as a password field (D51 step 2: sensitive
+	// scalar strings are user-fillable so CreateRequest can seal them).
+	assert.Contains(t, schemaStr, "secret_key")
+	assert.Contains(t, schemaStr, `"ui:widget":"password"`,
+		"sensitive string field must render as a password field")
+	assert.Contains(t, schemaStr, `"writeOnly":true`)
 
 	// W13 R1: vswitch_id is hidden ONLY when declared as an injected
 	// dependency (module_dependencies). With NO dependency row the platform
