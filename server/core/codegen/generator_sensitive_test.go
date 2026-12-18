@@ -126,13 +126,15 @@ func TestGenerate_SensitiveVarProvidedOrNot_Identical(t *testing.T) {
 		lf(varTF), "variables.tf golden content drifted")
 }
 
-// TestGenerate_SensitiveVar_DefaultNeverLiteral covers the other literal
-// source: a sensitive variable carrying a DEFAULT (contract/catalog stage)
-// must be rewired just the same — defaults are not written to git either
-// (spec: MUST NOT write 用户填写的值或默认值 as literals).
-func TestGenerate_SensitiveVar_DefaultNeverLiteral(t *testing.T) {
+// TestGenerate_SensitiveVar_CarriesContractDefault pins the root-variable
+// default rule (step-2 refinement): when the contract gives a sensitive
+// variable a SCALAR default, the root variable declaration carries the SAME
+// default — otherwise an unfilled-but-defaulted secret (ECS password = "")
+// would hard-fail the plan with "No value for required variable" instead of
+// falling back to the module's own default. User-FILLED values still never
+// render anywhere; only the contract's declared default is carried.
+func TestGenerate_SensitiveVar_CarriesContractDefault(t *testing.T) {
 	g := newGenerator()
-	const fakeDefault = "Fake-Default-password"
 	fs, err := g.Generate(context.Background(), codegen.CodegenInput{
 		Meta: pathgenerator.StackMeta{
 			Layer: "middleware", Tenant: "platform-default", Component: "rds", Env: "prod",
@@ -140,22 +142,47 @@ func TestGenerate_SensitiveVar_DefaultNeverLiteral(t *testing.T) {
 		PathTemplate: tmplMiddleware,
 		Contract: &registry.Contract{
 			Variables: []registry.ContractVariable{
-				{Name: "password", Type: "string", Sensitive: true, Default: fakeDefault},
+				{Name: "password", Type: "string", Sensitive: true, Default: ""},
+			},
+		},
+		FormValues:    map[string]any{"password": fakePlaintext},
+		Cardinality:   "single",
+		ModuleSource:  "git::ssh://git@github.com/org/modules.git//atomic/rds?ref=abc123",
+		ComponentName: "rds",
+		Backend:       codegen.BackendConfig{Kind: "s3", Bucket: "tm-state", Region: "cn-hangzhou"},
+	})
+	require.NoError(t, err)
+	base := "middleware/platform-default/rds-prod"
+
+	varTF := lf(string(fs[base+"/variables.tf"]))
+	assert.Contains(t, varTF, "default   = \"\"", "contract default must be carried into the root variable")
+	// The filled value still never renders anywhere.
+	for name, content := range fs {
+		assert.NotContains(t, string(content), fakePlaintext,
+			"generated file %s must not contain the sensitive plaintext", name)
+	}
+	// Required-with-no-default keeps NO default line — pinned by
+	// TestGenerate_SensitiveVarProvidedOrNot_Identical.
+
+	// A non-empty scalar default is carried verbatim too (contract defaults
+	// are declared config, not user input).
+	fs2, err := g.Generate(context.Background(), codegen.CodegenInput{
+		Meta: pathgenerator.StackMeta{
+			Layer: "middleware", Tenant: "platform-default", Component: "rds", Env: "prod",
+		},
+		PathTemplate: tmplMiddleware,
+		Contract: &registry.Contract{
+			Variables: []registry.ContractVariable{
+				{Name: "password", Type: "string", Sensitive: true, Default: "changeme-fake"},
 			},
 		},
 		Cardinality:   "single",
-		ModuleSource:  "git::ssh://x//y?ref=z",
+		ModuleSource:  "x",
 		ComponentName: "rds",
 		Backend:       codegen.BackendConfig{Kind: "s3", Bucket: "b", Region: "r"},
 	})
 	require.NoError(t, err)
-	base := "middleware/platform-default/rds-prod"
-	for name, content := range fs {
-		assert.NotContains(t, string(content), fakeDefault,
-			"generated file %s must not contain the sensitive default", name)
-	}
-	mainTF := string(fs[base+"/main.tf"])
-	assert.Contains(t, mainTF, "password = var.password")
+	assert.Contains(t, lf(string(fs2[base+"/variables.tf"])), `default   = "changeme-fake"`)
 }
 
 // TestGenerate_NoSensitiveVars_UnchangedOutput guards the compatibility rule:

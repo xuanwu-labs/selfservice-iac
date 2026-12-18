@@ -440,6 +440,10 @@ func getTemplate(filename string) (*template.Template, error) {
 type sensitiveVarDecl struct {
 	Name     string
 	TypeExpr string
+	// DefaultExpr is the RENDERED HCL default ("" for the common ECS case,
+	// "changeme-fake" for a non-empty contract default). Empty = no default
+	// line (required-with-no-default must stay required).
+	DefaultExpr string
 }
 
 // sensitiveNames returns the sorted names of the contract variables flagged
@@ -463,6 +467,14 @@ func sensitiveNames(contract *registry.Contract) []string {
 // variables. The type expression is the contract's declared Terraform type,
 // taken verbatim (it already is HCL type syntax — e.g. "string",
 // "map(string)"); an empty contract type falls back to string.
+//
+// Default rule (step-2 refinement of D51): when the contract declares a
+// scalar default for the variable, the SAME default is carried into the root
+// variable declaration so an unfilled variable falls back to the module's own
+// default ("terraform 取模块的默认值") instead of hard-failing the plan. A
+// sensitive variable with NO contract default stays default-less — a missing
+// mandatory secret must fail loudly at plan time. User-filled values are
+// never rendered regardless (they live only in the sealed form values).
 func sensitiveVarDecls(contract *registry.Contract) []sensitiveVarDecl {
 	if contract == nil {
 		return nil
@@ -476,7 +488,14 @@ func sensitiveVarDecls(contract *registry.Contract) []sensitiveVarDecl {
 		if typeExpr == "" {
 			typeExpr = "string"
 		}
-		out = append(out, sensitiveVarDecl{Name: v.Name, TypeExpr: typeExpr})
+		decl := sensitiveVarDecl{Name: v.Name, TypeExpr: typeExpr}
+		if v.Default != nil {
+			// Rendered through the shared HCL value renderer: "" → "", 3 → 3,
+			// true → true. Complex defaults (already nilled out by the
+			// extractor's scalarDefault rule) never reach here.
+			decl.DefaultExpr = renderHCLValue(v.Default)
+		}
+		out = append(out, decl)
 	}
 	// Contract slice order is preserved (D19: input slice order is stable and
 	// the contract comes from the DB as a JSON array).
