@@ -123,7 +123,7 @@ func (r *ModuleRepo) CreateWithVersion(
 // Used for ad-hoc filtering that sqlc can't express well (IN-lists, multi-filter,
 // pagination). Note: modules has no deleted_at; status-based lifecycle only.
 func (r *ModuleRepo) ListByDynamicFilter(ctx context.Context, w *QueryWrapper) ([]generated.Module, error) {
-	sql, args, err := w.BuildSQL("SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules")
+	sql, args, err := w.BuildSQL("SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules")
 	if err != nil {
 		return nil, err
 	}

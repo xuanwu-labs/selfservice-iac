@@ -170,11 +170,12 @@ func TestModuleRepo_DynamicFilter(t *testing.T) {
 	r, team := setupModuleRepoTestDB(t)
 	c := t.Context()
 
-	// Create 3 modules across 2 layers.
+	// Create 3 modules across 2 layers, each with a module_path.
 	for _, layer := range []string{"middleware", "middleware", "application"} {
 		p := newModuleParams(team.ID)
 		p.Layer = layer
 		p.GitSource = fmt.Sprintf("git@github.com:xuanwu-labs/tf-modules.git//atomic/%s-%d", layer, utils.GenerateID())
+		p.ModulePath = "atomic/" + layer
 		_, err := r.Create(c, p)
 		require.NoError(t, err)
 	}
@@ -184,4 +185,9 @@ func TestModuleRepo_DynamicFilter(t *testing.T) {
 	results, err := r.ListByDynamicFilter(c, w)
 	require.NoError(t, err)
 	assert.Len(t, results, 2)
+	// module_path is among the selected columns: every row carries the path
+	// it was created with.
+	for _, m := range results {
+		assert.Equal(t, "atomic/middleware", m.ModulePath)
+	}
 }
