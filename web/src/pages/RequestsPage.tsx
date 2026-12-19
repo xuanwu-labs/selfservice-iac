@@ -6,6 +6,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
 import { cancelRequest, fetchRequests, type Env, type IaCRequest, type RequestStatus } from '../api'
 import { isTerminalStatus } from '../requestStatus'
+import { requestTabs, type RequestTabKey as TabKey } from '../requestTabs'
 
 const statusColor: Partial<Record<RequestStatus, string>> = {
   draft: 'default',
@@ -47,7 +48,6 @@ const statusLabel: Partial<Record<RequestStatus, string>> = {
 }
 const envColor: Partial<Record<Env, string>> = { dev: 'green', staging: 'orange', prod: 'red' }
 
-type TabKey = 'all' | 'pending' | 'in_progress' | 'done'
 
 export default function RequestsPage() {
   const [requests, setRequests] = useState<IaCRequest[]>([])
@@ -178,14 +178,7 @@ export default function RequestsPage() {
       subTitle="跟踪申请、审批与执行进度"
       tabActiveKey={tab}
       onTabChange={(k) => setTab(k as TabKey)}
-      tabList={[
-        { key: 'all', tab: `全部 (${counts.all})` },
-        { key: 'pending', tab: `待审批 (${counts.pending})` },
-        { key: 'in_progress', tab: `进行中 (${counts.in_progress})` },
-        // The bucket holds every terminal status (succeeded, failed, rejected,
-        // cancelled); "已完成" read as "all of these succeeded".
-        { key: 'done', tab: `已结束 (${counts.done})` },
-      ]}
+      tabList={requestTabs(counts).map(({ key, label }) => ({ key, tab: label }))}
     >
       <Card variant="borderless">
         <Table<IaCRequest>
