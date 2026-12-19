@@ -39,7 +39,7 @@
 - [x] 5.1 实现：注册表单版本字段恢复可手动输入（`normalizeVersionRef` 去掉装饰前缀）；Git 源拉取加 300ms 防抖（`web/src/pages/ModulesPage.tsx`）
 - [x] 5.2 测试：`normalizeVersionRef` 的 vitest 用例；`npx tsc --noEmit -p .`
 - [x] 5.3 实现：契约注释变更后 `buf generate`（远端插件已钉版本）；`NewEntitlementHandler` 进 ProviderSet；前端源码去除内网 IP
-- [ ] 5.3a 维护者 2026-12-19 决定现在修。`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项。手工写入的装配现有三处：W17 销毁协作者、D48 清单采集、D51 密封盒；重新生成时必须保留
+- [x] 5.3a 实现：`make wire-gen` 能真正生成 `wire_gen.go`（维护者 2026-12-19 决定现在修）。根因有两层：wire v0.6.0 的命令在 Go 1.26 下编译不过（它依赖的旧版 `x/tools` 用了新编译器不接受的写法），且机器上没有这个命令；之后 wire 还报 `workspace.NewManager` 有两个同为 string 的参数分不清。做法：wire 以固定版本钉在 `server/tools/`（独立 Go 模块，与库里用的 v0.6.0 一致），`make wire-gen` 先构建再生成；wire 表达不了的装配（从配置取值的构造参数、三处 setter、事件总线上的审计注册）移到装配根 `cmd/server/wire.go` 的 provider 函数里，领域包的构造器签名一个没动；没有调用方的 `workspace.ProviderSet`、`events.ProviderSet` 删除。验证：重新生成逐字节一致、`wire check` 通过、生成的装配函数与手写版逐项等价、构建 / vet / 测试 / lint 全过、用新生成的装配起服务并在真实云上走通 VPC 的申请 → 审批 → 部署 → 清单 → 销毁
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 - [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`）
@@ -82,6 +82,17 @@
 
 - [x] 8.1 两轴 code-review（规范轴 / 规格轴），修复属实发现。共两轮：第一轮覆盖分支全部提交，第二轮覆盖敏感输入接线的 11 个提交。属实的代码发现全部修复——迁移 025 第一版会静默一行都不清洗、两个数据库测试的造数缺非空列（到 CI 必然失败）、解封时表单值解析失败被静默忽略、被清洗的存量值经接口回显占位符、敏感变量非空默认值被写成字面量；另修了 registry 两处错误码、资源清单的状态列与"部署于"列、lint 残留与注释里的本机路径。判断性意见里留到后续的：目标四元组类型化、handler 业务逻辑下沉、`wire_gen.go` 手工维护
 - [x] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证。结果：`make lint` 0 条；`go build` / `go vet` / 短测试 35 个包通过（本机没有 make 与 C 编译器，用等价的底层命令跑的，未带 `-race`）。含数据库的全量测试见 09 组：修完遗留问题后全部通过；短测试为 36 个包
+- [x] 8.3 两轴 code-review 第三轮（范围：第二轮之后的 18 个代码提交）。属实发现全部处理：
+- [x] 8.3b 实现：保存 State 后端时省略 `access_style` 却带了凭据的请求，此前校验放行、再默认成 oidc 把凭据存进去；现在在校验阶段拒绝
+- [x] 8.3c 测试：上述拒绝与"省略时默认 oidc"两个真库用例（`go test ./api/connect/`）
+- [x] 8.4 实现：删除目录分类前的引用计数读不到时，此前静默放行删除；现在拒绝删除
+- [x] 8.4b 测试：收回目录项表的查询权限后删除必须被拒（真库用例）
+- [x] 8.5 实现：`<scrubbed>` 占位符统一为 `secrets.ScrubbedPlaceholder`，迁移 SQL 的两份副本与它一致性有测试
+- [x] 8.6 实现：敏感变量的默认值是否为空直接看契约值，不再看渲染后的字符串形状；补了数值与布尔默认值的用例
+- [x] 8.7 测试：工单列表页签文案的 vitest 用例（页签文案抽成纯函数）
+- [x] 8.8 测试：修复偶发失败的 JWT 篡改用例。原因：原用例改的是令牌最后一个 base64 字符，只有高 4 位有效，实测 500 个令牌里 23 个改完签名仍有效；改为改签名段第一个字符后 2000 个里 0 个
+- [x] 8.9 文档：手册里"该规格需开通 KMS"的旧说法、依赖地址的出处两处更正；提交类型清单在三处文档里对齐（`build`）
+- [ ] 8.10 待维护者确认：历史整理——三个修复提交补上加固测试、lint 清理提交拆成修复与清理两个（分支未推送，可改写）
 
 ## 09-遗留数据库测试与仓库卫生
 
