@@ -503,8 +503,11 @@ func (p *Pipeline) runApplying(ctx context.Context, req Request) error {
 		return p.fail(ctx, req, ApplyTransientFailEvent, stage, err)
 	}
 	// W7-B: recover the planFile from the plan artifact store (the plan stage
-	// persisted it before the pending_approval wait). Empty = no plan stored
-	// (the real adapter rejects this, surfacing the misconfiguration).
+	// persisted it before the pending_approval wait). Empty = no plan stored;
+	// the runner then refuses to apply (terramate.ErrPlanMissing). A stale
+	// plan is planned again and applied only when its changes are the approved
+	// ones (terramate.ErrPlanDrifted otherwise, which fails as transient: a
+	// retry plans again and needs a new approval).
 	planFile := ""
 	if p.planStore != nil {
 		pf, _, err := p.planStore.GetPlanArtifact(ctx, req.ID)
@@ -538,11 +541,30 @@ func (p *Pipeline) runApplying(ctx context.Context, req Request) error {
 		}
 		return p.fail(ctx, req, evt, "terramate", fmt.Errorf("run apply: %w", err))
 	}
+	p.noteReplannedApply(ctx, req, result)
 
 	if err := p.advance(ctx, req, ApplyDoneEvent, "pipeline"); err != nil {
 		return err
 	}
 	return nil
+}
+
+// noteReplannedApply leaves a row on the request's timeline when the plan
+// that was applied is not the approved plan file: a new stack's saved plan is
+// stale by apply time, so the runner planned again and applied the new plan
+// after checking that its changes are the approved ones (terramate.RunApply).
+// The row does not change the request's outcome.
+func (p *Pipeline) noteReplannedApply(ctx context.Context, req Request, result *terramate.ApplyOutput) {
+	if result == nil || !result.Replanned || p.events == nil {
+		return
+	}
+	log.Printf("[pipeline] request %d: the saved plan was stale; a new plan with the same changes was applied", req.ID)
+	// Best-effort: the apply succeeded; an event-write failure must not
+	// mask that.
+	_ = p.events.LogEvent(ctx, req.ID, "", "", "pipeline", map[string]any{
+		"event": "apply_replanned",
+		"note":  "保存的 plan 已过期；已重新生成 plan，核对与审批内容一致后执行",
+	})
 }
 
 // collectInventory is the reconciling-stage inventory collection (D48): after

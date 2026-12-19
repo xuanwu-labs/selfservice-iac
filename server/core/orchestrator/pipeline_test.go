@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -239,6 +240,61 @@ func TestPipeline_ApplyAfterApproval(t *testing.T) {
 	// 2 transitions: apply_done, reconcile_done.
 	if got := rec.Count(); got != 2 {
 		t.Errorf("logged %d events, want 2 (apply_done/reconcile_done)", got)
+	}
+}
+
+// TestEventLogger_NoteRow: a log call that carries a note stores the note
+// itself, not an empty "from -> to" transition.
+func TestEventLogger_NoteRow(t *testing.T) {
+	rec := &MemEventRecorder{}
+	logger := NewEventLogger(rec)
+
+	if err := logger.LogEvent(context.Background(), 7, "", "", "pipeline", map[string]any{"note": "saved plan was stale"}); err != nil {
+		t.Fatalf("LogEvent returned error: %v", err)
+	}
+	got := rec.Last()
+	if got == nil || got.Message != "saved plan was stale" {
+		t.Fatalf("logged message = %v, want the note", got)
+	}
+	if got.FromStatus != nil || got.ToStatus != nil {
+		t.Errorf("a note row is not a state transition, got %v -> %v", got.FromStatus, got.ToStatus)
+	}
+}
+
+// TestPipeline_RecordsReplannedApply: when the runner reports that the plan
+// it applied was planned again (a new stack's saved plan is stale by apply
+// time), the request's timeline says so; the approved plan file being applied
+// leaves no such row.
+func TestPipeline_RecordsReplannedApply(t *testing.T) {
+	tests := []struct {
+		name      string
+		replanned bool
+		wantNotes int
+	}{
+		{name: "applied the approved plan file", replanned: false, wantNotes: 0},
+		{name: "applied a plan planned again", replanned: true, wantNotes: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, _, tr, _, store, rec := newTestPipeline(StatusApplying)
+			tr.applyResult = &terramate.ApplyOutput{ExitCode: 0, Replanned: tt.replanned}
+
+			if err := p.Execute(context.Background(), 1); err != nil {
+				t.Fatalf("Execute returned error: %v", err)
+			}
+			if got := store.req.Status; got != StatusSucceeded {
+				t.Fatalf("final status = %q, want %q", got, StatusSucceeded)
+			}
+			notes := 0
+			for _, e := range rec.Events {
+				if strings.Contains(e.Message, "重新生成") {
+					notes++
+				}
+			}
+			if notes != tt.wantNotes {
+				t.Errorf("timeline rows about a re-planned apply = %d, want %d; events: %+v", notes, tt.wantNotes, rec.Events)
+			}
+		})
 	}
 }
 

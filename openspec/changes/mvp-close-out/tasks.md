@@ -98,6 +98,9 @@
 - [x] 8.11c 实现：`secrets.NewBox` 是普通构造器，从装配根移回 `core/secrets` 的 ProviderSet；重新生成后注入函数不变，`wire check` 通过
 - [x] 8.11d 文档：`server/AGENTS.md` 的扩展指南与目录树、`CONTRIBUTING.md` 的目录表、`api/connect/provider.go` 的包注释、装配根与 `SetInventoryCollector` 的注释、`docs/architecture.md` 里"纯 ProviderSet 聚合"的说法，都与装配根的实际做法对齐
 - 判断性意见里留到后续的：事件总线目前没有任何发布方，D5 的审计注册是空转的；凭据存储"缺主密钥时随机生成一把"写死为开启，非开发环境缺 `AETHER_SECRET_KEY` 不会拒绝启动（早于本轮范围，已报告维护者）；`identity.ProviderSet` 在生成的装配里已不可达；`wire_gen.go` 头部的 `go:generate` 指向的不是钉住的那个命令；主 change 的运维手册与任务清单里仍有"手工维护 `wire_gen.go`"的旧说法（受保护文档，待维护者决定）
+- [x] 8.12b 实现：审批后的 apply 此前在两种情况下会"重新 plan 并自动执行"（`terraform apply -auto-approve`）——找不到已审批的 plan，或 plan 过期；设计 D21 明确禁止 apply 时重新 plan。现在：找不到 plan 直接拒绝（`terramate.ErrPlanMissing`）；plan 过期时重新生成一份，与已审批的变更逐项比较（每个资源的动作与执行后的状态），一致才执行新生成的 plan，不一致报 `terramate.ErrPlanDrifted`，工单按可重试失败处理，重试后重新走 plan 与审批。新建资源首次部署是否会过期取决于环境（见 8.12g），所以保留带核对的兜底而不是一律拒绝。执行的是重新生成的 plan 时，时间线里留一条说明（`server/core/terramate/runner.go`、`server/core/orchestrator/pipeline.go`、`events.go`）
+- [x] 8.12c 测试：`TestRunApply_ApprovedPlanOnly`（没有 plan、过期且一致、过期但值不同、过期但动作不同，四种结果的表驱动用例）、`TestPipeline_RecordsReplannedApply`、`TestEventLogger_NoteRow`；原先把旧行为钉死的 `TestRunApply_FallsBackToFreshApplyOnStalePlan` 替换掉。改动前新用例因"错误类型不存在"失败，实现后通过（`go test ./core/terramate/ ./core/orchestrator/`）
+- [x] 8.12g 验证：真实云上用 VPC 走了两遍申请 → 审批 → 部署 → 清单 → 销毁，一遍用 `dev`，一遍用从未用过的环境标识（状态文件全新）；两遍都成功，云上与清单零残留。两遍里已审批的 plan 都直接执行成功、没有过期，所以"过期后核对"这条分支没有被真实触发，只有单元测试覆盖
 
 ## 09-遗留数据库测试与仓库卫生
 

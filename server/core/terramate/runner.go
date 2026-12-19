@@ -12,13 +12,17 @@
 package terramate
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -150,49 +154,145 @@ func (r *PlanApplyRunner) RunPlan(ctx context.Context, dir string, pctx *PlanCtx
 	return artifact, nil
 }
 
+// Errors RunApply returns when the approved plan cannot be applied as it is.
+// In both cases nothing is applied.
+var (
+	// ErrPlanMissing: no approved plan is stored for the request. Applying
+	// without one would bypass the approval.
+	ErrPlanMissing = errors.New("terramate: no approved plan is stored for this request")
+	// ErrPlanDrifted: the saved plan went stale and a new plan no longer
+	// proposes the changes that were approved. The request has to be planned
+	// and approved again.
+	ErrPlanDrifted = errors.New("terramate: the infrastructure changed since the plan was approved")
+)
+
 // RunApply applies the APPROVED plan artifact: `terraform apply <planFile>`
-// with no re-plan (D21 — the approval gates the exact saved plan).
+// (D21 — the approval gates the exact saved plan). It never plans and applies
+// in one step.
 //
-// One tolerated edge: for a BRAND-NEW stack the first `terraform plan`
-// persists the initial (empty) state to the remote backend, bumping its
-// serial — the saved plan then fails "Saved plan is stale". When (and only
-// when) terraform reports that exact condition, RunApply falls back to ONE
-// atomic fresh plan+apply (`-auto-approve`, no plan file); any other failure
-// propagates. The pre-approval plan artifact still gates WHAT was approved;
-// fallback drift (if any) is visible in the returned Stdout.
+// One case needs care. For a brand-new stack the first `terraform plan`
+// persists the initial (empty) state to the remote backend and bumps its
+// serial, so the saved plan fails "Saved plan is stale" on every first apply.
+// Terraform's way out, a plan-and-apply in one command, is what D21 rejects.
+// RunApply instead plans again, compares the new plan's changes with the
+// approved ones, and applies the new plan file only when they are the same;
+// any difference is ErrPlanDrifted.
 func (r *PlanApplyRunner) RunApply(ctx context.Context, dir, planFile string, pctx *PlanCtx) (*ApplyOutput, error) {
 	if dir == "" {
 		return nil, fmt.Errorf("terramate: RunApply dir is empty")
+	}
+	if planFile == "" {
+		return nil, ErrPlanMissing
 	}
 	env, err := r.buildEnv(ctx, pctx)
 	if err != nil {
 		return nil, err
 	}
 
-	if planFile != "" {
-		args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", planFile}
-		res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
-		if res.ExitCode == 0 && runErr == nil {
-			return &ApplyOutput{
-				ExitCode:   res.ExitCode,
-				Stdout:     res.Stdout,
-				Stderr:     res.Stderr,
-				DurationMs: res.DurationMs,
-			}, nil
-		}
-		if !isStalePlan(res.Stderr) {
-			return applyResult(res, runErr), applyErr(res, runErr)
-		}
-		// Stale saved plan (new-stack serial bump) — fall through to a fresh
-		// plan+apply below.
+	res, runErr := r.adapter.RunWithEnv(ctx, dir, r.applyArgs(planFile), env)
+	if res.ExitCode == 0 && runErr == nil {
+		return applyResult(res, nil), nil
+	}
+	if !isStalePlan(res.Stderr) {
+		return applyResult(res, runErr), applyErr(res, runErr)
 	}
 
-	args := []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", "-auto-approve"}
-	res, runErr := r.adapter.RunWithEnv(ctx, dir, args, env)
+	approved, err := r.planChanges(ctx, dir, env, planFile)
+	if err != nil {
+		return applyResult(res, runErr), fmt.Errorf("stale plan: %w", err)
+	}
+	freshFile := planFile + ".replan"
+	if err := r.replan(ctx, dir, env, freshFile); err != nil {
+		return applyResult(res, runErr), fmt.Errorf("stale plan: %w", err)
+	}
+	fresh, err := r.planChanges(ctx, dir, env, freshFile)
+	if err != nil {
+		return applyResult(res, runErr), fmt.Errorf("stale plan: %w", err)
+	}
+	if !approved.equal(fresh) {
+		return applyResult(res, runErr), ErrPlanDrifted
+	}
+	res, runErr = r.adapter.RunWithEnv(ctx, dir, r.applyArgs(freshFile), env)
 	if res.ExitCode != 0 {
 		return applyResult(res, runErr), applyErr(res, runErr)
 	}
-	return applyResult(res, nil), nil
+	out := applyResult(res, nil)
+	out.Replanned = true
+	return out, nil
+}
+
+// applyArgs is the argv that applies one saved plan file and nothing else.
+func (r *PlanApplyRunner) applyArgs(planFile string) []string {
+	return []string{"run", "--", r.tfBinary, "apply", "-no-color", "-input=false", planFile}
+}
+
+// replan writes a new plan file in dir. Exit codes 0 and 2 both mean the plan
+// succeeded (no changes, changes present).
+func (r *PlanApplyRunner) replan(ctx context.Context, dir string, env []string, planFile string) error {
+	args := []string{"run", "--", r.tfBinary, "plan", "-no-color", "-input=false", "-out=" + planFile}
+	res, err := r.adapter.RunWithEnv(ctx, dir, args, env)
+	if res.ExitCode != 0 && res.ExitCode != 2 {
+		return fmt.Errorf("terraform plan failed (exit %d): %s: %w",
+			res.ExitCode, headTail(res.Stderr, 900, 600), coalesceErr(err))
+	}
+	return nil
+}
+
+// planChanges reads a plan file's change set with `terraform show -json`.
+func (r *PlanApplyRunner) planChanges(ctx context.Context, dir string, env []string, planFile string) (planChanges, error) {
+	res, _ := r.adapter.RunWithEnv(ctx, dir, []string{"run", "--", r.tfBinary, "show", "-json", planFile}, env)
+	if res.ExitCode != 0 || strings.TrimSpace(res.Stdout) == "" {
+		return nil, fmt.Errorf("terraform show -json %s failed (exit %d): %s",
+			filepath.Base(planFile), res.ExitCode, tail(res.Stderr, 300))
+	}
+	return parsePlanChanges([]byte(res.Stdout))
+}
+
+// planChanges is what a plan will do, per resource: the action and the state
+// the resource ends in, as `terraform show -json` prints them.
+type planChanges map[string]string
+
+// parsePlanChanges keeps every resource whose action is not a no-op.
+func parsePlanChanges(planJSON []byte) (planChanges, error) {
+	var doc struct {
+		ResourceChanges []struct {
+			Address string `json:"address"`
+			Change  struct {
+				Actions      []string        `json:"actions"`
+				After        json.RawMessage `json:"after"`
+				AfterUnknown json.RawMessage `json:"after_unknown"`
+			} `json:"change"`
+		} `json:"resource_changes"`
+	}
+	if err := json.Unmarshal(planJSON, &doc); err != nil {
+		return nil, fmt.Errorf("decode plan: %w", err)
+	}
+	changes := planChanges{}
+	for _, rc := range doc.ResourceChanges {
+		if slices.Equal(rc.Change.Actions, []string{"no-op"}) {
+			continue
+		}
+		changes[rc.Address] = strings.Join(rc.Change.Actions, ",") + " " +
+			compactJSON(rc.Change.After) + " " + compactJSON(rc.Change.AfterUnknown)
+	}
+	return changes, nil
+}
+
+// equal reports whether two plans do the same thing: the same resources, the
+// same actions and the same end state. The state before the change is left
+// out on purpose — for a new stack the second plan sees the empty state the
+// first plan wrote.
+func (c planChanges) equal(other planChanges) bool {
+	return maps.Equal(c, other)
+}
+
+// compactJSON makes two printings of the same value comparable.
+func compactJSON(raw json.RawMessage) string {
+	var buf bytes.Buffer
+	if len(raw) == 0 || json.Compact(&buf, raw) != nil {
+		return string(raw)
+	}
+	return buf.String()
 }
 
 // RunDestroy runs `terraform destroy -auto-approve` in the stack dir with
@@ -251,8 +351,9 @@ func applyErr(res RunResult, runErr error) error {
 		res.ExitCode, headTail(res.Stderr, 900, 600), coalesceErr(runErr))
 }
 
-// isStalePlan detects terraform's "Saved plan is stale" diagnostic — the only
-// condition where re-planning at apply time is acceptable.
+// isStalePlan detects terraform's "Saved plan is stale" diagnostic: the state
+// moved on after the plan was saved. RunApply answers it by planning again and
+// comparing, never by applying a plan nobody approved.
 func isStalePlan(stderr string) bool {
 	return strings.Contains(stderr, "Saved plan is stale") ||
 		strings.Contains(stderr, "plan file can no longer be applied")
@@ -345,6 +446,10 @@ type ApplyOutput struct {
 	Stdout     string
 	Stderr     string
 	DurationMs int64
+	// Replanned is true when the approved plan file was stale and a new plan
+	// was applied in its place after its changes were checked against the
+	// approved ones (see RunApply).
+	Replanned bool
 }
 
 // resourceCounts is the parsed add/change/destroy tally from a plan JSON.

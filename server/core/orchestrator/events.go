@@ -45,7 +45,12 @@ func (l *eventLogger) LogEvent(ctx context.Context, requestID int64, from, to, a
 	// W25 fix: the failure cause (contextMap["error"]) used to be dropped
 	// here — request_events carried only "from -> to" so the UI could never
 	// show WHY a plan/apply failed. Build "from -> to | cause-tail" instead.
+	// A note row (contextMap["note"]) is a remark on the timeline, not a
+	// state transition: it carries its own text.
 	msg := fmt.Sprintf("%s -> %s", from, to)
+	if note, ok := contextMap["note"].(string); ok && note != "" {
+		msg = note
+	}
 	if cause, ok := contextMap["error"].(string); ok && cause != "" {
 		// Runner already bounds plan/apply failures via headTail; keep enough
 		// to retain the preserved head (the concrete API error). W30 C2:

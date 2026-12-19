@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // fakeApplyAdapter records every invocation and replays scripted results.
@@ -64,31 +67,92 @@ func TestRunApply_AppliesSavedPlanFirst(t *testing.T) {
 	}
 }
 
-// New-stack edge: the saved plan is stale (first plan bumped the remote state
-// serial). RunApply MUST detect it and fall back to ONE atomic fresh
-// plan+apply (-auto-approve, no plan file) instead of failing.
-func TestRunApply_FallsBackToFreshApplyOnStalePlan(t *testing.T) {
-	f := &fakeApplyAdapter{
-		results: []RunResult{
-			{ExitCode: 1, Stderr: "Error: Saved plan is stale\n\nThe given plan file can no longer be applied"},
-		},
-		errs: []error{fmt.Errorf("exit status 1")},
-	}
-	r := newApplyRunner(f)
+// D21: apply runs the approved plan and nothing else. A brand-new stack's
+// saved plan is always stale by apply time — the plan itself wrote the
+// initial state and bumped its serial — so a stale plan is re-planned, and the
+// new plan is applied only when its changes are the approved ones. A missing
+// plan is never replaced by a fresh one.
+func TestRunApply_ApprovedPlanOnly(t *testing.T) {
+	stale := RunResult{ExitCode: 1, Stderr: "Error: Saved plan is stale\n\nThe given plan file can no longer be applied"}
+	approved := `{"resource_changes":[{"address":"alicloud_vpc.this","mode":"managed","change":{"actions":["create"],"after":{"cidr":"10.0.0.0/8"},"after_unknown":{"id":true}}}]}`
+	otherValue := `{"resource_changes":[{"address":"alicloud_vpc.this","mode":"managed","change":{"actions":["create"],"after":{"cidr":"172.16.0.0/12"},"after_unknown":{"id":true}}}]}`
+	otherAction := `{"resource_changes":[{"address":"alicloud_vpc.this","mode":"managed","change":{"actions":["update"],"after":{"cidr":"10.0.0.0/8"},"after_unknown":{}}}]}`
+	exit1 := fmt.Errorf("exit status 1")
 
-	out, err := r.RunApply(context.Background(), "/repo/global/vswitch-dev", "/repo/plan.tfplan", nil)
-	if err != nil {
-		t.Fatalf("RunApply should recover from stale plan, got: %v", err)
+	tests := []struct {
+		name          string
+		planFile      string
+		results       []RunResult
+		errs          []error
+		wantErr       error
+		wantCalls     int
+		wantApplies   int
+		wantLast      string // fragment the last invocation must contain
+		wantReplanned bool
+	}{
+		{
+			name:      "no stored plan",
+			planFile:  "",
+			wantErr:   ErrPlanMissing,
+			wantCalls: 0,
+		},
+		{
+			name:          "stale plan, same changes",
+			planFile:      "/repo/plan.tfplan",
+			results:       []RunResult{stale, {ExitCode: 0, Stdout: approved}, {ExitCode: 2}, {ExitCode: 0, Stdout: approved}, {ExitCode: 0}},
+			errs:          []error{exit1, nil, nil, nil, nil},
+			wantCalls:     5,
+			wantApplies:   2,
+			wantLast:      "/repo/plan.tfplan.replan",
+			wantReplanned: true,
+		},
+		{
+			name:      "stale plan, different values",
+			planFile:  "/repo/plan.tfplan",
+			results:   []RunResult{stale, {ExitCode: 0, Stdout: approved}, {ExitCode: 2}, {ExitCode: 0, Stdout: otherValue}},
+			errs:      []error{exit1, nil, nil, nil},
+			wantErr:   ErrPlanDrifted,
+			wantCalls: 4, wantApplies: 1,
+		},
+		{
+			name:      "stale plan, different action",
+			planFile:  "/repo/plan.tfplan",
+			results:   []RunResult{stale, {ExitCode: 0, Stdout: approved}, {ExitCode: 2}, {ExitCode: 0, Stdout: otherAction}},
+			errs:      []error{exit1, nil, nil, nil},
+			wantErr:   ErrPlanDrifted,
+			wantCalls: 4, wantApplies: 1,
+		},
 	}
-	if len(f.calls) != 2 {
-		t.Fatalf("expected saved-plan attempt + fresh fallback (2 calls), got %d: %v", len(f.calls), f.calls)
-	}
-	second := strings.Join(f.calls[1], " ")
-	if !strings.Contains(second, "-auto-approve") || strings.Contains(second, "/repo/plan.tfplan") {
-		t.Errorf("fallback must be a fresh apply (auto-approve, no plan file), got: %q", second)
-	}
-	if out == nil {
-		t.Fatal("expected ApplyOutput from the fallback run")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := &fakeApplyAdapter{results: tt.results, errs: tt.errs}
+			r := newApplyRunner(f)
+
+			out, err := r.RunApply(context.Background(), "/repo/global/vpc-dev", tt.planFile, nil)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+			} else {
+				require.NoError(t, err)
+				require.NotNil(t, out)
+				assert.Equal(t, tt.wantReplanned, out.Replanned, "Replanned")
+			}
+			require.Len(t, f.calls, tt.wantCalls, "invocations: %v", f.calls)
+			applies := 0
+			for i, call := range f.calls {
+				argv := strings.Join(call, " ")
+				assert.NotContains(t, argv, "-auto-approve", "call %d must not plan and apply in one unapproved step", i)
+				if strings.Contains(argv, " apply ") {
+					applies++
+				}
+			}
+			assert.Equal(t, tt.wantApplies, applies, "terraform apply invocations")
+			if tt.wantLast != "" {
+				last := strings.Join(f.calls[len(f.calls)-1], " ")
+				assert.Contains(t, last, " apply ")
+				assert.Contains(t, last, tt.wantLast)
+			}
+		})
 	}
 }
 

@@ -65,7 +65,7 @@ func TestBuildEnv_NoSecretsNoTFVar(t *testing.T) {
 	f := &envCaptureAdapter{}
 	r := NewPlanApplyRunner(f, nil, "terraform")
 
-	_, err := r.RunApply(context.Background(), "/repo", "", &PlanCtx{CloudAccountID: 0})
+	_, err := r.RunApply(context.Background(), "/repo", "/repo/plan.tfplan", &PlanCtx{CloudAccountID: 0})
 	require.NoError(t, err)
 	for _, env := range f.envs {
 		for _, kv := range env {
