@@ -315,7 +315,7 @@ D29 单仓设计决定了 env 隔离主要靠**路径 + Terramate tags**，不�
 
 ```bash
 # DB：迁移幂等测试
-cd server && DOCKER_HOST=tcp://<intranet-host>:23750 TESTCONTAINERS_RYUK_DISABLED=true \
+cd server && DOCKER_HOST=tcp://<内网主机地址>:23750 TESTCONTAINERS_RYUK_DISABLED=true \
   go test ./cmd/migrate/... -run TestMigrationUpDownUpIdempotent -v
 
 # Proto：lint + generate
