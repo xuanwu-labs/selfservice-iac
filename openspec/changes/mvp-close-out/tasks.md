@@ -68,17 +68,32 @@
 - [x] 6.7 实现：`CreateRequest` 输入允许清单（表单 schema 之外的键拒绝，`SCHEMA_INVALID`）；`GetRequest` / `ListRequests` 对敏感值返回空串（含被迁移清洗成 `<scrubbed>` 的存量值）；工单详情对密码控件字段显示"已隐藏"（`server/core/catalog`、`server/api/connect/lifecycle.go`、`web/src`）
 - [x] 6.8 测试：允许清单纯函数的表驱动用例；proto 映射打码；前端显示逻辑的 vitest 用例
 - [x] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；开发库已执行，清洗 6 条工单 12 处，迁移前在真实数据副本上验证过；开发机遗留请求工作树已复核无明文（本地执行仓库与远端全历史均无）
-- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文。平台侧已走完 plan 与 apply 两段并核对：生成代码、库、接口、日志、事件、执行仓库本地与 Gitea 全历史 0 处明文；apply 在云侧被账号余额拒绝（`InvalidAccountStatus.NotEnoughBalance`），实例创建成功后的核对待账号恢复
+- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文。平台侧已走完 plan 与 apply 两段并核对：生成代码、库、接口、日志、事件、执行仓库本地与 Gitea 全历史 0 处明文；apply 在云侧被账号余额拒绝（`InvalidAccountStatus.NotEnoughBalance`），实例创建成功后的核对待账号恢复（维护者 2026-12-19：因云账号原因暂缓，账号问题解决后再做）
 
 ## 07-模块库与全链路一对一验证
 
 - [x] 7.1 实现（平台侧）：定位并修正 ECS 申请在真实云上 apply 失败的平台侧原因——目录项默认镜像 ID 不存在、默认规格在测试可用区无货（`server/core/catalog/defaults.go`）、必填规则误拦可选字段（见 2.5）、状态后端弃用告警（见 5.7）
-- [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）；`ecs.c6t.large` 另需开通 KMS
-- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留。VPC、vSwitch、安全组三个模块已通过；ECS 与 nat-gateway 同 7.1b，受账号计费状态阻断
+- [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）；`ecs.c6t.large` 另需开通 KMS（维护者 2026-12-19：因云账号原因暂缓，账号问题解决后再做）
+- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留。VPC、vSwitch、安全组三个模块已通过；ECS 与 nat-gateway 同 7.1b，受账号计费状态阻断（维护者 2026-12-19：因云账号原因暂缓，账号问题解决后再做）
 - [x] 7.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）。结果：主链路申请 → 审批 → 部署 → 清单 → 销毁全部通过，走查创建的资源已销毁、清单为空。走查报出的问题逐条核实后：详情页不显示失败原因、工单列表页签文案两处属实，已修（5.12、5.13）；交换机 apply 两秒失败属实，原因是模块的 `zone_id` 声明成默认空串而实际必填，开发库目录项已补默认可用区，根治在模块仓库（见 design 07）；手册 5 处描述不准，已修（5.14）；"重试后回到待审批"是设计行为，手册补充说明；下拉在自动化点击下不展开未能确认真实用户是否受影响。走查未能覆盖的点：上游未部署的告警、重复申请拦截、自审批被拒、下游依赖阻断销毁、销毁后 Gitea 目录移除
 - [x] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段、ECS / NAT 的账号前提）
 
 ## 08-收口
 
 - [x] 8.1 两轴 code-review（规范轴 / 规格轴），修复属实发现。共两轮：第一轮覆盖分支全部提交，第二轮覆盖敏感输入接线的 11 个提交。属实的代码发现全部修复——迁移 025 第一版会静默一行都不清洗、两个数据库测试的造数缺非空列（到 CI 必然失败）、解封时表单值解析失败被静默忽略、被清洗的存量值经接口回显占位符、敏感变量非空默认值被写成字面量；另修了 registry 两处错误码、资源清单的状态列与"部署于"列、lint 残留与注释里的本机路径。判断性意见里留到后续的：目标四元组类型化、handler 业务逻辑下沉、`wire_gen.go` 手工维护
-- [x] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证。结果：`make lint` 0 条；`go build` / `go vet` / 短测试 35 个包通过（本机没有 make 与 C 编译器，用等价的底层命令跑的，未带 `-race`）。含数据库的全量测试（`make test-db`，经 `server/AGENTS.md` 写明的远程 Docker）本轮才第一次真正跑通：本 change 的数据库用例全部通过；另有 11 个本分支未触碰的旧数据库测试仍失败，属之前就存在的问题，处理方式待维护者决定
+- [ ] 8.2 前端内嵌产物重建并提交；运行 `make build` 与 `make test`（含 `make lint`）做整体验证。结果：`make lint` 0 条；`go build` / `go vet` / 短测试 35 个包通过（本机没有 make 与 C 编译器，用等价的底层命令跑的，未带 `-race`）。含数据库的全量测试见 09 组：修完遗留问题后 35 个包全部通过
+
+## 09-遗留数据库测试与仓库卫生
+
+维护者 2026-12-19 指示：账号相关的验证暂缓，其余提出的问题修复。
+
+- [x] 9.1 实现：共享的测试库容器自行终止——启动 15 分钟后退出并自动删除，已停止的容器会被重建。此前每个测试进程都在远程 Docker 主机上留下一个运行中的容器（一轮全量测试留下 42 个）（`server/pkg/db/testdb.go`）
+- [x] 9.1b 测试：`TestStartContainer_SelfTerminatesAndIsReplaced`（`go test ./pkg/db/`，需 Docker）
+- [x] 9.2 实现：修三处被旧测试暴露的产品缺陷——保存 State 后端时省略的 `access_style` 没有落到默认值，接口调用方得到内部错误；销毁接口的下游依赖拦截排在了"本节点未配置销毁"和确认组件名之后，与手册不符；`ModuleRepo.ListByDynamicFilter` 的查询缺 `module_path` 列
+- [x] 9.2b 测试：三处的复现用例都是此前从未运行过的数据库用例（`go test ./api/connect/ ./data/repo/`）
+- [x] 9.3 测试：修好 11 个从未运行过的旧数据库用例（初始化 id 生成器、造数补齐后来加的非空列与检查约束、避开迁移自带的种子、更新用例传整行、删掉自相矛盾的断言）。含数据库的全量测试（远程 Docker）首次全绿：35 个包，0 失败
+- [x] 9.4 文档：`CONTRIBUTING.md` 的提交规范对齐 `openspec/config.yaml` 与 `server/AGENTS.md`
+- [x] 9.5 实现：`server/AGENTS.md`、`server/config.yaml`、`server/.env.example` 不再含内网地址与开发库口令。开发库地址与口令改由 `AETHER_DATA_DATABASE_HOST` 与 `AETHER_DATA_DATABASE_PASSWORD` 提供，缺省时工具直接报错退出；`server/AGENTS.md` 里关于测试容器命名与清理的两处说明已更正
+- [x] 9.6 测试：`wire_gen.go` 的手工装配清单有测试守护（`TestWireGen_KeepsHandWrittenWiring`，`go test ./cmd/server/`），重新生成文件丢掉任何一处都会失败
+- [ ] 9.7 待维护者确认：两份历史评估记录（`iac-self-service-platform/assess/mvp-end-to-end-audit-20260716.md`、`platform-db-schema/audits/audit-honest-assessment.md`）里还有 3 处内网地址，属受保护的设计文档，未动
+- [ ] 9.8 待维护者确认：开发库口令仍留在本分支的 git 历史里，建议轮换
