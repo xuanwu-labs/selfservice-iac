@@ -136,4 +136,37 @@ func TestDestroyStack_GateRunsBeforeNodeCheck(t *testing.T) {
 	}
 }
 
+// The dependency gate protects deployed stacks from losing an upstream they
+// still reference, so a destroy whose check could not run is refused instead
+// of being executed without it.
+func TestDestroyStack_DependencyGateFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	pool := db.New(t)
+	h := NewLifecycleHandler(pool, nil, nil)
+	vpcStackID, _ := seedDestroyChain(t, pool, true)
+	// Taking the read of module_dependencies away from the connection makes
+	// the gate's query fail while every other step stays allowed.
+	if _, err := pool.Exec(ctx, `REVOKE SELECT ON module_dependencies FROM CURRENT_USER`); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+
+	_, err := h.DestroyStack(ctx, connect.NewRequest(&lifecyclev1.DestroyStackRequest{
+		StackId:          itoa(vpcStackID),
+		ConfirmComponent: "vpc",
+	}))
+	if err == nil {
+		t.Fatal("a destroy whose dependency check could not run must be refused")
+	}
+	if code := connect.CodeOf(err); code != connect.CodeInternal {
+		t.Fatalf("want internal, got %v (%v)", code, err)
+	}
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM stacks WHERE id = $1`, vpcStackID).Scan(&left); err != nil {
+		t.Fatalf("count stacks: %v", err)
+	}
+	if left != 1 {
+		t.Fatalf("the stack must survive a refused destroy, %d rows left", left)
+	}
+}
+
 func itoa(v int64) string { return strconv.FormatInt(v, 10) }

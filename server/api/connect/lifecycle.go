@@ -1963,6 +1963,9 @@ func (h *LifecycleHandler) DestroyStack(
 	// stacks still reference this stack's module (module_dependencies).
 	// The cloud would otherwise reject mid-destroy with a long-hanging
 	// DependencyViolation; the gate names the stacks to destroy first.
+	// The gate protects deployed stacks from losing an upstream they still
+	// reference, so a destroy whose check could not run is refused; the
+	// caller retries once the database answers again.
 	downstream, derr := h.pool.Query(ctx, `
 		SELECT DISTINCT st.component || '(' || st.env || ')'
 		FROM catalog_items ci_this
@@ -1974,23 +1977,23 @@ func (h *LifecycleHandler) DestroyStack(
 		JOIN stacks st               ON st.catalog_item_id = ci_dep.id AND st.env = $2
 		WHERE ci_this.id = $1`, catalogItemID, stackEnv)
 	if derr != nil {
-		// The dependency gate fails OPEN on a lookup error (a destroy still
-		// proceeds; the cloud enforces real dependencies) — but silently
-		// skipping a safety gate deserves a log line.
-		log.Printf("[destroy] stack %d: dependency gate query failed, proceeding without it: %v", stackID, derr)
-	} else {
-		var blockers []string
-		for downstream.Next() {
-			var b string
-			if downstream.Scan(&b) == nil {
-				blockers = append(blockers, b)
-			}
+		return nil, errInternal("dependency gate: %v", derr)
+	}
+	defer downstream.Close()
+	var blockers []string
+	for downstream.Next() {
+		var b string
+		if err := downstream.Scan(&b); err != nil {
+			return nil, errInternal("dependency gate: %v", err)
 		}
-		downstream.Close()
-		if len(blockers) > 0 {
-			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
-				"存在下游依赖资源，请先销毁：%s（它们引用了本资源的输出）", strings.Join(blockers, "、"))
-		}
+		blockers = append(blockers, b)
+	}
+	if err := downstream.Err(); err != nil {
+		return nil, errInternal("dependency gate: %v", err)
+	}
+	if len(blockers) > 0 {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"存在下游依赖资源，请先销毁：%s（它们引用了本资源的输出）", strings.Join(blockers, "、"))
 	}
 
 	// W30 (agent-found C5): API-level high-risk confirmation. The caller must

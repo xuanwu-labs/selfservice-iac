@@ -140,6 +140,7 @@
    API 直调等价物（W30）：DestroyStack 需带 confirm_component=组件名，缺失
    或不符会被 400 拒绝。
 3. **下游依赖自动阻断**：若仍有部署中的下游资源（如 VSwitch 依赖 VPC），平台直接拦截并提示"请先销毁：vswitch(dev)"——无需等云侧报错。
+   若这项检查本身没能完成（如数据库查询出错），平台会拒绝本次销毁而不是跳过检查，稍后重试即可。
 4. 平台执行：检出 infra 仓库 main → 该 Stack 目录 `terraform init + destroy`（凭据注入同 apply）。
 5. 销毁成功后：清单行消失 + **stack 目录自动从 Gitea 仓库移除**（destroy commit），仓库与云保持一致。
 6. 规划中（Phase 2）：管理员短信 OTP 二次验证 + 栈详情"危险区"集中管理。
