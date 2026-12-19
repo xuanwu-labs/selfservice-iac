@@ -41,6 +41,7 @@ message Module {
 }
 
 message ModuleVersion {
+  string id = 7;              // snowflake ID of the module_version row
   string version = 1;
   string commit_sha = 2;
   repeated string providers = 3;
@@ -74,10 +75,53 @@ message RegisterModuleRequest {
   // owner_team_id: team that owns this module (DB NOT NULL). The caller
   // must be a member of this team or an admin.
   string owner_team_id = 7;
+  // dependencies: cross-module deps declared at registration time (W7-C).
+  // Each entry says "this module's variable X needs upstream module Y's output Z".
+  // The platform uses these at codegen time to render terraform_remote_state blocks.
+  repeated ModuleDependency dependencies = 8;
 }
 
 message RegisterModuleResponse {
   Module module = 1;
+  // module_version_id: snowflake ID of the freshly-created module_version.
+  // Surfaced so the operator can immediately publish the version to the
+  // catalog (PublishCatalogItem.module_version) without a separate lookup.
+  string module_version_id = 2;
+  // suggested_dependencies (W22): backend-computed proposals for deps the
+  // operator did NOT declare — this module's variables name-matched against
+  // other registered modules' outputs (vswitch.vpc_id ← vpc.vpc_id). The
+  // operator confirms via AddModuleDependencies; the platform never wires
+  // cross-module state silently. The frontend renders but stores nothing.
+  repeated ModuleDependency suggested_dependencies = 3;
+}
+
+// AddModuleDependencies declares (or appends) cross-module dependencies for
+// an existing module version — the confirm path for registration-time
+// suggestions AND the backfill path for modules registered before W22.
+message AddModuleDependenciesRequest {
+  string module_version_id = 1;
+  repeated ModuleDependency dependencies = 2;
+}
+
+// ListGitRefs (W23): ls-remote a git source without cloning — powers the
+// registration form's version picker (branches + tags auto-fetched).
+message ListGitRefsRequest {
+  string git_source = 1;
+  // credential_id: optional credentials.id (kind=git) for private repos.
+  // Empty = anonymous.
+  string credential_id = 2;
+}
+
+message ListGitRefsResponse {
+  repeated string branches = 1;
+  repeated string tags = 2;
+}
+
+message AddModuleDependenciesResponse {
+  // added: number of rows actually inserted (already-declared variable
+  // names are skipped idempotently).
+  int32 added = 1;
+  repeated ModuleDependency dependencies = 2;
 }
 
 message ListModulesRequest {

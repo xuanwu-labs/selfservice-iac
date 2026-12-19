@@ -53,6 +53,10 @@ func setupLayerServiceTestDB(t *testing.T) (*layer.LayerService, generated.Layer
 		IsDefault:  true,
 		CreatedBy:  "layer_test",
 	})
+	// Migration 010 already seeds version 1; take that row when present.
+	if err != nil && isDup(err) {
+		rs, err = queries.GetRuleSetVersion(t.Context(), 1)
+	}
 	require.NoError(t, err)
 
 	svc := layer.NewLayerService(

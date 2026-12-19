@@ -1,9 +1,8 @@
 // Package connect implements Connect-RPC handlers for Aether's business APIs.
 //
 // catalog_admin.go implements CatalogAdminServiceHandler (operator-facing,
-// requires admin role): PublishCatalogItem + UpdateCatalogItem +
-// DeprecateCatalogItem. Per catalog/srv.proto these mutating RPCs are on
-// CatalogAdminService (NOT CatalogService) so they get a separate handler.
+// requires admin role). UpdateCatalogItem / DeprecateCatalogItem are
+// Phase-2 (proto-trimmed until a UI entry exists).
 
 package connect
 
@@ -55,14 +54,38 @@ func (h *CatalogAdminHandler) PublishCatalogItem(
 			"owner_team_id must be numeric, got %q", in.OwnerTeamId)
 	}
 
+	// W13 B8 (D25): map the cardinality enum through — the proto carried
+	// these fields all along but the handler dropped them, hardcoding every
+	// item to single-instance downstream.
+	var cardinality string
+	switch in.Cardinality {
+	case commonv1.Cardinality_CARDINALITY_UNSPECIFIED,
+		commonv1.Cardinality_CARDINALITY_SINGLE:
+		cardinality = "single"
+	case commonv1.Cardinality_CARDINALITY_MAP:
+		cardinality = "map"
+	case commonv1.Cardinality_CARDINALITY_LIST:
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.CodeInvalidArgument,
+			"cardinality LIST is not supported yet (codegen supports single|map)")
+	default:
+		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.CodeInvalidArgument,
+			"unknown cardinality %v", in.Cardinality)
+	}
+
 	ci, err := h.svc.Publish(ctx, catalog.PublishInput{
-		ModuleVersionID: moduleVersionID,
-		DisplayName:     in.Name,
-		Description:     in.Description,
-		Category:        in.Category,
-		LayerLogicalID:  in.LayerLogicalId,
-		OwnerTeamID:     ownerTeamID,
-		Visibility:      in.VisibleToTeams,
+		ModuleVersionID:   moduleVersionID,
+		DisplayName:       in.Name,
+		Description:       in.Description,
+		Category:          in.Category,
+		LayerLogicalID:    in.LayerLogicalId,
+		OwnerTeamID:       ownerTeamID,
+		Visibility:        in.VisibleToTeams,
+		Defaults:          in.DefaultValues,
+		Cardinality:       cardinality,
+		InstanceKey:       in.InstanceKey,
+		PerInstanceFields: in.PerInstanceFields,
+		SharedFields:      in.SharedFields,
+		DefaultTags:       in.DefaultTags,
 	})
 	if err != nil {
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,

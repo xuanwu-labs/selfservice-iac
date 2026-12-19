@@ -13,6 +13,7 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
 )
@@ -80,17 +81,38 @@ type Manager struct {
 	// distinct req-<id> dirs, so it needs no lock.)
 	repoMu   sync.Mutex
 	repoLock map[string]*sync.Mutex
+
+	// pool is used to resolve the infra-repo remote_url from the workspaces
+	// table (singleton id=1). nil = local-only mode (no remote clone).
+	pool *pgxpool.Pool
 }
 
 // NewManager constructs a Manager. worktreeRoot must be absolute (or relative
 // to the process cwd); the caller is responsible for creating it (we MkdirAll
-// lazily per workspace, so an absent root is fine).
-func NewManager(worktreeRoot, nodeID string) *Manager {
+// lazily per workspace, so an absent root is fine). pool is used to read the
+// infra-repo remote_url from the workspaces table; nil = local-only.
+func NewManager(worktreeRoot, nodeID string, pool *pgxpool.Pool) *Manager {
 	return &Manager{
 		worktreeRoot: worktreeRoot,
 		nodeID:       nodeID,
 		repoLock:     make(map[string]*sync.Mutex),
+		pool:         pool,
 	}
+}
+
+// remoteURLFor reads the infra-repo remote_url from the workspaces table
+// (singleton id=1). Returns "" when no workspace is configured (local-only).
+func (m *Manager) remoteURLFor(ctx context.Context) string {
+	if m.pool == nil {
+		return ""
+	}
+	var url string
+	err := m.pool.QueryRow(ctx,
+		`SELECT remote_url FROM workspaces WHERE id = 1`).Scan(&url)
+	if err != nil {
+		return ""
+	}
+	return url
 }
 
 // Compile-time check: Manager satisfies the orchestrator's WorkspaceManager
@@ -129,7 +151,7 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 	default:
 	}
 
-	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, "")
+	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, m.remoteURLFor(ctx))
 	if err != nil {
 		return "", fmt.Errorf("workspace: ensure repo: %w", err)
 	}
@@ -145,11 +167,19 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 	// Shared: true shares .git/objects with repoDir (cheap); refs stay
 	// independent (so creating the req-<id> branch here does NOT affect
 	// repoDir until we explicitly fetch — see merge.go P0-1).
+	// NOTE: go-git stores the Shared URL verbatim in .git/config — if it's a
+	// relative path, terramate/git CLI resolves it relative to the worktree
+	// dir, not the server cwd, breaking `git ls-remote origin`. We must pass
+	// an ABSOLUTE path for the Shared URL.
+	absRepoDir, err := filepath.Abs(repoDir)
+	if err != nil {
+		return "", fmt.Errorf("workspace: abs repo dir: %w", err)
+	}
 	if _, err := git.PlainClone(reqDir, false, &git.CloneOptions{
-		URL:    repoDir,
+		URL:    absRepoDir,
 		Shared: true,
 	}); err != nil {
-		return "", fmt.Errorf("workspace: shared clone %s <- %s: %w", reqDir, repoDir, err)
+		return "", fmt.Errorf("workspace: shared clone %s <- %s: %w", reqDir, absRepoDir, err)
 	}
 
 	repo, err := git.PlainOpen(reqDir)
@@ -173,6 +203,14 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 		return "", fmt.Errorf("workspace: write files: %w", err)
 	}
 
+	// Write a .gitignore so terramate's untracked-file check doesn't reject
+	// the worktree when `terraform init` creates .terraform/ and lock files.
+	// This is idempotent (overwrite is fine — the content is static).
+	if err := os.WriteFile(filepath.Join(reqDir, ".gitignore"), []byte(
+		".terraform/\n.terraform.lock.hcl\n*.tfstate*\n*.tfstate.backup\n*.tfplan*\nplan.tfplan\n"), 0o644); err != nil {
+		return "", fmt.Errorf("workspace: write .gitignore: %w", err)
+	}
+
 	// Stage everything (add -A). go-git's Add per-path is what git CLI does
 	// under the hood; we walk the FileSet keys rather than the whole tree to
 	// avoid touching unrelated files in tests that pre-populate the clone.
@@ -180,6 +218,10 @@ func (m *Manager) WriteFiles(ctx context.Context, requestID int64, files codegen
 		if _, err := wt.Add(repoPath); err != nil {
 			return "", fmt.Errorf("workspace: add %s: %w", repoPath, err)
 		}
+	}
+	// Also stage the .gitignore so it's part of the commit.
+	if _, err := wt.Add(".gitignore"); err != nil {
+		return "", fmt.Errorf("workspace: add .gitignore: %w", err)
 	}
 
 	hash, err := wt.Commit(
@@ -217,7 +259,7 @@ func (m *Manager) CheckoutCommit(ctx context.Context, requestID int64, commitSHA
 	default:
 	}
 
-	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, "")
+	repoDir, err := m.ensureRepo(ctx, defaultWorkspaceName, m.remoteURLFor(ctx))
 	if err != nil {
 		return "", fmt.Errorf("workspace: ensure repo: %w", err)
 	}
@@ -424,18 +466,17 @@ func fetchRepo(ctx context.Context, repoDir, remoteURL string) error {
 	if err != nil {
 		return fmt.Errorf("open %s: %w", repoDir, err)
 	}
-	// (Re)create origin so the URL is always current.
-	if _, err := repo.CreateRemote(&config.RemoteConfig{
+	// (Re)create origin so the URL is always current. Best effort: if origin
+	// already exists (git.ErrRemoteExists) or creation fails for another
+	// reason, the plain Fetch below keeps working with the existing config.
+	_, _ = repo.CreateRemote(&config.RemoteConfig{
 		Name: "origin",
 		URLs: []string{remoteURL},
 		Fetch: []config.RefSpec{
 			config.RefSpec("+refs/heads/*:refs/heads/*"),
 			config.RefSpec("+refs/tags/*:refs/tags/*"),
 		},
-	}); err != nil && err != git.ErrRemoteExists {
-		// If origin exists, fall through to a plain Fetch — the existing
-		// config is fine for a re-fetch.
-	}
+	})
 	if err := repo.FetchContext(ctx, &git.FetchOptions{
 		RemoteName: "origin",
 		RefSpecs: []config.RefSpec{
@@ -470,7 +511,7 @@ func initBareWithInitialCommit(repoDir string) error {
 	if err != nil {
 		return fmt.Errorf("tempdir: %w", err)
 	}
-	defer os.RemoveAll(tmp) // best effort
+	defer func() { _ = os.RemoveAll(tmp) }() // best effort: temp dir only
 
 	tmpRepo, err := git.PlainInit(tmp, false)
 	if err != nil {

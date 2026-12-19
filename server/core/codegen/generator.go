@@ -22,9 +22,11 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"path"
 	"sort"
+	"strings"
 	"sync"
 	"text/template"
 
@@ -41,7 +43,32 @@ var templateFS embed.FS
 // funcMap is the shared template FuncMap. renderHCL is the only custom
 // function; it turns a Go value into HCL attribute syntax (see hcl.go).
 var funcMap = template.FuncMap{
-	"renderHCL": renderHCLValue,
+	"renderHCL":        renderHCLValue,
+	"joinRequiredCore": joinSpace, // ["~> 1.0", ">= 1.0.0"] → "~> 1.0 >= 1.0.0"
+	"joinConstraints":  joinSpace, // same helper, version constraints are space-joined
+	"tagSafe":          tagSafe,   // "layer:global" → "layer/global" (terramate tag charset: [a-z0-9._-/])
+}
+
+// tagSafe converts an internal tag like "layer:global" to terramate's valid
+// charset. Terramate tags only allow [a-z0-9._-/] — colons are rejected.
+// We use "/" as the key-value separator: "layer:global" → "layer/global".
+func tagSafe(tag string) string {
+	return strings.ReplaceAll(tag, ":", "/")
+}
+
+// joinSpace joins a []string with single spaces. Used by versions.tf.tmpl to
+// render version-constraint slices (e.g. ["1.280.0"] → "1.280.0"; ["~> 1.0",
+// ">= 1.0.0"] → "~> 1.0 >= 1.0.0"). Returns "" for nil/empty so the template's
+// {{if .Constraints}} guard still works.
+func joinSpace(parts []string) string {
+	out := ""
+	for i, p := range parts {
+		if i > 0 {
+			out += " "
+		}
+		out += p
+	}
+	return out
 }
 
 // tmplCache caches parsed templates by filename. Parsing is deterministic and
@@ -52,9 +79,16 @@ var tmplCache sync.Map // map[string]*template.Template
 // the state_backends table by the orchestrator (doc 09 §6, design D6) — codegen
 // never hardcodes a bucket name.
 type BackendConfig struct {
-	Kind   string // "s3" (MVP); future "oss", "gcs"
-	Bucket string // state_backends.bucket
-	Region string // state_backends.region
+	Kind      string // "s3" | "oss" | "cos" | "local"
+	Bucket    string // state_backends.bucket
+	Region    string // state_backends.region
+	Endpoint  string // state_backends.endpoint (MinIO/OSS custom endpoint)
+	LockTable string // state_backends.lock_table (DynamoDB / TableStore)
+	// Encrypt controls backend-side encryption. MUST be false for self-hosted
+	// S3 (MinIO): SSE without a configured KMS makes PutObject return 501
+	// NotImplemented — which only surfaces at apply time (state save), after
+	// the cloud resources are already created.
+	Encrypt bool // state_backends.encrypt
 }
 
 // DependencyRef is one cross-layer upstream dependency. Variables maps a
@@ -84,6 +118,10 @@ type CodegenInput struct {
 	Backend       BackendConfig           // remote state backend
 	Dependencies  []DependencyRef         // cross-layer upstream refs
 	ComponentName string                  // module block name, e.g. "rds" | "ecs"
+	// Region is the cloud region for the root provider block (e.g. "cn-hangzhou"
+	// for alicloud). Credentials are NEVER rendered — they come from env at
+	// runtime. Empty = no region in the provider block (env-driven).
+	Region string
 }
 
 // FileSet is the generator's output: repo-relative path → file content.
@@ -91,6 +129,58 @@ type CodegenInput struct {
 // codegen never touches the filesystem, which makes output trivially testable
 // via golden-file comparison.
 type FileSet map[string][]byte
+
+// secretPlaceholder is the fixed placeholder written into the provenance
+// snapshot (requests.resolved_params_json) for values of sensitive contract
+// variables (D51): the audit trail shows THAT a value was provided, never
+// WHAT it was.
+const secretPlaceholder = "<secret>"
+
+// maskSensitive returns a shallow copy of m in which the values of sensitive
+// contract variables are replaced by secretPlaceholder. The input map is not
+// mutated (the resolved_params_json builder still needs the raw inputs).
+// Only string-ish values matter, but any value type at a sensitive key is
+// masked — the key alone decides.
+func maskSensitive(m map[string]any, contract *registry.Contract) map[string]any {
+	sensitive := sensitiveNames(contract)
+	if m == nil || len(sensitive) == 0 {
+		return m
+	}
+	keys := make(map[string]struct{}, len(sensitive))
+	for _, n := range sensitive {
+		keys[n] = struct{}{}
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		if _, ok := keys[k]; ok {
+			out[k] = secretPlaceholder
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// provenanceSnapshot returns the auditable input layers of a codegen run
+// (D28: requests.resolved_params_json). It captures WHAT fed the generation —
+// the per-stage sources — without dumping the entire contract. Values of
+// sensitive contract variables are recorded as secretPlaceholder (D51).
+func (in CodegenInput) ProvenanceSnapshot() map[string]any {
+	deps := make([]map[string]string, 0, len(in.Dependencies))
+	for _, d := range in.Dependencies {
+		deps = append(deps, map[string]string{
+			"alias": d.Alias, "state_key": d.StateKey,
+		})
+	}
+	return map[string]any{
+		"component":    in.ComponentName,
+		"cardinality":  in.Cardinality,
+		"defaults":     maskSensitive(in.Defaults, in.Contract),
+		"form_values":  maskSensitive(in.FormValues, in.Contract),
+		"governance":   maskSensitive(in.Governance, in.Contract),
+		"dependencies": deps,
+	}
+}
 
 // Generator is the codegen entry point. It holds the PathGenerator (the only
 // collaborator) and is otherwise stateless and safe for concurrent use.
@@ -130,12 +220,22 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 	// It MUST NOT be injected into module args (would cause "Unsupported
 	// argument" in terraform plan for standard modules). Governance vars
 	// from caller (tags, etc.) are still applied.
-	resolved := resolveParams(in.Contract, in.Defaults, in.FormValues, in.Governance, in.Dependencies)
+	resolved := ResolveParams(in.Contract, in.Defaults, in.FormValues, in.Governance, in.Dependencies)
 
 	// Remove state_key from resolved if it leaked in (defensive — it shouldn't
 	// be there unless a module literally declares a variable named state_key,
 	// which is extremely rare and would be wrong for standard modules).
 	delete(resolved, "state_key")
+
+	// W12 P1-a: strip __upstream_* keys — they're internal stack-selection
+	// metadata (used by resolver for dependency resolution), NOT module args.
+	// Without this, main.tf renders `__upstream_vswitch_id = "..."` → terraform
+	// plan errors with "Unsupported argument".
+	for k := range resolved {
+		if strings.HasPrefix(k, "__upstream_") {
+			delete(resolved, k)
+		}
+	}
 
 	// P0-3 fix: for map cardinality, split resolved vars into per-instance
 	// (from Instances' keys, bound via each.value.X) and shared (rest of
@@ -164,6 +264,39 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		sharedVars = resolved
 	}
 
+	// Sensitive vars (D51). The contract's sensitive flag is the ONLY input:
+	// a sensitive variable never renders as a literal (user-filled value OR
+	// default), regardless of which pipeline stage supplied it. The module
+	// argument is rewired to var.<name> and the stack root module declares
+	// variable "<name>" (variables.tf).
+	sensitiveVars := sensitiveNames(in.Contract)
+
+	// Map cardinality + per-instance sensitive field is not supported (D51
+	// "不做"): for_each instances are per-instance differentiated, so a secret
+	// would have to differ per instance while TF_VAR_<name> (step 2 wiring)
+	// injects ONE value for the whole stack. Fail loudly, produce no files.
+	if in.Cardinality == "map" && len(in.Instances) > 0 && len(sensitiveVars) > 0 {
+		sensitive := make(map[string]struct{}, len(sensitiveVars))
+		for _, n := range sensitiveVars {
+			sensitive[n] = struct{}{}
+		}
+		for i, inst := range in.Instances {
+			for k := range inst {
+				if _, ok := sensitive[k]; ok {
+					return nil, fmt.Errorf(
+						"codegen: per-instance sensitive field %q (instance #%d) is not supported: "+
+							"sensitive variables must be stack-shared", k, i)
+				}
+			}
+		}
+	}
+
+	// Strip sensitive names from the literal-rendered set: the shared loop
+	// must not see them even when a value exists (defaults included).
+	for _, n := range sensitiveVars {
+		delete(sharedVars, n)
+	}
+
 	files := make(FileSet, 5)
 
 	// Stage 3 — render. Each file is added to the FileSet under
@@ -178,8 +311,24 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		"InstanceKey":       in.InstanceKey,
 		"PerInstanceFields": perInstanceFields,
 		"SharedVars":        sharedVars,
+		"SensitiveVars":     sensitiveVars,
 	}); err != nil {
 		return nil, fmt.Errorf("codegen: render main.tf: %w", err)
+	}
+
+	// versions.tf — auto-rendered from the module's required_providers (the
+	// "auto-adapt" the operator asked for). required_providers is extracted at
+	// registration via terraform-config-inspect and carried in Contract.Providers.
+	// The module itself MUST NOT ship versions.tf (would conflict). Credentials
+	// are NEVER rendered here — injected via env at runtime.
+	if in.Contract != nil && (len(in.Contract.Providers) > 0 || len(in.Contract.RequiredCore) > 0) {
+		if err := addFile(files, pr.RepoPath, "versions.tf", map[string]any{
+			"Providers":    in.Contract.Providers,
+			"RequiredCore": in.Contract.RequiredCore,
+			"Region":       in.Region,
+		}); err != nil {
+			return nil, fmt.Errorf("codegen: render versions.tf: %w", err)
+		}
 	}
 
 	if err := addFile(files, pr.RepoPath, "backend.tf", map[string]any{
@@ -195,6 +344,22 @@ func (g *Generator) Generate(ctx context.Context, in CodegenInput) (FileSet, err
 		"After":   afterPaths(in.Dependencies),
 	}); err != nil {
 		return nil, fmt.Errorf("codegen: render stack.tm.hcl: %w", err)
+	}
+
+	// variables.tf — root-module variable declarations for the contract's
+	// sensitive variables (D51 敏感变量只留声明). Rendered ONLY when at least
+	// one sensitive variable exists, so contracts without them keep the exact
+	// previous output (no empty-file git noise).
+	if len(sensitiveVars) > 0 {
+		decls, err := sensitiveVarDecls(in.Contract)
+		if err != nil {
+			return nil, fmt.Errorf("codegen: variables.tf: %w", err)
+		}
+		if err := addFile(files, pr.RepoPath, "variables.tf", map[string]any{
+			"Variables": decls,
+		}); err != nil {
+			return nil, fmt.Errorf("codegen: render variables.tf: %w", err)
+		}
 	}
 
 	// outputs.tf only when the contract declares outputs (design: avoid an
@@ -276,6 +441,85 @@ func getTemplate(filename string) (*template.Template, error) {
 	return tmpl, nil
 }
 
+// ErrSensitiveDefaultNotEmpty is returned when a contract flags a variable
+// sensitive AND gives it a non-empty default: that default is a secret (or a
+// placeholder for one) committed to the module repository, and the generated
+// files must not repeat it. The module has to drop the default.
+var ErrSensitiveDefaultNotEmpty = errors.New("sensitive variable declares a non-empty default")
+
+// sensitiveVarDecl is one root-variable declaration row for variables.tf.
+type sensitiveVarDecl struct {
+	Name     string
+	TypeExpr string
+	// DefaultExpr is the RENDERED HCL default. Only the empty string default
+	// ("") is ever carried, so an unfilled optional secret falls back to the
+	// module's own default. Empty = no default line (required-with-no-default
+	// must stay required).
+	DefaultExpr string
+}
+
+// sensitiveNames returns the sorted names of the contract variables flagged
+// sensitive. The contract flag is the sole criterion (D51); a nil contract
+// means no sensitive variables.
+func sensitiveNames(contract *registry.Contract) []string {
+	if contract == nil {
+		return nil
+	}
+	var out []string
+	for _, v := range contract.Variables {
+		if v.Sensitive {
+			out = append(out, v.Name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// sensitiveVarDecls builds the variables.tf rows for the contract's sensitive
+// variables. The type expression is the contract's declared Terraform type,
+// taken verbatim (it already is HCL type syntax — e.g. "string",
+// "map(string)"); an empty contract type falls back to string.
+//
+// Default rule: when the contract declares the empty string as the default,
+// the SAME default is carried into the root variable declaration so an
+// unfilled variable falls back to the module's own default instead of
+// hard-failing the plan. Any other default is refused with
+// ErrSensitiveDefaultNotEmpty — no value but "" is ever written for a
+// sensitive variable. A sensitive variable with NO contract default stays
+// default-less — a missing mandatory secret must fail loudly at plan time.
+// User-filled values are never rendered regardless (they live only in the
+// sealed form values).
+func sensitiveVarDecls(contract *registry.Contract) ([]sensitiveVarDecl, error) {
+	if contract == nil {
+		return nil, nil
+	}
+	var out []sensitiveVarDecl
+	for _, v := range contract.Variables {
+		if !v.Sensitive {
+			continue
+		}
+		typeExpr := strings.TrimSpace(v.Type)
+		if typeExpr == "" {
+			typeExpr = "string"
+		}
+		decl := sensitiveVarDecl{Name: v.Name, TypeExpr: typeExpr}
+		if v.Default != nil {
+			// Complex defaults (already nilled out by the extractor's
+			// scalarDefault rule) never reach here. Only the empty string is
+			// a legitimate default for a secret ("unset"); any other value is
+			// kept out of both the generated file and the error.
+			if s, ok := v.Default.(string); !ok || s != "" {
+				return nil, fmt.Errorf("%w: %s: remove the default from the module", ErrSensitiveDefaultNotEmpty, v.Name)
+			}
+			decl.DefaultExpr = `""`
+		}
+		out = append(out, decl)
+	}
+	// Contract slice order is preserved (D19: input slice order is stable and
+	// the contract comes from the DB as a JSON array).
+	return out, nil
+}
+
 // afterPaths derives the Terramate `after` list for stack.tm.hcl from the
 // cross-layer dependencies. MVP uses the upstream state_key's parent path as a
 // stable relative reference; the orchestrator may override by pre-building the
@@ -293,11 +537,20 @@ func afterPaths(deps []DependencyRef) []string {
 		if d.StateKey == "" {
 			continue
 		}
-		if _, dup := seen[d.StateKey]; dup {
+		// Lowercase for the after path — PathGenerator slugifies component
+		// names to lowercase, but RecordStack may store display-name casing
+		// ("VPC" from catalog display_name). Terramate directory matching is
+		// case-sensitive, so after must match the on-disk (slugified) path.
+		p := strings.ToLower(d.StateKey)
+		if _, dup := seen[p]; dup {
 			continue
 		}
-		seen[d.StateKey] = struct{}{}
-		out = append(out, d.StateKey)
+		seen[p] = struct{}{}
+		// Terramate resolves RELATIVE after-paths against the stack's OWN
+		// directory (run/order.go computePaths), not the repo root. A
+		// repo-root reference must be "/"-prefixed ("global/vpc-dev" would
+		// resolve to global/vswitch-dev/global/vpc-dev → invalid path).
+		out = append(out, "/"+p)
 	}
 	sort.Strings(out)
 	return out

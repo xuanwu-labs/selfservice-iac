@@ -32,6 +32,9 @@ func NewRouter(deps *Deps) *gin.Engine {
 		r.GET("/metrics", gin.WrapH(deps.MetricsHandler))
 	}
 
+	// NOTE: Admin endpoints were moved to AdminService Connect-RPC (see
+	// api/connect/admin.go + spec/22). No gin admin routes here.
+
 	return r
 }
 

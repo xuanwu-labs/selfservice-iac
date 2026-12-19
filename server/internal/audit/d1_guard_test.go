@@ -24,14 +24,10 @@ var forbiddenImportPrefixes = []string{
 // gap left by .golangci.yml depguard, which is non-enforcing when terramate
 // is not in go.mod (the typechecker silently drops the rule).
 //
-// The test uses go/parser (not go/build) so it has zero runtime dependencies
-// and runs in `go test -short` mode.
+// The test uses go/parser (not go/build) so it has zero runtime dependencies.
+// It also runs under `go test -short`: it is cheap (AST parse only) and
+// enforces a critical invariant, so it is never skipped in short mode.
 func TestNoTerramateImports(t *testing.T) {
-	if testing.Short() {
-		// Even in short mode, this test is cheap (AST parse only) and
-		// enforces a critical invariant, so we keep it running.
-	}
-
 	// Resolve the server module root: this test file lives at
 	// server/internal/audit/, so the module root is ../../.
 	// We use filepath.Rel to be robust against symlinks.

@@ -13,7 +13,7 @@
 
 | 目录 | 说明 | 状态 |
 |---|---|---|
-| [`server/`](server/) | Go 后端(HTTP API + `aether` CLI + migrate) | 🚧 脚手架阶段 |
+| [`server/`](server/) | Go 后端(HTTP API + `aether` CLI + migrate) | ✅ MVP 端到端可用 |
 | [`web/`](web/) | React 前端 | 📋 规划中 |
 | [`contracts/`](contracts/) | API 契约源(proto-first,前后端共享) | 📋 规划中 |
 | [`deploy/`](deploy/) | 部署清单(Dockerfile / k8s / compose) | 📋 规划中 |
@@ -34,6 +34,8 @@ make migrate-up     # 应用 DB 迁移
 ```
 
 详见 [`server/README.md`](server/README.md) 与 [`server/AGENTS.md`](server/AGENTS.md)。
+
+界面验收请阅读 [`docs/mvp-操作手册.md`](docs/mvp-操作手册.md)（平台内也有"使用手册"页）。
 
 ## 设计与架构
 

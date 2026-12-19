@@ -41,29 +41,15 @@ const (
 	// CatalogServiceGetCatalogItemProcedure is the fully-qualified name of the CatalogService's
 	// GetCatalogItem RPC.
 	CatalogServiceGetCatalogItemProcedure = "/aether.platform.v1.catalog.CatalogService/GetCatalogItem"
-	// CatalogServiceListModuleDependenciesProcedure is the fully-qualified name of the CatalogService's
-	// ListModuleDependencies RPC.
-	CatalogServiceListModuleDependenciesProcedure = "/aether.platform.v1.catalog.CatalogService/ListModuleDependencies"
-	// CatalogServiceListAvailableStacksProcedure is the fully-qualified name of the CatalogService's
-	// ListAvailableStacks RPC.
-	CatalogServiceListAvailableStacksProcedure = "/aether.platform.v1.catalog.CatalogService/ListAvailableStacks"
 	// CatalogAdminServicePublishCatalogItemProcedure is the fully-qualified name of the
 	// CatalogAdminService's PublishCatalogItem RPC.
 	CatalogAdminServicePublishCatalogItemProcedure = "/aether.platform.v1.catalog.CatalogAdminService/PublishCatalogItem"
-	// CatalogAdminServiceUpdateCatalogItemProcedure is the fully-qualified name of the
-	// CatalogAdminService's UpdateCatalogItem RPC.
-	CatalogAdminServiceUpdateCatalogItemProcedure = "/aether.platform.v1.catalog.CatalogAdminService/UpdateCatalogItem"
-	// CatalogAdminServiceDeprecateCatalogItemProcedure is the fully-qualified name of the
-	// CatalogAdminService's DeprecateCatalogItem RPC.
-	CatalogAdminServiceDeprecateCatalogItemProcedure = "/aether.platform.v1.catalog.CatalogAdminService/DeprecateCatalogItem"
 )
 
 // CatalogServiceClient is a client for the aether.platform.v1.catalog.CatalogService service.
 type CatalogServiceClient interface {
 	ListItems(context.Context, *connect.Request[catalog.ListItemsRequest]) (*connect.Response[catalog.ListItemsResponse], error)
 	GetCatalogItem(context.Context, *connect.Request[catalog.GetCatalogItemRequest]) (*connect.Response[catalog.GetCatalogItemResponse], error)
-	ListModuleDependencies(context.Context, *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error)
-	ListAvailableStacks(context.Context, *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the aether.platform.v1.catalog.CatalogService
@@ -89,27 +75,13 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("GetCatalogItem")),
 			connect.WithClientOptions(opts...),
 		),
-		listModuleDependencies: connect.NewClient[catalog.ListModuleDependenciesRequest, catalog.ListModuleDependenciesResponse](
-			httpClient,
-			baseURL+CatalogServiceListModuleDependenciesProcedure,
-			connect.WithSchema(catalogServiceMethods.ByName("ListModuleDependencies")),
-			connect.WithClientOptions(opts...),
-		),
-		listAvailableStacks: connect.NewClient[catalog.ListAvailableStacksRequest, catalog.ListAvailableStacksResponse](
-			httpClient,
-			baseURL+CatalogServiceListAvailableStacksProcedure,
-			connect.WithSchema(catalogServiceMethods.ByName("ListAvailableStacks")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	listItems              *connect.Client[catalog.ListItemsRequest, catalog.ListItemsResponse]
-	getCatalogItem         *connect.Client[catalog.GetCatalogItemRequest, catalog.GetCatalogItemResponse]
-	listModuleDependencies *connect.Client[catalog.ListModuleDependenciesRequest, catalog.ListModuleDependenciesResponse]
-	listAvailableStacks    *connect.Client[catalog.ListAvailableStacksRequest, catalog.ListAvailableStacksResponse]
+	listItems      *connect.Client[catalog.ListItemsRequest, catalog.ListItemsResponse]
+	getCatalogItem *connect.Client[catalog.GetCatalogItemRequest, catalog.GetCatalogItemResponse]
 }
 
 // ListItems calls aether.platform.v1.catalog.CatalogService.ListItems.
@@ -122,23 +94,11 @@ func (c *catalogServiceClient) GetCatalogItem(ctx context.Context, req *connect.
 	return c.getCatalogItem.CallUnary(ctx, req)
 }
 
-// ListModuleDependencies calls aether.platform.v1.catalog.CatalogService.ListModuleDependencies.
-func (c *catalogServiceClient) ListModuleDependencies(ctx context.Context, req *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error) {
-	return c.listModuleDependencies.CallUnary(ctx, req)
-}
-
-// ListAvailableStacks calls aether.platform.v1.catalog.CatalogService.ListAvailableStacks.
-func (c *catalogServiceClient) ListAvailableStacks(ctx context.Context, req *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error) {
-	return c.listAvailableStacks.CallUnary(ctx, req)
-}
-
 // CatalogServiceHandler is an implementation of the aether.platform.v1.catalog.CatalogService
 // service.
 type CatalogServiceHandler interface {
 	ListItems(context.Context, *connect.Request[catalog.ListItemsRequest]) (*connect.Response[catalog.ListItemsResponse], error)
 	GetCatalogItem(context.Context, *connect.Request[catalog.GetCatalogItemRequest]) (*connect.Response[catalog.GetCatalogItemResponse], error)
-	ListModuleDependencies(context.Context, *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error)
-	ListAvailableStacks(context.Context, *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -160,28 +120,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("GetCatalogItem")),
 		connect.WithHandlerOptions(opts...),
 	)
-	catalogServiceListModuleDependenciesHandler := connect.NewUnaryHandler(
-		CatalogServiceListModuleDependenciesProcedure,
-		svc.ListModuleDependencies,
-		connect.WithSchema(catalogServiceMethods.ByName("ListModuleDependencies")),
-		connect.WithHandlerOptions(opts...),
-	)
-	catalogServiceListAvailableStacksHandler := connect.NewUnaryHandler(
-		CatalogServiceListAvailableStacksProcedure,
-		svc.ListAvailableStacks,
-		connect.WithSchema(catalogServiceMethods.ByName("ListAvailableStacks")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/aether.platform.v1.catalog.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceListItemsProcedure:
 			catalogServiceListItemsHandler.ServeHTTP(w, r)
 		case CatalogServiceGetCatalogItemProcedure:
 			catalogServiceGetCatalogItemHandler.ServeHTTP(w, r)
-		case CatalogServiceListModuleDependenciesProcedure:
-			catalogServiceListModuleDependenciesHandler.ServeHTTP(w, r)
-		case CatalogServiceListAvailableStacksProcedure:
-			catalogServiceListAvailableStacksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -199,20 +143,10 @@ func (UnimplementedCatalogServiceHandler) GetCatalogItem(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogService.GetCatalogItem is not implemented"))
 }
 
-func (UnimplementedCatalogServiceHandler) ListModuleDependencies(context.Context, *connect.Request[catalog.ListModuleDependenciesRequest]) (*connect.Response[catalog.ListModuleDependenciesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogService.ListModuleDependencies is not implemented"))
-}
-
-func (UnimplementedCatalogServiceHandler) ListAvailableStacks(context.Context, *connect.Request[catalog.ListAvailableStacksRequest]) (*connect.Response[catalog.ListAvailableStacksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogService.ListAvailableStacks is not implemented"))
-}
-
 // CatalogAdminServiceClient is a client for the aether.platform.v1.catalog.CatalogAdminService
 // service.
 type CatalogAdminServiceClient interface {
 	PublishCatalogItem(context.Context, *connect.Request[catalog.PublishCatalogItemRequest]) (*connect.Response[catalog.PublishCatalogItemResponse], error)
-	UpdateCatalogItem(context.Context, *connect.Request[catalog.UpdateCatalogItemRequest]) (*connect.Response[catalog.UpdateCatalogItemResponse], error)
-	DeprecateCatalogItem(context.Context, *connect.Request[catalog.DeprecateCatalogItemRequest]) (*connect.Response[catalog.DeprecateCatalogItemResponse], error)
 }
 
 // NewCatalogAdminServiceClient constructs a client for the
@@ -233,26 +167,12 @@ func NewCatalogAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(catalogAdminServiceMethods.ByName("PublishCatalogItem")),
 			connect.WithClientOptions(opts...),
 		),
-		updateCatalogItem: connect.NewClient[catalog.UpdateCatalogItemRequest, catalog.UpdateCatalogItemResponse](
-			httpClient,
-			baseURL+CatalogAdminServiceUpdateCatalogItemProcedure,
-			connect.WithSchema(catalogAdminServiceMethods.ByName("UpdateCatalogItem")),
-			connect.WithClientOptions(opts...),
-		),
-		deprecateCatalogItem: connect.NewClient[catalog.DeprecateCatalogItemRequest, catalog.DeprecateCatalogItemResponse](
-			httpClient,
-			baseURL+CatalogAdminServiceDeprecateCatalogItemProcedure,
-			connect.WithSchema(catalogAdminServiceMethods.ByName("DeprecateCatalogItem")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // catalogAdminServiceClient implements CatalogAdminServiceClient.
 type catalogAdminServiceClient struct {
-	publishCatalogItem   *connect.Client[catalog.PublishCatalogItemRequest, catalog.PublishCatalogItemResponse]
-	updateCatalogItem    *connect.Client[catalog.UpdateCatalogItemRequest, catalog.UpdateCatalogItemResponse]
-	deprecateCatalogItem *connect.Client[catalog.DeprecateCatalogItemRequest, catalog.DeprecateCatalogItemResponse]
+	publishCatalogItem *connect.Client[catalog.PublishCatalogItemRequest, catalog.PublishCatalogItemResponse]
 }
 
 // PublishCatalogItem calls aether.platform.v1.catalog.CatalogAdminService.PublishCatalogItem.
@@ -260,22 +180,10 @@ func (c *catalogAdminServiceClient) PublishCatalogItem(ctx context.Context, req 
 	return c.publishCatalogItem.CallUnary(ctx, req)
 }
 
-// UpdateCatalogItem calls aether.platform.v1.catalog.CatalogAdminService.UpdateCatalogItem.
-func (c *catalogAdminServiceClient) UpdateCatalogItem(ctx context.Context, req *connect.Request[catalog.UpdateCatalogItemRequest]) (*connect.Response[catalog.UpdateCatalogItemResponse], error) {
-	return c.updateCatalogItem.CallUnary(ctx, req)
-}
-
-// DeprecateCatalogItem calls aether.platform.v1.catalog.CatalogAdminService.DeprecateCatalogItem.
-func (c *catalogAdminServiceClient) DeprecateCatalogItem(ctx context.Context, req *connect.Request[catalog.DeprecateCatalogItemRequest]) (*connect.Response[catalog.DeprecateCatalogItemResponse], error) {
-	return c.deprecateCatalogItem.CallUnary(ctx, req)
-}
-
 // CatalogAdminServiceHandler is an implementation of the
 // aether.platform.v1.catalog.CatalogAdminService service.
 type CatalogAdminServiceHandler interface {
 	PublishCatalogItem(context.Context, *connect.Request[catalog.PublishCatalogItemRequest]) (*connect.Response[catalog.PublishCatalogItemResponse], error)
-	UpdateCatalogItem(context.Context, *connect.Request[catalog.UpdateCatalogItemRequest]) (*connect.Response[catalog.UpdateCatalogItemResponse], error)
-	DeprecateCatalogItem(context.Context, *connect.Request[catalog.DeprecateCatalogItemRequest]) (*connect.Response[catalog.DeprecateCatalogItemResponse], error)
 }
 
 // NewCatalogAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -291,26 +199,10 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 		connect.WithSchema(catalogAdminServiceMethods.ByName("PublishCatalogItem")),
 		connect.WithHandlerOptions(opts...),
 	)
-	catalogAdminServiceUpdateCatalogItemHandler := connect.NewUnaryHandler(
-		CatalogAdminServiceUpdateCatalogItemProcedure,
-		svc.UpdateCatalogItem,
-		connect.WithSchema(catalogAdminServiceMethods.ByName("UpdateCatalogItem")),
-		connect.WithHandlerOptions(opts...),
-	)
-	catalogAdminServiceDeprecateCatalogItemHandler := connect.NewUnaryHandler(
-		CatalogAdminServiceDeprecateCatalogItemProcedure,
-		svc.DeprecateCatalogItem,
-		connect.WithSchema(catalogAdminServiceMethods.ByName("DeprecateCatalogItem")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/aether.platform.v1.catalog.CatalogAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogAdminServicePublishCatalogItemProcedure:
 			catalogAdminServicePublishCatalogItemHandler.ServeHTTP(w, r)
-		case CatalogAdminServiceUpdateCatalogItemProcedure:
-			catalogAdminServiceUpdateCatalogItemHandler.ServeHTTP(w, r)
-		case CatalogAdminServiceDeprecateCatalogItemProcedure:
-			catalogAdminServiceDeprecateCatalogItemHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -322,12 +214,4 @@ type UnimplementedCatalogAdminServiceHandler struct{}
 
 func (UnimplementedCatalogAdminServiceHandler) PublishCatalogItem(context.Context, *connect.Request[catalog.PublishCatalogItemRequest]) (*connect.Response[catalog.PublishCatalogItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogAdminService.PublishCatalogItem is not implemented"))
-}
-
-func (UnimplementedCatalogAdminServiceHandler) UpdateCatalogItem(context.Context, *connect.Request[catalog.UpdateCatalogItemRequest]) (*connect.Response[catalog.UpdateCatalogItemResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogAdminService.UpdateCatalogItem is not implemented"))
-}
-
-func (UnimplementedCatalogAdminServiceHandler) DeprecateCatalogItem(context.Context, *connect.Request[catalog.DeprecateCatalogItemRequest]) (*connect.Response[catalog.DeprecateCatalogItemResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.catalog.CatalogAdminService.DeprecateCatalogItem is not implemented"))
 }

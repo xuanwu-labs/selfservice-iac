@@ -53,6 +53,7 @@ server/
 ├── data/                            # 数据访问层(pgxpool provider + repo/ + dbset/ + query_wrapper)
 ├── internal/                        # 只装私有基建(config/otel/model/proto/cli/cmdutil/...)
 ├── pkg/db/{queries,generated}/      # sqlc 输入输出(可复用数据层)
+├── tools/                           # 钉住版本的代码生成命令(独立 Go 模块,现为 wire)
 └── cmd/migrate/migrations/          # goose 迁移(embed)
 ```
 
@@ -69,8 +70,10 @@ server/
 
 ## 依赖注入（wire）
 
-各层用 `wire.NewSet(...)` 定义 ProviderSet。`cmd/*/wire.go` 用 `//go:build wireinject` 触发 `wire gen`。
+各层用 `wire.NewSet(...)` 定义 ProviderSet。`cmd/*/wire.go` 是装配根（composition root，`//go:build wireinject`）：普通构造器登记在各层 ProviderSet 里，wire 按类型表达不了的装配（config 取值的字符串参数、setter 挂载的协作方、事件总线的 handler 注册、一个具体类型实现多个接口的 bind）以命名 provider 函数写在装配根里，`wire gen` 据此生成 `wire_gen.go`（生成物入库，不手改）。
 
+- **wire CLI 免安装**：版本钉在 `tools/`（独立 Go 模块，含 go.mod/go.sum）。`make wire-gen` 每次从 `tools/` 构建到 `bin/`（gitignored）再执行生成，新机器克隆即可用，不需要全局 `go install`。
+- **改装配必重跑生成**：动过装配根 provider 或 ProviderSet 后重跑 `make wire-gen`；`cmd/server/wire_gen_guard_test.go` 守护 setter 装配在生成后不丢失（`wire_gen.go` 不进 lint，靠这个测试兜底）。
 - **DI 用于启动期装配**:server 的依赖图(config→data→core→api→connect→server)在启动时全部已知,用 wire 编译期检查 + 无反射装配。
 - **不加空 ProviderSet**:如果包当前无 provider 可注入(auth/httpclient 等待 config 字段就绪),不要加空 `wire.NewSet()`——空集是仪式主义,等真正有依赖时再加。
 
@@ -107,9 +110,7 @@ server/
 
 **为什么没有 InternalServer proto**:内部操作(codegen/executor/CMDB ingest/drift scan)是同一 Go 进程内的**函数调用**(D39 直接调用原则),不暴露 Connect-RPC。
 
-**Admin 权限拦截**:Connect 拦截器按 service 名前缀校验 admin 角色:
-- `ModuleRegistryService.*` → 需要 admin 角色
-- `CatalogAdminService.*` → 需要 admin 角色
+**Admin 权限拦截(MVP 现状:未启用)**:设计上 Connect 拦截器按 service 名前缀校验 admin 角色(`ModuleRegistryService.*`、`CatalogAdminService.*`、`AdminService.*`),但 MVP 没有实现:`internal/middleware.ConnectRBAC` 目前直接放行,身份取自请求头 `X-Aether-User`(由调用方自报,没有 OIDC 登录),`internal/auth.EvaluateRBAC` 没有调用方。因此管理类接口目前**没有角色校验**,服务只能部署在可信网络内。启用真正的校验属于 Phase 2(见 `openspec/changes/mvp-close-out/proposal.md` 的"不做"项)。
 
 **判断标准**:
 - 终端用户调的 → Server
@@ -172,12 +173,12 @@ config.yaml                   ← 非敏感默认值(端口, 日志级别, OTel 
 ## 远程 Docker 测试环境操作流程
 
 测试依赖 testcontainers-go 启动 PG 容器，需要 Docker daemon。本地无 Docker 时，
-通过远程 Docker daemon（socat TCP proxy）运行。远程主机：`192.168.31.33`（CentOS 7）。
+通过远程 Docker daemon（socat TCP proxy）运行。远程主机：`<远程主机地址>`（CentOS 7）。
 
 ### 架构
 
 ```
-本机 (Windows)                          远程主机 192.168.31.33 (CentOS 7)
+本机 (Windows)                          远程主机 <远程主机地址> (CentOS 7)
 ┌─────────────────┐                    ┌──────────────────────────────────┐
 │ go test         │  DOCKER_HOST ──→   │ socat proxy (容器)               │
 │ testcontainers  │  tcp:23750         │   0.0.0.0:23750 → /var/run/      │
@@ -196,7 +197,7 @@ config.yaml                   ← 非敏感默认值(端口, 日志级别, OTel 
 
 ```bash
 # 远程 Docker daemon 的 socat TCP proxy 地址
-export DOCKER_HOST=tcp://192.168.31.33:23750
+export DOCKER_HOST=tcp://<远程主机地址>:23750
 # 远程 Docker 无法拉取 ryuk 镜像时必须禁用（ryuk 是 testcontainers 的清理 sidecar）
 export TESTCONTAINERS_RYUK_DISABLED=true
 ```
@@ -211,7 +212,7 @@ cp server/.env.example server/.env  # 然后按需修改
 通过 SSH 连到远程主机后执行：
 
 ```bash
-ssh root@192.168.31.33
+ssh root@<远程主机地址>
 
 # 1. 确保 Docker 服务运行
 sudo systemctl start docker
@@ -228,7 +229,7 @@ docker run -d --name aether-postgres --restart unless-stopped \
   -p 5433:5432 \
   --security-opt seccomp=unconfined \
   -e POSTGRES_USER=aether \
-  -e POSTGRES_PASSWORD=aether_dev_2026 \
+  -e POSTGRES_PASSWORD=<口令> \
   -e POSTGRES_DB=aether_dev \
   postgres:16-alpine
 ```
@@ -241,11 +242,11 @@ docker run -d --name aether-postgres --restart unless-stopped \
 
 ```bash
 # 从本机检查 Docker proxy 可达
-curl -s http://192.168.31.33:23750/_ping  # 应返回 OK
+curl -s http://<远程主机地址>:23750/_ping  # 应返回 OK
 
 # 从本机检查 dev PG 可达
 # (无 psql 时用 Go 的 /dev/tcp 探测)
-timeout 2 bash -c "echo > /dev/tcp/192.168.31.33/5433" && echo "PG OPEN" || echo "PG CLOSED"
+timeout 2 bash -c "echo > /dev/tcp/<远程主机地址>/5433" && echo "PG OPEN" || echo "PG CLOSED"
 ```
 
 ### 跑测试
@@ -275,7 +276,7 @@ go test -v -count=1 -timeout=180s ./cmd/migrate/...
 
 ```bash
 # 1. SSH 到远程主机检查
-ssh root@192.168.31.33
+ssh root@<远程主机地址>
 
 # 2. 检查 Docker 服务
 systemctl is-active docker  # 应为 active
@@ -291,7 +292,7 @@ docker run -d --name docker-api-proxy --restart unless-stopped \
 
 docker run -d --name aether-postgres --restart unless-stopped \
   -p 5433:5432 --security-opt seccomp=unconfined \
-  -e POSTGRES_USER=aether -e POSTGRES_PASSWORD=aether_dev_2026 \
+  -e POSTGRES_USER=aether -e POSTGRES_PASSWORD=<口令> \
   -e POSTGRES_DB=aether_dev postgres:16-alpine
 ```
 
@@ -299,7 +300,7 @@ docker run -d --name aether-postgres --restart unless-stopped \
 
 测试容器积累占满了远程主机磁盘：
 ```bash
-ssh root@192.168.31.33 "docker container prune -f && docker image prune -f"
+ssh root@<远程主机地址> "docker container prune -f && docker image prune -f"
 ```
 
 **症状：testcontainers 报 ryuk 超时**
@@ -309,11 +310,11 @@ ssh root@192.168.31.33 "docker container prune -f && docker image prune -f"
 ### 注意事项
 
 1. **不要误删 socat proxy 容器**：清理测试容器时**只删 postgres 测试容器**，不删
-   `docker-api-proxy` 和 `aether-postgres`。testcontainers 创建的容器名含 `testdb_` 前缀，
-   可据此区分。
+   `docker-api-proxy` 和 `aether-postgres`。testcontainers 创建的容器名是随机的，没有固定
+   前缀；按镜像区分：镜像是 `postgres:16-alpine` 而名字不是 `aether-postgres` 的就是测试容器。
 2. **磁盘空间**：远程主机磁盘有限（CentOS 7 虚拟机），testcontainers 每次测试创建
-   临时 PG 容器，正常会自动销毁。如果 ryuk 被禁用（`RYUK_DISABLED=true`），临时容器
-   不会自动清理——定期手动 prune。
+   临时 PG 容器。`pkg/db/testdb.go` 让每个测试进程的容器在 15 分钟后自行退出并删除
+   （ryuk 在远程 Docker 上被禁用，靠不了它回收）；仍建议定期检查有没有残留。
 3. **CentOS 7 seccomp**：PG 16 的 initdb 用了 CentOS 7 默认 seccomp 拒绝的 syscall。
    `testdb.go` 的 `startContainer()` 已设 `seccomp=unconfined`（针对 testcontainers
    创建的 PG）；dev PG 容器也需手动加 `--security-opt seccomp=unconfined`。
@@ -327,11 +328,11 @@ ssh root@192.168.31.33 "docker container prune -f && docker image prune -f"
 1. **写 proto**: `contracts/platform/v1/request.proto`
 2. **生成代码**: `cd contracts && buf generate`
 3. **写 handler**: `api/connect/request.go` — 实现 `RequestServiceHandler` 接口
-4. **注册到 ProviderSet**: `api/connect/provider.go` 加 `NewRequestHandler`
+4. **注册到 ProviderSet**: `api/connect/provider.go` 加 `NewRequestHandler`。例外：构造之后还要用 setter 挂协作方的 handler（如 `LifecycleHandler` 的销毁协作者与密封盒）不进 ProviderSet，在装配根 `cmd/server/wire.go` 写一个 provider 函数来构造它（见 `provideLifecycleHandler`），并在 `api/connect/provider_test.go` 的 `rootWiredHandlers` 登记这个例外
 5. **注册到 mux**: `internal/server/connect.go` 的 `ProvideServerConfig` 加 `NewRequestServiceHandler` 调用 + `WithConnectHandler`
 6. **重新生成 wire**: `make wire-gen`
 
-不需要改 `internal/server/server.go` 或 `cmd/server/wire.go` — Option 模式自动处理。
+`internal/server/server.go` 不需要改；`cmd/server/wire.go` 只在第 4 步的例外情况下才改 — 其余情况 Option 模式自动处理。
 
 ## 优雅关闭
 
@@ -350,5 +351,5 @@ make test           # 运行测试（含 race detector）
 make lint           # golangci-lint
 make migrate-up     # 应用 DB 迁移
 make sqlc-gen       # 生成 sqlc 代码
-make wire-gen       # 生成 wire 装配代码
+make wire-gen       # 生成 wire 装配代码（wire 钉在 tools/，自动构建到 bin/，无需安装）
 ```

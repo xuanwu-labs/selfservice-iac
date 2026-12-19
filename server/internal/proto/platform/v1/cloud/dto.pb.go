@@ -23,12 +23,15 @@ const (
 )
 
 type CloudAccount struct {
-	state         protoimpl.MessageState    `protogen:"open.v1"`
-	Id            string                    `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Provider      common.CloudProvider      `protobuf:"varint,2,opt,name=provider,proto3,enum=aether.platform.v1.common.CloudProvider" json:"provider,omitempty"`
-	Name          string                    `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Status        common.CloudAccountStatus `protobuf:"varint,4,opt,name=status,proto3,enum=aether.platform.v1.common.CloudAccountStatus" json:"status,omitempty"`
-	Regions       []string                  `protobuf:"bytes,5,rep,name=regions,proto3" json:"regions,omitempty"`
+	state    protoimpl.MessageState    `protogen:"open.v1"`
+	Id       string                    `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Provider common.CloudProvider      `protobuf:"varint,2,opt,name=provider,proto3,enum=aether.platform.v1.common.CloudProvider" json:"provider,omitempty"`
+	Name     string                    `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Status   common.CloudAccountStatus `protobuf:"varint,4,opt,name=status,proto3,enum=aether.platform.v1.common.CloudAccountStatus" json:"status,omitempty"`
+	Regions  []string                  `protobuf:"bytes,5,rep,name=regions,proto3" json:"regions,omitempty"`
+	// account_id (W30): the cloud-side account UID — surfaces in labels so
+	// same-named accounts stay distinguishable (agent-found C4).
+	AccountId     string `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -98,9 +101,20 @@ func (x *CloudAccount) GetRegions() []string {
 	return nil
 }
 
+func (x *CloudAccount) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
 type ListRequestableCloudAccountsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Pagination    *common.PageRequest    `protobuf:"bytes,1,opt,name=pagination,proto3" json:"pagination,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Pagination *common.PageRequest    `protobuf:"bytes,1,opt,name=pagination,proto3" json:"pagination,omitempty"`
+	// team_id (W26): entitlements are granted per team (team_cloud_grants);
+	// the request form passes the selected team so the dropdown shows only
+	// accounts THAT team may actually request in (D23 governance).
+	TeamId        string `protobuf:"bytes,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -140,6 +154,13 @@ func (x *ListRequestableCloudAccountsRequest) GetPagination() *common.PageReques
 		return x.Pagination
 	}
 	return nil
+}
+
+func (x *ListRequestableCloudAccountsRequest) GetTeamId() string {
+	if x != nil {
+		return x.TeamId
+	}
+	return ""
 }
 
 type ListRequestableCloudAccountsResponse struct {
@@ -198,17 +219,20 @@ var File_platform_v1_cloud_dto_proto protoreflect.FileDescriptor
 
 const file_platform_v1_cloud_dto_proto_rawDesc = "" +
 	"\n" +
-	"\x1bplatform/v1/cloud/dto.proto\x12\x18aether.platform.v1.cloud\x1a\x1cplatform/v1/common/dto.proto\x1a\x1dplatform/v1/common/enum.proto\"\xd9\x01\n" +
+	"\x1bplatform/v1/cloud/dto.proto\x12\x18aether.platform.v1.cloud\x1a\x1cplatform/v1/common/dto.proto\x1a\x1dplatform/v1/common/enum.proto\"\xf8\x01\n" +
 	"\fCloudAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12D\n" +
 	"\bprovider\x18\x02 \x01(\x0e2(.aether.platform.v1.common.CloudProviderR\bprovider\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12E\n" +
 	"\x06status\x18\x04 \x01(\x0e2-.aether.platform.v1.common.CloudAccountStatusR\x06status\x12\x18\n" +
-	"\aregions\x18\x05 \x03(\tR\aregions\"m\n" +
+	"\aregions\x18\x05 \x03(\tR\aregions\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\"\x86\x01\n" +
 	"#ListRequestableCloudAccountsRequest\x12F\n" +
 	"\n" +
 	"pagination\x18\x01 \x01(\v2&.aether.platform.v1.common.PageRequestR\n" +
-	"pagination\"\xb3\x01\n" +
+	"pagination\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\tR\x06teamId\"\xb3\x01\n" +
 	"$ListRequestableCloudAccountsResponse\x12B\n" +
 	"\baccounts\x18\x01 \x03(\v2&.aether.platform.v1.cloud.CloudAccountR\baccounts\x12G\n" +
 	"\n" +

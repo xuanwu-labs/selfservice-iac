@@ -1,0 +1,24 @@
+{{- /* variables.tf.tmpl — root-module declarations for SENSITIVE contract
+   variables (D51 敏感变量只留声明). The module call rewires each sensitive
+   argument to var.<name>; this file declares the matching root variable so
+   the stack stays directly `terraform plan`-able while the value itself is
+   injected at runtime via TF_VAR_<name> (runner). Only the declaration
+   lands in git — never the user's filled value.
+
+   When the CONTRACT declares a scalar default for the variable (e.g. ECS
+   password = ""), the same default is carried so an unfilled variable falls
+   back to the module's own default instead of hard-failing the plan with
+   "No value for required variable". Required-with-no-default variables stay
+   default-less: a missing mandatory secret must fail loudly at plan time.
+*/ -}}
+{{range $i, $v := .Variables}}{{if $i}}
+{{end}}{{if $v.DefaultExpr}}variable "{{$v.Name}}" {
+  type      = {{$v.TypeExpr}}
+  default   = {{$v.DefaultExpr}}
+  sensitive = true
+}
+{{else}}variable "{{$v.Name}}" {
+  type      = {{$v.TypeExpr}}
+  sensitive = true
+}
+{{end}}{{end -}}

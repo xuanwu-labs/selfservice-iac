@@ -22,7 +22,7 @@ VALUES (
     $6, $7, $8, $9, $10, $11, $12, $13,
     $14, $15, $16, $17, $18, $19
 )
-RETURNING id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at
+RETURNING id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at
 `
 
 type CreateStackParams struct {
@@ -89,6 +89,10 @@ func (q *Queries) CreateStack(ctx context.Context, arg CreateStackParams) (Stack
 		&i.PinnedCommit,
 		&i.MigrationStatus,
 		&i.SunsetDeadline,
+		&i.OutputsJson,
+		&i.ResourcesJson,
+		&i.InventoryCapturedAt,
+		&i.LastRequestID,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -98,7 +102,7 @@ func (q *Queries) CreateStack(ctx context.Context, arg CreateStackParams) (Stack
 
 const getStack = `-- name: GetStack :one
 
-SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at FROM stacks
+SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at FROM stacks
 WHERE id = $1
 `
 
@@ -126,6 +130,10 @@ func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
 		&i.PinnedCommit,
 		&i.MigrationStatus,
 		&i.SunsetDeadline,
+		&i.OutputsJson,
+		&i.ResourcesJson,
+		&i.InventoryCapturedAt,
+		&i.LastRequestID,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -134,7 +142,7 @@ func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
 }
 
 const getStackByRepoPath = `-- name: GetStackByRepoPath :one
-SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at FROM stacks
+SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at FROM stacks
 WHERE repo_path = $1
 `
 
@@ -160,6 +168,10 @@ func (q *Queries) GetStackByRepoPath(ctx context.Context, repoPath string) (Stac
 		&i.PinnedCommit,
 		&i.MigrationStatus,
 		&i.SunsetDeadline,
+		&i.OutputsJson,
+		&i.ResourcesJson,
+		&i.InventoryCapturedAt,
+		&i.LastRequestID,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -168,7 +180,7 @@ func (q *Queries) GetStackByRepoPath(ctx context.Context, repoPath string) (Stac
 }
 
 const listStacks = `-- name: ListStacks :many
-SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at FROM stacks
+SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at FROM stacks
 ORDER BY created_at DESC
 `
 
@@ -200,6 +212,10 @@ func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
 			&i.PinnedCommit,
 			&i.MigrationStatus,
 			&i.SunsetDeadline,
+			&i.OutputsJson,
+			&i.ResourcesJson,
+			&i.InventoryCapturedAt,
+			&i.LastRequestID,
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -215,7 +231,7 @@ func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
 }
 
 const listStacksByEnv = `-- name: ListStacksByEnv :many
-SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at FROM stacks
+SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at FROM stacks
 WHERE env = $1
 ORDER BY created_at DESC
 `
@@ -248,6 +264,10 @@ func (q *Queries) ListStacksByEnv(ctx context.Context, env string) ([]Stack, err
 			&i.PinnedCommit,
 			&i.MigrationStatus,
 			&i.SunsetDeadline,
+			&i.OutputsJson,
+			&i.ResourcesJson,
+			&i.InventoryCapturedAt,
+			&i.LastRequestID,
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -263,7 +283,7 @@ func (q *Queries) ListStacksByEnv(ctx context.Context, env string) ([]Stack, err
 }
 
 const listStacksByLayer = `-- name: ListStacksByLayer :many
-SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at FROM stacks
+SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at FROM stacks
 WHERE layer = $1
 ORDER BY created_at DESC
 `
@@ -296,6 +316,10 @@ func (q *Queries) ListStacksByLayer(ctx context.Context, layer string) ([]Stack,
 			&i.PinnedCommit,
 			&i.MigrationStatus,
 			&i.SunsetDeadline,
+			&i.OutputsJson,
+			&i.ResourcesJson,
+			&i.InventoryCapturedAt,
+			&i.LastRequestID,
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -311,7 +335,7 @@ func (q *Queries) ListStacksByLayer(ctx context.Context, layer string) ([]Stack,
 }
 
 const listStacksBySpace = `-- name: ListStacksBySpace :many
-SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at FROM stacks
+SELECT id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at FROM stacks
 WHERE space_id = $1
 ORDER BY created_at DESC
 `
@@ -344,6 +368,10 @@ func (q *Queries) ListStacksBySpace(ctx context.Context, spaceID *int64) ([]Stac
 			&i.PinnedCommit,
 			&i.MigrationStatus,
 			&i.SunsetDeadline,
+			&i.OutputsJson,
+			&i.ResourcesJson,
+			&i.InventoryCapturedAt,
+			&i.LastRequestID,
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -372,7 +400,7 @@ SET
     version = $10,
     updated_at = now()
 WHERE id = $1
-RETURNING id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, version, created_at, updated_at
+RETURNING id, space_id, catalog_item_id, layer_logical_id, layer_rule_set_version_id, owner_team_id, layer, component, env, tenant_id, stack_id, repo_path, state_key, terramate_tags_json, state_backend_id, pinned_commit, migration_status, sunset_deadline, outputs_json, resources_json, inventory_captured_at, last_request_id, version, created_at, updated_at
 `
 
 type UpdateStackParams struct {
@@ -421,6 +449,10 @@ func (q *Queries) UpdateStack(ctx context.Context, arg UpdateStackParams) (Stack
 		&i.PinnedCommit,
 		&i.MigrationStatus,
 		&i.SunsetDeadline,
+		&i.OutputsJson,
+		&i.ResourcesJson,
+		&i.InventoryCapturedAt,
+		&i.LastRequestID,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,

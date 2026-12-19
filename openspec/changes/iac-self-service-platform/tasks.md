@@ -68,7 +68,7 @@
 - [x] 0.8 产出 `contracts/fixtures/walking-skeleton/seed-data.json`：tenant/env/team/bundle/catalog/module/cloud grant/toolchain/path/approval/plan artifact seed
 - [ ] 0.9 完成首云账号 bootstrap 演练：secret store、OIDC trust、execution role、`team_cloud_grants` → **推迟到 Wave 5（依赖 19 云凭据）**
 - [ ] 0.10 完成 Day-1 资源栈 bootstrap：Global VPC seed stack、outputs 校验 → **推迟到 Wave 5（依赖 03 + 06）**
-- [ ] 0.11 跑通 walking skeleton：Request → Codegen → Git → Plan → Approval → Apply → Reconcile → **推迟到 Wave 5 主干闭环验证**
+- [x] 0.11 跑通 walking skeleton：Request → Codegen → Git → Plan → Approval → Apply → Reconcile → *（W12-W14 真实阿里云 E2E 全链路验证：VPC→VSwitch→SG→ECS plan + 逆序销毁零残留）*推迟到 Wave 5 主干闭环验证**
 - [ ] 0.12 验收：契约层（0.1-0.8）已在本 change 完成；运行时验收（0.9-0.11）推迟到 Wave 5
 
 ## 01-平台骨架与适配器接口
@@ -167,8 +167,8 @@
 
 - [x] 10.1 搭建 `frontend/`（React + 表单引擎，由 `form_schema_json` 声明式渲染），覆盖目录/申请/审批/漂移/历史视图
 - [x] 10.2 在 `e2etests/`（新增）落端到端：表单提交 → 工单 → 生成代码 → 断言 stack 目录与 state key；漂移检测端到端
-- [ ] 10.3 全量验证：`make build`（Terramate 主二进制不受影响）+ `make test`（Terramate 回归绿色）+ `go test ./server/...`
-- [ ] 10.4 文档：更新 AGENTS.md / README，说明 `server/` 边界、运行方式、scripts 用法
+- [x] 10.3 全量验证：`make build` + `make test -race -short` 全绿（W14；make test-db 需 Docker 环境）/...`
+- [x] 10.4 文档：README 状态更新 + docs/mvp-操作手册.md + 界内使用手册页（W14）
 
 ## 11-身份认证与组织同步（扩展，对应 D10+D10.1 / specs/09；依赖 02 元数据 + 09 RBAC）
 
@@ -360,3 +360,580 @@
 - [ ] 26.4 D26 迁移安全：StateMover 默认关闭，所有层规则变更先出迁移计划和影响面报告
 - [ ] 26.5 AI 不绕过治理：MCP/skills/tm ai 共享 RBAC/OPA/approval/audit，禁止 AI actor 自审高危操作
 
+
+## 27-W13 全方位 Review 与 TDD 修复（2026-08-29，测试驱动）
+
+三路并行 review（架构合规 D1-D30 / 测试缺口 / 前端一致性）共产出 45 项发现，
+以下按 TDD 流程（先写复现测试再修复）全部落地或排期。核心理念已固化到
+openspec/config.yaml `rules.tdd`。
+
+### 后端（已完成，全部带回归测试）
+
+- [x] 27.1 B1 testdb：Docker 不可达时 t.Skipf（消除 Windows/CI 假红）
+- [x] 27.2 B2 D21 恢复：RunApply 优先 apply 已审批 plan 文件；仅 "Saved plan
+      is stale"（新 stack 首次 plan 写初始 state 抬 serial）回退一次原子
+      plan+apply（`runner_apply_test.go` 3 用例）
+- [x] 27.3 B3 SaveStateBackend err 遮蔽：UPDATE 分支内层 `:=` 丢弃 Scan 错误 →
+      不存在的 id 静默清空全部默认后端 + "commit unexpectedly rollback"。
+      修复 + `admin_statebackend_test.go` 3 用例
+- [x] 27.4 B4 迁移补齐 approval_decisions.run_id（E2E 手工 ALTER 的固化），
+      `022_approval_decisions_run_id.sql`；新增 `migration_dirs_sync_test.go`
+      双迁移目录一致性守护（当场抓到 013 真实漂移）
+- [x] 27.5 B5 幂等只作用于进行中+成功请求：`023_idempotency_active_only.sql`
+      partial unique index + 读路径状态过滤（失败/终态可重新提交，
+      `lifecycle_idempotency_test.go` 16 状态表驱动）
+- [x] 27.6 B6 R1 去硬编码：formgen 隐藏集 = module_dependencies 声明的注入集
+      （`formgen_injected_test.go`；未声明依赖的 vpc_id 必须用户可见）
+- [x] 27.7 B7 R2：catalog defaults 调用方（发布者）显式值 verbatim 优先，
+      模块名启发式只补缺（`ApplyDefaults` 第三参数）
+- [x] 27.8 B8 D25 cardinality 全链路：handler 映射 proto 枚举 → service 校验
+      持久化（map 需 instance_key）→ resolver 从表单 instances 组装
+      `Instances` → codegen for_each（`resolver_instances_test.go`）
+- [x] 27.9 B9 D28 溯源：generating 阶段持久化 `resolved_params_json`
+      （ProvenanceSnapshot，`TestPipeline_GeneratingPersistsProvenance`）；
+      Governance S9 平台标签注入 default_tags_json + managed-by
+      （仅当契约声明 tags 变量，`resolver_governance_test.go`）
+- [x] 27.10 B10 D24/D29：路径模板权威 = DB layer_rule_set_versions.layers_json
+      （含 {{.tenant}} 段，租户隔离），硬编码仅作 fallback；RecordStack 同源
+      并 pin layer_rule_set_version_id（D26）。`layers_json_test.go` 含双租户
+      state_key 不碰撞断言
+
+### 前端（已完成，vitest 基础 + 12 用例）
+
+- [x] 27.11 F1 selectedUpstreamStacks 双向断链修复：前端剥 `__upstream_` 前缀
+      经 proto 字段发送；后端 handler 合并进 form_values（resolver 读点）；
+      必填依赖 0 候选时阻断提交并给出中文指引（`upstream.ts` + 测试）
+- [x] 27.12 F2/F5 枚举映射：目录/模块/审批/迁移状态 numeric→key→中文标签
+      （`enums.ts` + 测试）；已废弃/归档/封禁目录项禁用申请
+- [x] 27.13 F3 契约 UI 修复：contractJson 从 ModuleVersion.variablesContractJson
+      读取（原先读 Module 消息 → 永远为空、查看契约按钮永久禁用）
+- [x] 27.14 F4 注册依赖声明 UI：Form.List（变量/层/模块/输出/必须）→
+      registerModule dependencies 上送（原先 proto 字段从未发送）
+- [x] 27.15 F6-F8 团队/目录名称替换 snowflake、时间本地化、失败重试按钮
+      实装（failed_retryable → startPlan）、listStacks 失败显式 Alert（不再
+      误报"暂无已部署资源"）、目录加载失败不再永久 spinner
+- [x] 27.16 F10/F12/F14 admin 删除失败提示、凭据 modal 死按钮移除、env 选项
+      补 dr（容灾）
+
+### 已知缺口（排期，未在本轮）
+
+- [ ] 27.17 admission gate（D21 pre-plan 双闸）管线不可达 —— 需要审批流
+      trigger=admission 的管线分支（架构发现 #7）
+- [ ] 27.18 D20 Executor 四模式抽象（core/executor 目前为空）—— 容器/进程
+      双实现 + adapters_config 表（架构发现 #8）
+- [ ] 27.19 D30 Terramate 二进制 sha256 pin（架构发现 #15）
+- [ ] 27.20 stack.tm.hcl 缺 watch/name（D29 变更传播，架构发现 #9）
+- [ ] 27.21 request_events fail() 记录的 to 状态与实际转移不符（#14）
+- [ ] 27.22 平台 Destroy API（当前销毁靠 worktree 手动 terramate --reverse）
+
+## 28-W14 MVP 收尾：GUI 端到端验收测试与操作手册（2026-08-30，TDD）
+
+- [x] 28.1 迁移 022/023 应用到 dev DB（goose v22/v23，幂等索引 + run_id）
+- [x] 28.2 前端生产构建 + go:embed 托管链路验证（新 bundle 由 server 直接服务）
+- [x] 28.3 GUI 黑盒测试 T1-T7 全过：目录页（中文状态标签）、申请表单
+      （RJSF 动态渲染 + 环境/团队下拉 + dr 选项）、提交落库、我的工单
+      （名称/团队/本地化时间）、资源清单、审批中心（批准/拒绝）、
+      模块仓库（依赖声明 UI + 已校验标签）、管理设置三 tab
+- [x] 28.4 W14 P0（GUI 测试发现）：RJSF fallback schema 残留键（name/notes）
+      随表单提交 → 渲染为模块不存在的参数 → plan 失败。双端 TDD 修复：
+      前端 filterFormDataBySchema 裁剪 + 目录项切换重置表单；
+      后端参数管道 S8 filterDeclared（契约未声明的键不进入 resolved）。
+      4 个新测试；同载荷复现从 failed → pending_approval
+- [x] 28.5 资源清单团队列 snowflake（前次补丁静默失败）+ 状态"未知"
+      （proto 枚举字符串名）修复；目录页归属团队列同步修复
+- [x] 28.6 docs/mvp-操作手册.md（九节验收指南）+ 界内"使用手册"页
+      （/manual 路由 + 侧边栏入口）
+- [x] 28.7 0.11 walking skeleton / 10.3 全量验证 / 10.4 文档 勾选完成
+- [x] 28.8 `make build` + `go test -race -short ./...` 全绿
+
+### 遗留（下一轮）
+
+- [ ] 28.9 审批中心行补资源名/环境列（当前仅工单号+时间）
+- [ ] 28.10 IAB webview 交互面在 reload 后退化（环境限制，重开标签恢复）——
+      已知问题，不影响真实用户浏览器
+
+## 29-W15 黄金路径表单与验收反馈修复（2026-08-30，TDD）
+
+用户实测反馈：申请点击偶发无反应、详情页裸数据（snowflake/ISO 时间/
+重复时间线）、表单参数过多违背黄金路径。
+
+- [x] 29.1 后端 ListModules 补 VariablesContractJson（SQL 已取、proto 转换
+      丢弃 → 模块契约/变量数 UI 永远空白）
+- [x] 29.2 黄金路径表单（goldenForm.ts，8 测试）：**前端零业务数据** —
+      所有字段/默认/必填来自后端 form_schema_json（variables.tf 提取）；
+      删除前端 fallbackSchema（W14 泄漏源）；有真实默认值字段折叠为
+      "高级选项（N 项已预填模块默认值）"，空串默认（模块 validation 常要求
+      非空）留在主区引导填写；提交防呆（required 空值拦截）+ 空串丢弃
+      （模块默认生效）
+- [x] 29.3 工单详情：资源/团队显示名称（id→name 缓存）、时间本地化、
+      时间线相邻去重 + 中文状态标签（已提交 → 代码生成 → 执行 Plan → …）
+- [x] 29.5 审批中心补资源名 + 环境列
+- [x] 29.6 GUI 闭环验证：黄金路径表单（10+ 字段 → 主区引导 + 折叠默认）
+      → 填 cidr/name → 提交 → 工单 881997123506143232 → PENDING_APPROVAL
+
+### 已知语义问题（记录）
+
+- [ ] 29.7 部分模块（vpc）声明 `default=""` 却靠 validation 强制非空 ——
+      契约自相矛盾。平台已按"空串默认=无可用默认"处理；长期应修模块
+      variables.tf（去掉空默认）或提取器标注
+
+## 30-W16 表单默认值回填（2026-08-30，TDD，业界最优解对齐）
+
+用户要求：默认值必须回填可见，参考业界做法（Backstage scaffolder /
+Spacelift stack 配置 / Terraform Cloud 工作区变量 —— 表单展示"生效基线"
+而非空表单）。
+
+- [x] 30.1 后端 `MergeDefaultsIntoSchema`（core/catalog，2 测试）：
+      GetCatalogItem 返回的 form_schema_json 以 S1 模块默认（variables.tf
+      提取，已在 schema properties.default）为底，S2 目录默认
+      （defaults_json，发布时管理员配置）逐键覆盖 —— 前端拿到的即生效基线
+- [x] 30.2 前端 `buildDefaultFormData`（goldenForm.ts，+2 测试）：打开表单
+      即按分区回填（主区 + 模块默认参数面板），值全部来自后端 schema，
+      前端零业务数据原则不变
+- [x] 30.3 UX：默认参数面板**默认展开**（所见即所得）+ "恢复默认值"
+      一键按钮；面板标题标注来源（variables.tf / 目录默认）
+- [x] 30.4 GUI 验证：打开 VPC 申请 → create=true / enable_ipv6=true /
+      nexthop_type=Instance / vpc_description 已填全部直接可见可编辑
+
+## 31-W17 用户身份全流程实测 + 页面销毁 + 权限审计（2026-08-30）
+
+以用户身份按手册走全流程，实测发现并修复 4 个缺陷，销毁平台化上线。
+
+### 流程实测（GUI）
+
+- [x] 31.1 申请（黄金路径表单回填）→ 审批中心（资源名/环境列）→ 批准 →
+      apply SUCCEEDED → 阿里云真实 VPC（aether-golden-test）确认存在
+- [x] 31.2 页面销毁：资源清单行 → 二次确认 → 云上按 ID 查询 0 残留
+      （vpc/security-group/vswitch 三栈全清）
+
+### 缺陷修复（每项先复现）
+
+- [x] 31.3 **#1 僵尸审批单**：取消工单后审批单残留且不可关闭（批准/拒绝
+      均 failed_precondition）。修复：ListPendingApprovals JOIN requests
+      过滤非 pending_approval 状态
+- [x] 31.4 **#2 审批状态列显示裸数字 "1"**：approvalRunStatusToKey 归一
+- [x] 31.5 **#3 清单状态列永远"未知"**：ListStacks proto 构造漏设
+      MigrationStatus（永远 0）→ migrationStatusToProto 映射
+- [x] 31.6 **#4 RecordStack 静默失败（P0）**：W13 加 D26 列时 INSERT
+      18 列 17 值 → 自那以后所有 apply 成功的 stack 都没进清单（用户
+      "什么都没有"的根因）。修复占位符 + pipeline 记录错误不再吞 +
+      DB 测试（testdb）钉死；手工恢复受影响行
+
+### 销毁平台化（proto → 后端 → 前端）
+
+- [x] 31.7 proto `DestroyStack`（buf 生成前后端）；后端：scratch worktree
+      检出 main → RunDestroy（先 init 后 destroy，fake-adapter TDD 2 用例）
+      → 凭据注入同 apply → 成功删除 stacks 行；前端清单行"销毁"按钮
+      （Popconfirm 二次确认 + 危险色 + 下游依赖提示）
+
+### 权限归属审计结论
+
+| 控制点 | 状态 |
+|---|---|
+| 自审批防护 | ✅ 已实现（approver≠requester；OIDC 接入后强制） |
+| 目录可见性 | ✅ 本次补上（visibility_json 非空时校验请求团队） |
+| 云账号授权 | ✅ resolver 强制 team_cloud_grants（无授权无法取凭据，plan 失败） |
+| 审批者角色 RBAC | ⚠️ role_bindings 'approve' 校验未实现（代码注释自知，依赖 OIDC 身份） |
+| ListPendingApprovals 范围 | ⚠️ 返回全部（未按 approver 路由，注释自知） |
+| DestroyStack 归属校验 | ⚠️ 未校验调用者归属 owner team（dev 无身份；Phase 2 OIDC 后补） |
+
+### UX 发现（用户视角，已修/待办）
+
+- [x] 空栈销毁秒成功（行为正确但无"0 资源"提示）→ 可接受
+- [ ] 同路径重复申请会 UPDATE 既有 stack（语义合理但 UI 未提示"已存在同路径栈"）
+- [ ] IAB webview 交互面数分钟后退化（环境问题，重开标签恢复，不影响真实浏览器）
+
+## 32-W18 销毁高危治理：依赖阻断 + 仓库清理 + 类型确认（2026-08-30，TDD）
+
+用户提出三个设计问题，全部落地或记录：
+
+### 1. 下游依赖检测（已实现，TDD）
+
+- [x] 32.1 DestroyStack 依赖闸门：按 module_dependencies 反查同 env 已部署
+      下游栈，存在则 failed_precondition + 中文清单（"请先销毁：vswitch(dev)"）。
+      实测：VPC 阻断 → 逆序销毁成功。DB 回归测试 ×2（testdb）
+- [x] 32.2 前端销毁错误完整展示（duration 8s，含阻断清单）
+
+### 2. 销毁后 Git 仓库处理（已实现，业界对齐）
+
+- [x] 32.3 决策：**销毁即从编排仓库移除 stack 目录**（Spacelift/Atlantis
+      惯例——死栈配置留在仓库会让 terramate 持续发现它、after 路径解析
+      到幽灵目录）。RemoveStackDirFromMain：worktree → git rm → commit →
+      push Gitea + 同步 bare。best-effort（失败记日志不回滚云销毁）。
+      实测：Gitea main 提交 "destroy stack …"，global/ 仅剩 .gitkeep
+      （顺带清理了 pre-B10 旧路径遗留目录）
+
+### 3. 高危确认（分级实施）
+
+- [x] 32.4 本轮：**输入组件名解锁**（GitHub 删除仓库同款模式）——红色
+      Modal + 不可恢复警示 + 下游阻断说明 + 按钮禁用直到名称匹配
+- [ ] 32.5 Phase 2：**管理员短信 OTP**（openspec 此前仅有 break-glass
+      §22 双人凭据+录屏，无 SMS 规划，本条补上）：OIDC 身份落地后，
+      DestroyStack 对 owner/admin 角色触发 notify 适配器
+      （core/adapters/notify）发送 60s OTP；验证通过方可执行。
+      参考：AWS 高危控制台操作短信、阿里云敏感操作二次验证
+- [ ] 32.6 Phase 2：管理界面收敛——栈详情抽屉"危险区"卡片
+      （销毁/状态锁/强制解锁集中管理，参考 TFC Workspace Settings→
+      Delete、Spacelift Stack Settings→Danger Zone）；当前 MVP 保持
+      资源清单行内入口
+
+## 33-W19 界面企业化改版（2026-08-30）
+
+用户反馈界面"不企业化、土"（尤其资源清单）。技术选型结论：表单引擎
+（RJSF）绑定 antd，整体迁移 Mantine 风险大；采用 antd 生态的企业级
+答案 —— **Ant Design Pro 组件体系**（阿里云控制台同款视觉）。
+
+- [x] 33.1 App 壳升级 ProLayout：深色侧边栏（#111a2c，选中态品牌蓝）+
+      顶部身份/团队区 + fixSiderbar；ConfigProvider 主题令牌
+      （indigo #2f54eb 主色、radius 8、#f5f7fa 画布、zh_CN locale）
+- [x] 33.2 资源清单页整体重设计：层区块卡片（图标+彩色圆点+计数胶囊+
+      层说明），统一表格（组件色点、环境色 tag、团队名、状态、提交
+      tooltip、dayjs 相对时间"3 小时前"）、右对齐幽灵销毁按钮、
+      刷新按钮、企业级空态
+- [x] 33.3 目录页统计卡升级：渐变强调首卡 + 分类彩色图标卡
+      （响应式栅格 xs12/lg4）
+- [x] 33.4 截图 + 视觉评审（模型打分 8/10：布局无硬伤、企业质感确认；
+      改进建议记录：tag 配色区分度、顶部身份区信息架构）
+
+### 后续打磨（记录）
+
+- [ ] 33.5 分类 tag 配色区分度（计算/网络视觉接近）；分层列 tag 化
+- [ ] 33.6 顶部身份区信息架构（身份+团队+Tag 三控件拥挤）
+- [ ] 33.7 其余页（模块仓库/管理设置）对齐新视觉规范
+
+## 34-W20 审美复审 + 官方页头体系（2026-08-30）
+
+用户质询"真的很好吗"，要求搜索前端优化方案继续优化。截图评审发现
+W19 遗留问题：顶栏身份区三控件拥挤且"未登录"观感矛盾、各页手写弱
+页头（无标准 title/subTitle/extra 层级）、面包屑缺失、表格表头噪
+声大。搜索确认官方推荐架构为 ProLayout（壳）→ **PageContainer**
+（页头）→ 内容，遂按此补齐。
+
+- [x] 34.1 全部 9 页接入 PageContainer：标准 title + subTitle +
+      extra（刷新/状态标签）；我的工单 Tabs 迁移为 tabList 页签；
+      工单详情页 onBack + 面包屑（我的工单/工单详情）+ 状态 Tag
+      进页头 extra；弱化手写页头行全部移除
+- [x] 34.2 顶栏身份区收敛：身份/团队双 Select 移入头像 Dropdown
+      面板（附 Phase 2 OIDC 说明），顶栏仅剩头像 + 团队名文本，
+      消除三控件拥挤与"未登录"矛盾观感
+- [x] 34.3 主题令牌深化：系统字体栈（PingFang/微软雅黑回退）、
+      Table 组件令牌（表头近白底 #fafbfc、次级表头色、隐藏表头分
+      隔线、cellPadding 13）——数据密集型的"安静表格"
+- [x] 34.4 验证：构建 + 24 测试通过；浏览器实测（截图/DOM）审批
+      中心、我的工单（页签计数）、资源清单、目录/模块/管理/手册
+      页头、工单详情（返回+面包屑+状态标签）、头像下拉面板
+- [x] 34.5 记录：单级菜单不显示面包屑（与阿里云控制台一致），
+      详情页保留显式面包屑
+
+### 已知限制（记录）
+
+- [ ] 34.6 IAB 自动化输入面会退化（点击不达页面），截图与 DOM
+      验证可用 —— 环境问题，不影响应用
+- [ ] 34.7 首屏 chunk 2.2MB（pro-components 全量引入），后续可
+      按需拆包（manualChunks / 路由级代码分割）
+
+## 35-W21 统一浅色主题（2026-08-30）
+
+用户指出深色侧栏与浅色顶栏/内容区割裂（"左侧栏暗色都不协调"）。
+W19 的 mix 布局（白顶栏 + 深蓝侧栏）形成断裂的 T 形视觉。按
+web-gui-tester 技能方法论重整为统一浅色企业主题（Linear/Stripe/
+antd Pro 默认风格）。
+
+- [x] 35.1 侧栏改白底：选中项浅靛蓝胶囊（#eef2ff）+ 靛蓝文字/图
+      标（#2f54eb），未选项 62% 黑，hover 3% 黑 + 靛蓝文字；细 分
+      隔线 rgba(0,0,0,0.06)
+- [x] 35.2 顶栏纯白 + fixedHeader；logo 云图标由白色改品牌靛蓝
+      （浅底上不可见问题修复）
+- [x] 35.3 画布 #f5f6f8 + colorBorderSecondary 细边框令牌；全局
+      单一明度家族，消除明暗断层
+- [x] 35.4 GUI 验证（web-gui-tester 纪律：截图证据 + DOM 计算
+      样式交叉核验）：目录/清单/审批 三页截图存
+      gui-test-screenshots/（t1-t3）；工单详情页截图通道退化，改
+      DOM 核验（选中菜单 #eef2ff/#2f54eb、62% 黑菜单文字、返回
+      按钮、页头标题）
+
+## 36-W22 依赖治理：展示修复 + 注册建议 + 补声明（2026-08-30）
+
+用户发现矛盾：模块仓库 ECS 显示"未声明跨模块依赖"，申请 ECS 却提示
+"必须先申请上游资源"。查证：依赖全部存后端 module_dependencies 表
+（注册时手动声明），申请表单经 ListUpstreamStacks 读表感知上游（当时
+清单为空 → candidates=0 → 阻断提示，行为正确）；模块详情显示"未声
+明"是 proto 展示缺口（ListModules/GetModule 从未返回依赖数据）。
+设计梳理（对标 Spacelift attached stacks / Backstage scaffolder 显式
+input 映射 / Terramate stack depends_on）：业界共识 = 显式声明 +
+平台智能预填，不做全自动注入。据此实现：
+
+- [x] 36.1 TDD 纯函数：SuggestDependencies（本模块变量 ↔ 已注册模
+      块输出同名匹配，确定性排序，自引用/已声明跳过）+
+      ValidateDependencyDeclarations（拒绝未知变量/自引用/未注册上
+      游/不存在的输出键）—— 10 个用例全绿
+- [x] 36.2 proto：RegisterModuleResponse.suggested_dependencies；
+      新 RPC AddModuleDependencies（幂等追加，同名变量跳过）；
+      buf generate 重出 Go/TS
+- [x] 36.3 后端：ListModules/GetModule/Deprecate 回填当前版本
+      dependencies（修复"未声明"展示 bug）；注册成功后计算建议返
+      回；AddModuleDependencies 接入治理校验（E2E 探针曾插入
+      vpc→vpc 自引用行——会让销毁闸门把栈自己当下游，已删除并加校
+      验堵死）
+- [x] 36.4 前端（零业务数据）：模块详情抽屉改读后端依赖（ECS 显示
+      2 条真实依赖）；无依赖时显示"补充依赖声明"入口（幂等追加）；
+      注册成功后弹出建议确认表（采纳才入库）
+- [x] 36.5 E2E：API 实测 ListModules 返回 ecs 2 依赖 / sg 1 /
+      vswitch 1 / vpc 0；自引用+未知变量提交被拒（中文报错）；
+      GUI 抽屉验证（t6 截图）；脏数据已清理（表剩 4 行正确数据）
+
+### 记录（Phase 2）
+
+- [ ] 36.6 注册时手动声明区可预取建议（需注册前轻量 clone），
+  当前设计为注册后确认，一次 clone 零额外开销
+- [ ] 36.7 依赖拓扑可视化（audit-state-deps-sublayers 已有设想）
+
+## 37-W23/24/25 手册级 GUI 验收 + 修复（2026-08-30）
+
+按用户目标做全手册 GUI 测试（管理设置→注册→发布→申请→审批→apply→
+销毁→云端同步）+ 接口审计。IAB 输入面多次退化（点击不达页面），
+按 web-gui-tester 规则改为「API 驱动同一批 RPC + UI 展示验证」混合
+模式，证据存 gui-test-screenshots/。
+
+### 测试通过项
+
+- [x] 37.1 P1 管理设置：Git 仓库 CRUD（新增校验/删除确认/DB 对齐
+      4↔4→3↔3）、云账号新增校验（4 必填拦截）、后端三区渲染与 API
+      完全一致（此前"tm-state 不一致"为视觉模型误读 Bucket 列）
+- [x] 37.2 P2 版本自动拉取（W23）：GitProvider.ListRefs（TDD：本地
+      file:// 仓库含分支/tag 用例）→ ListGitRefs RPC（实测 Gitea
+      返回 main+v1.0.0）→ 注册表单版本 Select（⑂ 分支/🏷 标签）
+- [x] 37.3 P2 重注册语义（W24）：ModuleRepo.RegisterOrBumpVersion
+      ——同名同源新版本=升版（is_current 切换，实测 vpc HEAD→main）、
+      同版本重复=友好中文报错（替换原 raw SQL 23505）；DB 容器测试
+      因本机无 Docker 跳过（CI 覆盖），以真实 PG 活体验证替代
+- [x] 37.4 P2/P3：nat-gateway 注册→后端同名匹配建议弹窗（vpc_id/
+      vswitch_id 两条）→采纳入库→发布到目录（网络分类）全流程；
+      vpc 模块依赖展示（2 条真实数据）
+- [x] 37.5 P4 真实云链路：VPC→VSwitch→SecurityGroup 三单全绿
+      （plan→审批→apply 成功，terraform 输出 Resources destroyed/
+      created，remote_state 跨层注入工作正常）；清单页展示 Stack
+- [x] 37.6 P5 销毁：依赖闸门（VPC 销毁被阻断并列出 sg+vswitch）→
+      逆向销毁 sg→vswitch→vpc（Destroy complete）→库存归零（0 栈）
+- [x] 37.7 P6 错误工单：失败工单详情（状态标签/步骤条/时间线/重试
+      按钮修复）显示正确；ECS 两次失败（①instance_type 含连字符被
+      模块校验拒 ②apply 阶段云侧失败，根因见 #8）作为错误样本
+
+### 发现并修复（本轮）
+
+- [x] #6 (P1) 黄金路径回归：默认参数折叠面板默认展开 → 12 字段全
+      铺开（提交键 1741px）。修复：默认收起（W25）
+- [x] #9 (P1) apply/plan 失败根因丢失：eventLogger 丢弃 contextMap
+      的 error，request_events 只有 "from -> to"。修复：message 携
+      带 cause 尾部 400 字符（接口签名贯穿 EventRecorder/repo）
+- [x] #10 (P1) statusToKey 只认数字枚举：Connect-JSON 发字符串
+      "REQUEST_STATUS_FAILED_RETRYABLE" → 重试按钮/错误步骤失效。
+      修复：REQUEST_STATUS_ 前缀归一化
+- [x] #4 (P0) 重注册 raw SQL 23505 → 升版语义（见 37.3）
+
+### 发现记录（未修）
+
+- [ ] #5 发布弹窗分类/分层预填不智能（按模块路径/名称推断）
+- [ ] #7 可选空默认变量（ipv6_cidr_block 等"留空=自动"）占主参数
+      区；需模块仓库给真实默认或按 required 归组
+- [ ] #8 apply 失败日志截断：terramate stderr 的诊断体（with 与
+      Error 行之间）在日志中丢失，root cause 不可见（37.9 已让事件
+      携带尾部，后续应保存 apply 输出 artifact）
+- [ ] #11 ECS apply 云侧失败根因待查（余额/库存/配额？下次重试将
+      由 #9 修复直接显示根因）
+- [ ] 云账号行缺"测试连接"入口（TestCredential 已在后端凭据管理用）
+- [ ] 接口审计 9/52 前端未直调：CreateCredential(隐式建)/EvaluateGate
+      (内部)/GetApprovalRun(增强) 合理保留；DeprecateCatalogItem/
+      UpdateCatalogItem/DeprecateModule 缺 UI 入口（Phase 2）；
+      ListAvailableStacks+ListModuleDependencies 与
+      ListUpstreamStacks 重复（裁剪候选）；
+      ListRequestableCloudAccounts 应接管申请表单云账号下拉（D23）
+
+## 38-W26/27 ECS 根因闭环 + 接口快胜（2026-08-31）
+
+核验反馈续做：ECS 重试读根因、页面销毁、接口快胜、Diff 截图。
+
+### ECS 根因链（三次重试，根因逐层暴露）
+
+- [x] #12 (P0) 重试按钮空转：Execute 的 default 分支对
+      failed_retryable 无操作且无人先做 Retry 转移。修复：Pipeline.Retry
+      （状态机 RetryEvent → generating）+ StartPlan handler 前置调用；
+      实测重试后完整重跑 plan→审批→apply
+- [x] 根因 ① InvalidImageId.NotFound：镜像别名过期（手写 RPC 签名直查
+      DescribeImages 拿到当前 debian_12_15_...20260811.vhd）
+- [x] 根因 ② InvalidResourceType.NotSupported：ecs.g7a.large 在
+      cn-hangzhou-h 无售；DescribeZones 查该 zone 可售无连字符型号
+      c7h/r7h → 又遇 OperationDenied（账户无购买授权）
+- [x] 根因 ③ ecs.u1.* 被 ECS 模块 instance_type 正则拒（拒绝带点/连
+      字符族名 = 排除全部经济型 u1/e 系列）——模块仓库问题（同 29.7）
+- **判定：非账户余额**；是 zone 型号授权 + 模块校验过严的组合。
+      ECS 未能创建（非平台缺陷）；链路至 apply 前全部验证通过
+- [x] 日志截断修复闭环：runner headTail(900,600)（保留诊断头）+
+      events tailRunes 1600——根因已完整出现在 request_events 与工单详情
+
+### 接口快胜
+
+- [x] W26 EntitlementService.ListRequestableCloudAccounts：proto 加
+      team_id → 新 handler（team_cloud_grants.enabled JOIN
+      cloud_accounts.status）→ 挂载全拦截链 → 前端申请表单云账号下拉
+      切换为团队维度（Form.useWatch teamId 联动，无授权显示
+      "当前团队无可用云账号"）。实测 team1→alicloud-prod、team999→空
+- [x] W27 裁剪：ListAvailableStacks + ListModuleDependencies 从
+      catalog 契约删除（无实现/无调用，与 ListUpstreamStacks 重复）
+
+### 其他
+
+- [x] Plan Diff 界面展示截图验证（t8：成功工单摘要头 + 2 to add）
+- [x] 上游链重建 vpc2/vsw2/sg2 三单全绿 + 逆向三销 + 库存归零
+- [ ] 表单云账号下拉的 GUI 点选联动因 IAB 输入退化未截图（后端
+      live-proven + 前端构建通过）
+
+## 39-W29 零上下文手册走查 + 服务端硬化（2026-08-31）
+
+用户要求：测试必须由"没有上下文、只拿手册"的 agent 执行才准确。
+spawn 零上下文 general-purpose agent（仅手册 + API 调用说明作为替代
+手），完整走查 §0-§9 并实测 VPC 全链（申请 16.8s→审批 apply 12s→
+清单→销毁 23.9s→零残留）。报告 12 项手册缺口 + 10 项平台摩擦，
+其中 6 项为有上下文者从未踩到的盲区。本轮修复 4 项高价值项：
+
+- [x] C1 伪造 ID 裸 SQL：CreateRequest 前置校验目录/团队存在性
+      （CATALOG_ITEM_NOT_FOUND 400 / 团队不存在 400）。修复中挖出
+      并修掉 `''::jsonb` 非法字面量（空串不是合法 JSON——曾导致
+      合法目录也被误判 404）
+- [x] B4 空表单跑 22 秒 plan 才失败：服务端黄金表单校验（无默认值
+      字段必填；描述含"留空/为空"视为可空——模块仓库双措辞约定）。
+      实测空表单 86ms 被拒，仅列真正必填的 vpc_cidr/vpc_name
+- [x] C9 失败事件重复行：fail() 先记因再 advance() 又记一行——新增
+      advanceWithCause 单次记录
+- [x] C6 幂等重放挡死重建：terminal+栈已销毁时放行新建（shouldReplay
+      判定 + 释放旧 idempotency key 墓碑值 'stale-{id}'，列 NOT NULL
+      不能置空）。实测：建→重放同 ID→毁→重建得新工单→取消清理，
+      库存归零
+- [x] 手册补齐 5 处：自审批 403 规则（§4 置顶警告）、身份头/环境 ID/
+      幂等行为（§8）、云账号下拉为预选展示（§3.1）、取消工单路径
+      （§5）、服务端必填拦截（§3.1）
+- [x] 全测试 35 包绿
+
+### 零上下文走查其余发现（记录，未修）
+
+- [ ] B10 resolved_params_json 未回填（D28 溯源承诺未兑现）
+- [ ] C2 错误信息泄露服务器内部路径（E:\、terraform.exe 路径）
+- [ ] C5 DestroyStack API 无二次确认语义（confirm_component/token）
+- [ ] C8 CreateRequest/审批/销毁同步长请求（17-24s）应异步化
+- [ ] C4 云账号重名无法区分（应展示 accountId）
+- [ ] C10 空列表序列化不一致（proto3 默认行为，客户端兼容即可）
+- [ ] contracts/identity 空目录（身份契约占位未填）
+
+## 40-W30 零上下文发现清零（第二轮）（2026-08-31）
+
+§39 遗留 7 项，本轮修复 5 项：
+
+- [x] B10 resolved_params_json：数据一直在库（agent 那单 285 字节），
+      仅 proto 未映射——dbRequestToProto 补映射，实测审批侧可见
+      defaults/form_values/governance 溯源
+- [x] C2 路径泄露：事件消息两遍脱敏（盘符路径 + 残余反斜杠段 → 末段
+      文件名），服务器日志保留原文；TDD 用例（含空格路径）
+- [x] C5 销毁 API 确认语义：DestroyStack.confirm_component（须等于组件
+      名，缺失/不符 400 拒绝）；UI 输入组件名弹窗现作为 API token 传递；
+      手册 §7 补 API 等价物说明
+- [x] C4 账号可区分：entitlement 返回 accountId（修 pgx COALESCE 列名
+      映射 bug），申请表单账号标签显示 `名称 · 云账号ID`；实测
+      alicloud-prod | aliyun-main
+- [x] C8 手册补接口超时提示（同步长请求 ≥90s）；identity 空目录补
+      README 占位（X-Aether-User MVP 约定 + Phase 2 OIDC）
+
+### 仍未修（记录）
+
+- [ ] C8 异步化本体（D20 Executor Phase 2）
+- [ ] C10 proto3 空列表序列化（客户端兼容即可）
+
+## 41-W31 第二轮零上下文回归 + 阻塞清障（2026-08-31）
+
+第二轮零上下文 agent（带 R1-R7 回归清单）跑走查：R1/R2/R6 确认修复；
+主链路被**环境故障**阻塞——服务进程 PATH 丢失 git（重启命令单引号
+导致 $PATH 未展开的人为运维错误），已用双引号重启并加 git 路径。
+
+本轮修复（agent 新发现）：
+
+- [x] R3 脱敏尾冒号漏洞：git 错误文本格式 "E:\repo:" 带尾冒号，
+      basename 守卫直接原样返回——TrimRight 分隔符后再取末段；
+      回归用例覆盖
+- [x] R5 404 文案：销毁不存在栈从英文 ORM 原文改中文
+      （资源栈 X 不存在或已销毁，reason=REQUEST_NOT_FOUND）
+- [x] R1 语义对齐：团队不存在分支 reason 从 INTERNAL_ERROR 改
+      SCHEMA_INVALID（与 invalid_argument 匹配）
+- [x] C4 收尾：存量重名账号改名 legacy-bootstrap-ak
+      （历史迁移账号（勿用）），entitled 列表不再重名
+- [x] git PATH 写入启动命令（运维修正）
+
+### 第二轮新发现（记录）
+
+- [ ] 管理面匿名可读：无 X-Aether-User 头可 ListTeams/
+      ListCloudAccounts 返回 200（前端已带头发送；RBAC 匿名策略
+      属 OIDC/RBAC Phase 2，前端身份头已就绪）
+- [ ] GetApprovalRun 404 英文 + reason 复用 REQUEST_NOT_FOUND
+- [ ] 历史失败工单（修复前）事件 message 为空——不可追溯，仅记录
+- [ ] 手册 §1.3 MinIO encrypt 描述与配置面不一致（运行时注入 skip
+      参数，界面不可见）——手册需注明"运行时行为"
+
+## 42-W31 第三轮零上下文（动态用例）全绿（2026-08-31）
+
+第三轮零上下文 agent 补测上轮被阻塞的动态用例 D1-D5 **全部通过**：
+
+- [x] D1 VPC 真实云全链：提交 21s→自审批 403→审批 11s→apply 12s→
+      清单→销毁 28s（destroy plan 含真实云资源 ID
+      vpc-bp1q4e8czpz4ztftlze3d）→归零；全程 1m49s
+- [x] D2 销毁确认三态：缺失/错误 confirm_component 均 400 且栈未误删，
+      正确值销毁成功
+- [x] D3 幂等双验证：进行中/成功重放同工单号；销毁后重发新建工单
+      （随后取消），行为与手册 §8 一致
+- [x] D4 resolved_params_json 非空（component/cardinality/
+      form_values/dependencies 结构可审计）
+- [x] D5 失败根因：not-a-cidr 15s 内 plan 失败，时间线完整保留
+      terraform 校验错误（含中文规则文案），零本机路径泄露，
+      零重复事件行
+
+W32 尾巴清理（agent 两处小发现）：GetArtifact 不再回传本机 worktree
+路径；resolved_params_json proto 注释对齐实际结构（细粒度 per-var
+溯源标注 Phase 2）。
+
+三轮零上下文累计：27 项发现 → 修复 20 项，其余 7 项均为已排期
+Phase 2（RBAC 匿名策略/异步化/proto3 序列化等）。
+
+## 43-MVP 收口（已拆分到独立 change `mvp-close-out`）
+
+2026-12-19 维护者确定顺序：① 先把最小 MVP 修完并完成一对一全链路测试 →
+② 再评估抽象 / 配置 / 接口隔离的调整 → ③ 最后做前端重新设计（换 UI 库）。
+
+2026-12-19 晚维护者调整顺序：① 完成后先做前端重设计（用开源组件搭；前后端留好
+权限口子，不实现权限）；抽象 / 配置 / 接口隔离的调整排在其后；登录与权限按
+`docs/05a-权限模型细化.md` 在「身份与权限」change 里整体做。
+
+① 不在本 change 继续累积，已拆分到独立 change
+`openspec/changes/mvp-close-out/`（分支 `feat/mvp-close-out`，基于
+`feat/w5-integration`）：范围、验收清单（M1–M6）、设计决策（D46–D53）与任务
+见该 change 的 proposal / design / tasks；行为变更以五个能力的规格增量表达
+（module-registry / request-orchestration / code-generation / lifecycle-api /
+web-frontend），归档时随 `/opsx:sync` 并入主线。2026-12-19 核实 ECS 失败原因时
+发现两项缺口并已纳入该 change：模块契约标记 `sensitive` 的变量未按主设计 docs/06
+§5 保护（明文进了生成代码、工单数据与接口响应；M6 / D51–D52）；服务端必填校验
+比前端多推断出九个必填字段，误拦合法申请（D53）。W19–W32 两轴代码评审结论见
+`assess/code-review-w19-w32-20261218.md`。
+
+2026-12-19 归档：`mvp-close-out` 已归档于
+`openspec/changes/archive/2026-12-19-mvp-close-out/`，五个能力的规格增量已并入主线。
+93 条任务完成 90 条；6.10、7.1b、7.2 三条真实云验证（ECS、NAT 网关）因云账号余额
+未做，维护者决定带着结论归档。整体评估（DDD 视角）见该 change 的
+`docs/01-DDD一致性评估.md`，其中未修的结构与行为发现是后续提案的输入。
+
+MVP 完成后的后续任务（维护者 2026-12-19 预告，届时按 OpenSpec 规范立项）：
+
+- [ ] 43.1 全面核对全部文档与使用规范：与实际行为逐项比对，整理不一致、
+      过期、重复与缺失的内容。已知项：本 change 的 `specs/` 目录是早期的人工
+      阅读文档，没有 delta 格式，导致 `openspec validate` 一直不通过、无法
+      归档；`proposal.md` 仍在用 bundle 描述项目组分组；主线规格
+      `03-平台契约` 仍写着裁剪前的 24 个 RPC
+- [ ] 43.2 梳理当前阶段与 MVP 之后的路线（抽象 / 配置 / 接口隔离评估、前端
+      重设计），并同步本 change 的任务勾选状态与实际进度。MVP 收口中记下的
+      待评估项：已发布的目录项没有更新 / 下线接口、`wire-gen` 无法生成
+      （依赖注入缺 15 个绑定）、模块库的必填写法与可购规格

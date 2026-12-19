@@ -16,7 +16,9 @@ import (
 	connectapi "github.com/xuanwu-labs/selfservice-iac/server/api/connect"
 	platformerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/middleware"
+	adminv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin/adminv1connect"
 	catalogv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog/catalogv1connect"
+	cloudv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/cloud/cloudv1connect"
 	lifecyclev1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle/lifecyclev1connect"
 	registryv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry/registryv1connect"
 )
@@ -33,6 +35,8 @@ func ProvideServerConfig(
 	catalogAdmin *connectapi.CatalogAdminHandler,
 	registry *connectapi.RegistryHandler,
 	lifecycle *connectapi.LifecycleHandler,
+	admin *connectapi.AdminHandler,
+	entitlement *connectapi.EntitlementHandler,
 	logger *otelzap.Logger,
 ) (*middleware.ServerConfig, error) {
 	// Build the Connect interceptor chain: otelconnect + auth/rbac/ratelimit + audit + error-wrap.
@@ -85,6 +89,21 @@ func ProvideServerConfig(
 		lifecycle, connect.WithInterceptors(allInterceptors...),
 	)
 	connectOpts = append(connectOpts, middleware.WithConnectHandler(lifecyclePath, lifecycleHandlerHTTP))
+
+	// Operator-facing AdminService (Credentials + Backends + Teams). Replaces
+	// the old gin REST admin endpoints that bypassed Auth/RBAC/Audit.
+	adminPath, adminHandlerHTTP := adminv1connect.NewAdminServiceHandler(
+		admin, connect.WithInterceptors(allInterceptors...),
+	)
+	connectOpts = append(connectOpts, middleware.WithConnectHandler(adminPath, adminHandlerHTTP))
+
+	// Server-facing EntitlementService (W26): which cloud accounts a team may
+	// request in — powers the request form's account dropdown (D23 governance
+	// replacing the admin-wide account list).
+	entPath, entHandlerHTTP := cloudv1connect.NewEntitlementServiceHandler(
+		entitlement, connect.WithInterceptors(allInterceptors...),
+	)
+	connectOpts = append(connectOpts, middleware.WithConnectHandler(entPath, entHandlerHTTP))
 
 	return middleware.Apply(connectOpts...), nil
 }

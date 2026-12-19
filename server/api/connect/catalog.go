@@ -8,10 +8,12 @@ package connect
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 
 	"connectrpc.com/connect"
 
+	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	platformerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
 	catalogv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog"
@@ -67,7 +69,14 @@ func (h *CatalogHandler) GetCatalogItem(
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_CATALOG_ITEM_NOT_FOUND, connect.CodeNotFound,
 			"catalog item %q not found: %v", req.Msg.GetCatalogItemId(), err)
 	}
-	return connect.NewResponse(&catalogv1.GetCatalogItemResponse{Item: dbCatalogItemToProto(&ci)}), nil
+	item := dbCatalogItemToProto(&ci)
+	// W16 backfill: pre-fill the form with the EFFECTIVE baseline — S1
+	// module defaults (inside form_schema_json) overridden by S2 catalog
+	// defaults (defaults_json). The user sees and edits real values, never
+	// an empty form (Backstage/Spacelift/TFC pattern).
+	item.FormSchemaJson = compactJSONString(catalog.MergeDefaultsIntoSchema(
+		ci.FormSchemaJson, ci.DefaultsJson))
+	return connect.NewResponse(&catalogv1.GetCatalogItemResponse{Item: item}), nil
 }
 
 // dbCatalogItemToProto converts a sqlc-generated CatalogItem row to the proto
@@ -80,11 +89,36 @@ func dbCatalogItemToProto(ci *generated.CatalogItem) *catalogv1.CatalogItem {
 		Category:    ci.Category,
 		OwnerTeamId: strconv.FormatInt(ci.OwnerTeamID, 10),
 		Status:      statusStringToProto(ci.Status),
+		// form_schema_json drives the RJSF dynamic request form. The column is
+		// JSONB ([]byte); the proto field is a string. We decode then re-encode
+		// to compact text so the frontend can JSON.parse it directly.
+		FormSchemaJson: compactJSONString(ci.FormSchemaJson),
 	}
 	if ci.LayerLogicalID != nil {
 		out.LayerLogicalId = *ci.LayerLogicalID
 	}
 	return out
+}
+
+// compactJSONString returns the compact JSON text for a JSONB byte slice. Empty
+// or null input returns "". Errors are swallowed (the frontend treats invalid
+// JSON as "no dynamic schema" and falls back to a generic form).
+func compactJSONString(b []byte) string {
+	if len(b) == 0 {
+		return ""
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return ""
+	}
+	if v == nil {
+		return ""
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	return string(out)
 }
 
 // statusStringToProto maps the DB status string to the proto enum.

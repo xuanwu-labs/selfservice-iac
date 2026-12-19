@@ -69,6 +69,15 @@ const (
 	// LifecycleServiceStartApplyProcedure is the fully-qualified name of the LifecycleService's
 	// StartApply RPC.
 	LifecycleServiceStartApplyProcedure = "/aether.platform.v1.lifecycle.LifecycleService/StartApply"
+	// LifecycleServiceListStacksProcedure is the fully-qualified name of the LifecycleService's
+	// ListStacks RPC.
+	LifecycleServiceListStacksProcedure = "/aether.platform.v1.lifecycle.LifecycleService/ListStacks"
+	// LifecycleServiceListUpstreamStacksProcedure is the fully-qualified name of the LifecycleService's
+	// ListUpstreamStacks RPC.
+	LifecycleServiceListUpstreamStacksProcedure = "/aether.platform.v1.lifecycle.LifecycleService/ListUpstreamStacks"
+	// LifecycleServiceDestroyStackProcedure is the fully-qualified name of the LifecycleService's
+	// DestroyStack RPC.
+	LifecycleServiceDestroyStackProcedure = "/aether.platform.v1.lifecycle.LifecycleService/DestroyStack"
 )
 
 // LifecycleServiceClient is a client for the aether.platform.v1.lifecycle.LifecycleService service.
@@ -90,6 +99,16 @@ type LifecycleServiceClient interface {
 	DecideApproval(context.Context, *connect.Request[lifecycle.DecideApprovalRequest]) (*connect.Response[lifecycle.DecideApprovalResponse], error)
 	// --- Apply ---
 	StartApply(context.Context, *connect.Request[lifecycle.StartApplyRequest]) (*connect.Response[lifecycle.StartApplyResponse], error)
+	// --- Stacks (W8-B: resource inventory) ---
+	ListStacks(context.Context, *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error)
+	// --- Upstream stacks for dependency resolution (W11: Spacelift-style) ---
+	ListUpstreamStacks(context.Context, *connect.Request[lifecycle.ListUpstreamStacksRequest]) (*connect.Response[lifecycle.ListUpstreamStacksResponse], error)
+	// --- Stack lifecycle (W17: destroy from the UI) ---
+	// Destroys the cloud resources of a deployed stack (terraform destroy in
+	// the stack directory against the pinned infra-repo main) and removes the
+	// stack row from the inventory. Requires the caller to be a member of the
+	// owning team (or admin).
+	DestroyStack(context.Context, *connect.Request[lifecycle.DestroyStackRequest]) (*connect.Response[lifecycle.DestroyStackResponse], error)
 }
 
 // NewLifecycleServiceClient constructs a client for the
@@ -176,6 +195,24 @@ func NewLifecycleServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(lifecycleServiceMethods.ByName("StartApply")),
 			connect.WithClientOptions(opts...),
 		),
+		listStacks: connect.NewClient[lifecycle.ListStacksRequest, lifecycle.ListStacksResponse](
+			httpClient,
+			baseURL+LifecycleServiceListStacksProcedure,
+			connect.WithSchema(lifecycleServiceMethods.ByName("ListStacks")),
+			connect.WithClientOptions(opts...),
+		),
+		listUpstreamStacks: connect.NewClient[lifecycle.ListUpstreamStacksRequest, lifecycle.ListUpstreamStacksResponse](
+			httpClient,
+			baseURL+LifecycleServiceListUpstreamStacksProcedure,
+			connect.WithSchema(lifecycleServiceMethods.ByName("ListUpstreamStacks")),
+			connect.WithClientOptions(opts...),
+		),
+		destroyStack: connect.NewClient[lifecycle.DestroyStackRequest, lifecycle.DestroyStackResponse](
+			httpClient,
+			baseURL+LifecycleServiceDestroyStackProcedure,
+			connect.WithSchema(lifecycleServiceMethods.ByName("DestroyStack")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -193,6 +230,9 @@ type lifecycleServiceClient struct {
 	getApprovalRun       *connect.Client[lifecycle.GetApprovalRunRequest, lifecycle.GetApprovalRunResponse]
 	decideApproval       *connect.Client[lifecycle.DecideApprovalRequest, lifecycle.DecideApprovalResponse]
 	startApply           *connect.Client[lifecycle.StartApplyRequest, lifecycle.StartApplyResponse]
+	listStacks           *connect.Client[lifecycle.ListStacksRequest, lifecycle.ListStacksResponse]
+	listUpstreamStacks   *connect.Client[lifecycle.ListUpstreamStacksRequest, lifecycle.ListUpstreamStacksResponse]
+	destroyStack         *connect.Client[lifecycle.DestroyStackRequest, lifecycle.DestroyStackResponse]
 }
 
 // CreateRequest calls aether.platform.v1.lifecycle.LifecycleService.CreateRequest.
@@ -255,6 +295,21 @@ func (c *lifecycleServiceClient) StartApply(ctx context.Context, req *connect.Re
 	return c.startApply.CallUnary(ctx, req)
 }
 
+// ListStacks calls aether.platform.v1.lifecycle.LifecycleService.ListStacks.
+func (c *lifecycleServiceClient) ListStacks(ctx context.Context, req *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error) {
+	return c.listStacks.CallUnary(ctx, req)
+}
+
+// ListUpstreamStacks calls aether.platform.v1.lifecycle.LifecycleService.ListUpstreamStacks.
+func (c *lifecycleServiceClient) ListUpstreamStacks(ctx context.Context, req *connect.Request[lifecycle.ListUpstreamStacksRequest]) (*connect.Response[lifecycle.ListUpstreamStacksResponse], error) {
+	return c.listUpstreamStacks.CallUnary(ctx, req)
+}
+
+// DestroyStack calls aether.platform.v1.lifecycle.LifecycleService.DestroyStack.
+func (c *lifecycleServiceClient) DestroyStack(ctx context.Context, req *connect.Request[lifecycle.DestroyStackRequest]) (*connect.Response[lifecycle.DestroyStackResponse], error) {
+	return c.destroyStack.CallUnary(ctx, req)
+}
+
 // LifecycleServiceHandler is an implementation of the aether.platform.v1.lifecycle.LifecycleService
 // service.
 type LifecycleServiceHandler interface {
@@ -275,6 +330,16 @@ type LifecycleServiceHandler interface {
 	DecideApproval(context.Context, *connect.Request[lifecycle.DecideApprovalRequest]) (*connect.Response[lifecycle.DecideApprovalResponse], error)
 	// --- Apply ---
 	StartApply(context.Context, *connect.Request[lifecycle.StartApplyRequest]) (*connect.Response[lifecycle.StartApplyResponse], error)
+	// --- Stacks (W8-B: resource inventory) ---
+	ListStacks(context.Context, *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error)
+	// --- Upstream stacks for dependency resolution (W11: Spacelift-style) ---
+	ListUpstreamStacks(context.Context, *connect.Request[lifecycle.ListUpstreamStacksRequest]) (*connect.Response[lifecycle.ListUpstreamStacksResponse], error)
+	// --- Stack lifecycle (W17: destroy from the UI) ---
+	// Destroys the cloud resources of a deployed stack (terraform destroy in
+	// the stack directory against the pinned infra-repo main) and removes the
+	// stack row from the inventory. Requires the caller to be a member of the
+	// owning team (or admin).
+	DestroyStack(context.Context, *connect.Request[lifecycle.DestroyStackRequest]) (*connect.Response[lifecycle.DestroyStackResponse], error)
 }
 
 // NewLifecycleServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -356,6 +421,24 @@ func NewLifecycleServiceHandler(svc LifecycleServiceHandler, opts ...connect.Han
 		connect.WithSchema(lifecycleServiceMethods.ByName("StartApply")),
 		connect.WithHandlerOptions(opts...),
 	)
+	lifecycleServiceListStacksHandler := connect.NewUnaryHandler(
+		LifecycleServiceListStacksProcedure,
+		svc.ListStacks,
+		connect.WithSchema(lifecycleServiceMethods.ByName("ListStacks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	lifecycleServiceListUpstreamStacksHandler := connect.NewUnaryHandler(
+		LifecycleServiceListUpstreamStacksProcedure,
+		svc.ListUpstreamStacks,
+		connect.WithSchema(lifecycleServiceMethods.ByName("ListUpstreamStacks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	lifecycleServiceDestroyStackHandler := connect.NewUnaryHandler(
+		LifecycleServiceDestroyStackProcedure,
+		svc.DestroyStack,
+		connect.WithSchema(lifecycleServiceMethods.ByName("DestroyStack")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/aether.platform.v1.lifecycle.LifecycleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LifecycleServiceCreateRequestProcedure:
@@ -382,6 +465,12 @@ func NewLifecycleServiceHandler(svc LifecycleServiceHandler, opts ...connect.Han
 			lifecycleServiceDecideApprovalHandler.ServeHTTP(w, r)
 		case LifecycleServiceStartApplyProcedure:
 			lifecycleServiceStartApplyHandler.ServeHTTP(w, r)
+		case LifecycleServiceListStacksProcedure:
+			lifecycleServiceListStacksHandler.ServeHTTP(w, r)
+		case LifecycleServiceListUpstreamStacksProcedure:
+			lifecycleServiceListUpstreamStacksHandler.ServeHTTP(w, r)
+		case LifecycleServiceDestroyStackProcedure:
+			lifecycleServiceDestroyStackHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -437,4 +526,16 @@ func (UnimplementedLifecycleServiceHandler) DecideApproval(context.Context, *con
 
 func (UnimplementedLifecycleServiceHandler) StartApply(context.Context, *connect.Request[lifecycle.StartApplyRequest]) (*connect.Response[lifecycle.StartApplyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.lifecycle.LifecycleService.StartApply is not implemented"))
+}
+
+func (UnimplementedLifecycleServiceHandler) ListStacks(context.Context, *connect.Request[lifecycle.ListStacksRequest]) (*connect.Response[lifecycle.ListStacksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.lifecycle.LifecycleService.ListStacks is not implemented"))
+}
+
+func (UnimplementedLifecycleServiceHandler) ListUpstreamStacks(context.Context, *connect.Request[lifecycle.ListUpstreamStacksRequest]) (*connect.Response[lifecycle.ListUpstreamStacksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.lifecycle.LifecycleService.ListUpstreamStacks is not implemented"))
+}
+
+func (UnimplementedLifecycleServiceHandler) DestroyStack(context.Context, *connect.Request[lifecycle.DestroyStackRequest]) (*connect.Response[lifecycle.DestroyStackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("aether.platform.v1.lifecycle.LifecycleService.DestroyStack is not implemented"))
 }

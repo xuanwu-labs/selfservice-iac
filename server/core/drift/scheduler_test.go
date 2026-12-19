@@ -2,7 +2,6 @@ package drift_test
 
 import (
 	"context"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,7 +16,6 @@ import (
 // fakeChecker is a StackChecker stub that blocks until released, letting the
 // test observe in-flight concurrency, and counts calls.
 type fakeChecker struct {
-	mu           sync.Mutex
 	release      chan struct{}
 	inflight     int32
 	peakInflight int32

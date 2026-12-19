@@ -11,6 +11,7 @@ package pathgenerator
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"text/template"
@@ -124,13 +125,22 @@ func validateStackID(id string) error {
 }
 
 // buildTags constructs the Terramate tags array from StackMeta. Only non-empty
-// fields are included (e.g. global layer has no team/space).
+// values are emitted — terramate rejects "key:" with empty value (invalid tag).
+// Global layer typically has no team/space; a request without tenant gets no
+// tenant tag (defaults are applied upstream by the resolver).
 func buildTags(meta StackMeta) []string {
-	tags := []string{
-		"layer:" + meta.Layer,
-		"tenant:" + meta.Tenant,
-		"env:" + meta.Env,
-		"component:" + meta.Component,
+	var tags []string
+	if meta.Layer != "" {
+		tags = append(tags, "layer:"+meta.Layer)
+	}
+	if meta.Tenant != "" {
+		tags = append(tags, "tenant:"+meta.Tenant)
+	}
+	if meta.Env != "" {
+		tags = append(tags, "env:"+meta.Env)
+	}
+	if meta.Component != "" {
+		tags = append(tags, "component:"+meta.Component)
 	}
 	if meta.Team != "" {
 		tags = append(tags, "team:"+meta.Team)
@@ -139,4 +149,62 @@ func buildTags(meta StackMeta) []string {
 		tags = append(tags, "space:"+meta.Space)
 	}
 	return tags
+}
+
+// Slugify converts a display name to a slug-safe PathGenerator component:
+// lowercase, spaces → hyphens, non-[a-z0-9_-] stripped. "ECS Instance" →
+// "ecs-instance". Shared by the codegen resolver AND the lifecycle stack
+// recorder so both derive identical paths from the same display name (D19
+// determinism — the two must never diverge).
+func Slugify(name string) string {
+	out := strings.ToLower(name)
+	out = strings.ReplaceAll(out, " ", "-")
+	var b strings.Builder
+	for _, r := range out {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	result := b.String()
+	if result == "" {
+		return "component"
+	}
+	return result
+}
+
+// LayerPathTemplate returns the D29 path template for a layer. Both codegen
+// and the stack recorder MUST call this — never inline their own template,
+// or repo_path diverges between generated code and the stacks table.
+func LayerPathTemplate(layer string) string {
+	switch layer {
+	case "global":
+		return "global/{{.component}}-{{.env}}"
+	case "middleware":
+		return "middleware/{{.component}}-{{.env}}"
+	default:
+		return "application/{{.team}}/{{.component}}-{{.env}}"
+	}
+}
+
+// ParseLayersJSON extracts {logical_id: path_template} from a
+// layer_rule_set_versions.layers_json document. Both the codegen resolver
+// and the lifecycle stack recorder call this — ONE interpretation of the DB
+// authority (D24). Malformed input yields an empty map (callers fall back to
+// LayerPathTemplate); entries without a template are skipped.
+func ParseLayersJSON(layersJSON []byte) map[string]string {
+	type layerEntry struct {
+		LogicalID    string `json:"logical_id"`
+		PathTemplate string `json:"path_template"`
+	}
+	var entries []layerEntry
+	if err := json.Unmarshal(layersJSON, &entries); err != nil {
+		return nil
+	}
+	out := make(map[string]string, len(entries))
+	for _, e := range entries {
+		if e.LogicalID != "" && e.PathTemplate != "" {
+			out[e.LogicalID] = e.PathTemplate
+		}
+	}
+	return out
 }

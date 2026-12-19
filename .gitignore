@@ -53,3 +53,8 @@ Thumbs.db
 # environment may differ. The _probe/ reviewer target is intentionally
 # excluded from version control.
 .zcode/
+server/tmp/
+
+# dev server run artifacts (root)
+/tmp/
+tmp-server.log

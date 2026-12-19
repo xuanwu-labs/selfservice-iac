@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"embed"
-	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -21,9 +20,10 @@ import (
 var embedMigrations embed.FS
 
 func main() {
-	var configPath string
-	flag.StringVar(&configPath, "config", "config.yaml", "config file path")
-	flag.Parse()
+	configPath, cmdArgs, err := splitFlags(os.Args[1:])
+	if err != nil {
+		os.Exit(1)
+	}
 
 	cfg, err := config.Load(configPath, "migrate")
 	if err != nil {
@@ -118,6 +118,7 @@ func main() {
 
 	rootCmd.AddCommand(upCmd, downCmd, statusCmd, redoCmd)
 
+	rootCmd.SetArgs(cmdArgs)
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
 	}

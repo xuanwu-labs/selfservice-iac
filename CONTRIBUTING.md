@@ -8,7 +8,7 @@
 |---|---|---|
 | Go | **1.25+** | 见 `server/go.mod`(对齐 Terramate 上游) |
 | sqlc | 最新 | SQL → Go 代码生成 |
-| wire | v0.6+ | 编译时依赖注入 |
+| wire | v0.6.0(钉在 `server/tools/`,免安装) | 编译时依赖注入;`make wire-gen` 自动从源码构建 |
 | protoc / buf | 最新 | proto 契约生成(Connect-RPC) |
 | golangci-lint | v2.x | 代码检查 |
 | Docker | 20+ | 集成测试(testcontainers 起临时 PG 容器;本地或远程均可) |
@@ -88,6 +88,7 @@ Aether server 采用 **领域核心顶层分层**(`core/` 为一等公民,`inter
 | `data/` | pgxpool provider + dbset 表分组 | ❌ SQL 源(在 pkg/db) |
 | `pkg/db/` | sqlc 输入(`queries/`)与输出(`generated/`) | ❌ 手写查询逻辑 |
 | `internal/` | 私有基建(config/otel/errors/cli/cmdutil/...) | ❌ 业务逻辑 |
+| `tools/` | 钉住版本的代码生成命令(独立 Go 模块,现为 wire) | ❌ 业务代码、❌ 进 server 二进制 |
 
 **数据访问路径**（混合范式：ferret Repo struct × DIP 可演进 × sqlc SQL-as-truth）：`core/<domain>/`（业务层，通过 wire 注入 Repo struct）→ `data/repo/`（Repo struct 薄包装 `*generated.Queries` + 跨表事务 WithTx + 动态查询 query_wrapper）→ `pkg/db/generated`（sqlc `*Queries`）→ `data/`（pgxpool 池）。core 不直接 import `pkg/db`（DIP 依赖方向正确）；需要测试/mock 时在 core 提取小 interface（Go 隐式 interface，无需改 data 层）。
 
@@ -116,15 +117,20 @@ make test-db        # 全量测试(含 DB 集成测试,需 Docker)
 make lint           # golangci-lint
 make migrate-up     # 应用 DB 迁移
 make sqlc-gen       # 生成 sqlc 代码(在 pkg/db/ 下执行)
-make wire-gen       # 生成 wire 装配代码
+make wire-gen       # 生成 wire 装配代码(wire 钉在 tools/,自动构建到 bin/,无需安装)
 make proto-gen      # 生成 proto/Connect-RPC 代码
 ```
 
 ## 提交规范
 
-- 一个 change 对应一个 PR(或多个聚焦 PR)
-- commit message 中文/英文均可,建议:`<scope>: <描述>`
-- PR 必须通过 `make build` + `make test` + `make lint`(CI 自动检查)
+与 `openspec/config.yaml` 的 `rules.git`、`server/AGENTS.md` 一致，那两处为准：
+
+- 一个 change 对应一个分支（`feat/<change-name>`），一个提交只做一件事
+- commit message 全英文，格式为 Conventional Commits：`type(scope): subject`
+  - type：`feat` / `fix` / `docs` / `refactor` / `test` / `chore` / `perf` / `build` / `ci`
+  - subject：祈使句、小写、结尾不加句号，不超过 72 字符；正文每行不超过 72 字符
+- 禁止提交密码、密钥、内网 IP、个人 DSN
+- PR 必须通过 `make build` + `make test` + `make lint`(CI 自动检查)；改到数据库或迁移时再跑 `make test-db`
 - 涉及架构决策的改动,需先更新 `openspec/` 对应 design.md
 
 ## 问题与讨论

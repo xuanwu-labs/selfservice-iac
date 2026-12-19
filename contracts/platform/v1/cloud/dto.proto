@@ -19,12 +19,19 @@ message CloudAccount {
   string name = 3;
   aether.platform.v1.common.CloudAccountStatus status = 4;
   repeated string regions = 5;
+  // account_id (W30): the cloud-side account UID — surfaces in labels so
+  // same-named accounts stay distinguishable (agent-found C4).
+  string account_id = 6;
 }
 
 // --- RPC: EntitlementService (Server) ---
 
 message ListRequestableCloudAccountsRequest {
   aether.platform.v1.common.PageRequest pagination = 1;
+  // team_id (W26): entitlements are granted per team (team_cloud_grants);
+  // the request form passes the selected team so the dropdown shows only
+  // accounts THAT team may actually request in (D23 governance).
+  string team_id = 2;
 }
 
 message ListRequestableCloudAccountsResponse {

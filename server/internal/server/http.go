@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/uptrace/opentelemetry-go-extra/otelzap"
 
 	apihttp "github.com/xuanwu-labs/selfservice-iac/server/api/http"
@@ -17,10 +18,15 @@ import (
 )
 
 // NewHTTPServer builds the gin engine from injected deps + middleware config.
+//
+// Note: the pool parameter is retained for forward compatibility (health
+// checks, future webhook handlers) even though the admin REST endpoints that
+// previously consumed it have moved to the AdminService Connect-RPC handler.
 func NewHTTPServer(
 	logger *otelzap.Logger,
 	pingFunc func(ctx context.Context) error,
 	metrics http.Handler,
+	_ *pgxpool.Pool,
 	mwCfg *middleware.ServerConfig,
 ) *gin.Engine {
 	return apihttp.NewRouter(&apihttp.Deps{

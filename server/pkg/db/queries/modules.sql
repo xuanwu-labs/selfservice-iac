@@ -24,8 +24,8 @@ WHERE layer = $1
 ORDER BY name;
 
 -- name: CreateModule :one
-INSERT INTO modules (id, name, git_source, provider, layer, owner_team_id, status, description)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO modules (id, name, git_source, module_path, provider, layer, owner_team_id, status, description)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;
 
 -- name: UpdateModule :one

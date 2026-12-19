@@ -18,7 +18,7 @@ selfservice-iac/
 
 ```
 cmd/server/main.go          极简启动器(OTel → wire → Server.Run → Shutdown)
-cmd/server/wire.go          纯 ProviderSet 聚合(无业务逻辑)
+cmd/server/wire.go          装配根:ProviderSet 聚合 + wire 按类型表达不了的 provider(无业务逻辑)
 internal/server/            统一启动层
   ├── server.go             NewServer(Option 模式)+ Run + Shutdown
   ├── http.go               gin HTTP server(中间件由 Option 注入)

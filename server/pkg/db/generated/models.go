@@ -187,6 +187,7 @@ type Module struct {
 	ID          int64              `json:"id"`
 	Name        string             `json:"name"`
 	GitSource   string             `json:"git_source"`
+	ModulePath  string             `json:"module_path"`
 	Provider    string             `json:"provider"`
 	Layer       string             `json:"layer"`
 	OwnerTeamID int64              `json:"owner_team_id"`
@@ -213,7 +214,7 @@ type ModuleVersion struct {
 	ModuleID              int64              `json:"module_id"`
 	Version               string             `json:"version"`
 	CommitSha             string             `json:"commit_sha"`
-	ProvidersJson         []byte             `json:"providers_json"`
+	RequiredProvidersJson []byte             `json:"required_providers_json"`
 	VariablesContractJson []byte             `json:"variables_contract_json"`
 	IsCurrent             bool               `json:"is_current"`
 	RegisteredAt          pgtype.Timestamptz `json:"registered_at"`
@@ -351,6 +352,10 @@ type Stack struct {
 	PinnedCommit          string             `json:"pinned_commit"`
 	MigrationStatus       string             `json:"migration_status"`
 	SunsetDeadline        pgtype.Timestamptz `json:"sunset_deadline"`
+	OutputsJson           []byte             `json:"outputs_json"`
+	ResourcesJson         []byte             `json:"resources_json"`
+	InventoryCapturedAt   pgtype.Timestamptz `json:"inventory_captured_at"`
+	LastRequestID         *int64             `json:"last_request_id"`
 	Version               int32              `json:"version"`
 	CreatedAt             pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`

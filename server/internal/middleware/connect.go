@@ -11,25 +11,33 @@ import (
 	"connectrpc.com/connect"
 	"github.com/uptrace/opentelemetry-go-extra/otelzap"
 	"go.uber.org/zap"
+
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/auth"
 )
 
 // Auth returns a Connect interceptor that validates credentials.
-// Phase 1: pass-through.
+// MVP: reads X-Aether-User header (simple identity for dev without OIDC).
+// Phase 2: replace with real OIDC/JWT verification (doc 05).
 func ConnectAuth() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			// TODO: validate JWT/OIDC bearer or AK/SK from req.Header().
+			// MVP identity: read X-Aether-User header set by the frontend.
+			// When present, inject into ctx so handlers can use SubjectFromContext.
+			if user := req.Header().Get("X-Aether-User"); user != "" {
+				ctx = auth.WithSubject(ctx, user)
+			}
 			return next(ctx, req)
 		}
 	}
 }
 
 // RBAC returns a Connect interceptor that enforces role-based access control.
-// Phase 1: pass-through.
+// MVP: pass-through (all authenticated users can do everything except
+// self-approve, which is checked in DecideApproval). Phase 2: real RBAC
+// via EvaluateRBAC against role_bindings.
 func ConnectRBAC() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			// TODO: check caller's team/role against the RPC method.
 			return next(ctx, req)
 		}
 	}

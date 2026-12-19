@@ -82,27 +82,9 @@ message GetCatalogItemResponse {
   CatalogItem item = 1;
 }
 
-message ListModuleDependenciesRequest {
-  string module_id = 1;
-  string module_version = 2;
-  string env_id = 3;
-  string team_id = 4;
-}
 
-message ListModuleDependenciesResponse {
-  repeated ModuleDependencyInfo dependencies = 1;
-}
 
-message ListAvailableStacksRequest {
-  string layer = 1;
-  string module_name = 2;
-  string env_id = 3;
-  string team_id = 4;
-}
 
-message ListAvailableStacksResponse {
-  repeated AvailableStack stacks = 1;
-}
 
 // --- RPC: CatalogAdminService (Admin) ---
 
@@ -129,23 +111,6 @@ message PublishCatalogItemResponse {
   CatalogItem item = 1;
 }
 
-message UpdateCatalogItemRequest {
-  string catalog_item_id = 1;
-  map<string, string> default_values = 2;
-  repeated string visible_to_teams = 3;
-  string form_schema_json = 4;
-  map<string, string> default_tags = 5;
-}
 
-message UpdateCatalogItemResponse {
-  CatalogItem item = 1;
-}
 
-message DeprecateCatalogItemRequest {
-  string catalog_item_id = 1;
-  string reason = 2;
-}
 
-message DeprecateCatalogItemResponse {
-  CatalogItem item = 1;
-}

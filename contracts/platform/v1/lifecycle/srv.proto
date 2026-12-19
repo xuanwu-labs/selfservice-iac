@@ -29,4 +29,14 @@ service LifecycleService {
   rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse) {}
   // --- Apply ---
   rpc StartApply(StartApplyRequest) returns (StartApplyResponse) {}
+  // --- Stacks (W8-B: resource inventory) ---
+  rpc ListStacks(ListStacksRequest) returns (ListStacksResponse) {}
+  // --- Upstream stacks for dependency resolution (W11: Spacelift-style) ---
+  rpc ListUpstreamStacks(ListUpstreamStacksRequest) returns (ListUpstreamStacksResponse) {}
+  // --- Stack lifecycle (W17: destroy from the UI) ---
+  // Destroys the cloud resources of a deployed stack (terraform destroy in
+  // the stack directory against the pinned infra-repo main) and removes the
+  // stack row from the inventory. Requires the caller to be a member of the
+  // owning team (or admin).
+  rpc DestroyStack(DestroyStackRequest) returns (DestroyStackResponse) {}
 }

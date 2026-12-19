@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -67,6 +68,22 @@ func (r *ModuleRepo) UpdateStatus(ctx context.Context, arg generated.UpdateModul
 	return r.queries.UpdateModuleStatus(ctx, arg)
 }
 
+// SetGitCredential attaches a git credential (kind=git) to a module row,
+// persisting modules.git_credential_id. Pass 0 to clear (public repo).
+// This is hand-written SQL because the sqlc-generated CreateModule/Update
+// queries predate migration 017's git_credential_id column and have not been
+// regenerated. Used by RegistryService.RegisterModule to persist the binding
+// it just used to clone (doc 09 §6.1).
+func (r *ModuleRepo) SetGitCredential(ctx context.Context, moduleID, credentialID int64) error {
+	var c *int64
+	if credentialID != 0 {
+		c = &credentialID
+	}
+	_, err := r.pool.Exec(ctx,
+		`UPDATE modules SET git_credential_id = $2 WHERE id = $1`, moduleID, c)
+	return err
+}
+
 // CreateWithVersion creates a module and its first version in a single
 // transaction (cross-table atomic write). On success both rows are committed;
 // on any error the transaction is rolled back. This is the canonical example
@@ -106,7 +123,7 @@ func (r *ModuleRepo) CreateWithVersion(
 // Used for ad-hoc filtering that sqlc can't express well (IN-lists, multi-filter,
 // pagination). Note: modules has no deleted_at; status-based lifecycle only.
 func (r *ModuleRepo) ListByDynamicFilter(ctx context.Context, w *QueryWrapper) ([]generated.Module, error) {
-	sql, args, err := w.BuildSQL("SELECT id, name, git_source, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules")
+	sql, args, err := w.BuildSQL("SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at FROM modules")
 	if err != nil {
 		return nil, err
 	}
@@ -116,4 +133,118 @@ func (r *ModuleRepo) ListByDynamicFilter(ctx context.Context, w *QueryWrapper) (
 	}
 	defer rows.Close()
 	return pgx.CollectRows(rows, pgx.RowToStructByName[generated.Module])
+}
+
+// ErrModuleVersionAlreadyRegistered: re-registering the same module at the
+// same version (same name+git_source+version) is a no-op error with a
+// friendly message for the API layer.
+var ErrModuleVersionAlreadyRegistered = errors.New("module version already registered")
+
+// RegisterOrBumpVersion registers a module, or — when the (name, git_source)
+// already exists — bumps it to a new module_version and switches is_current
+// (W24 registry semantics: re-registration = version upgrade, not a 23505).
+// Re-registering the SAME version returns ErrModuleVersionAlreadyRegistered.
+// The two paths run on separate transactions: a 23505 aborts the first tx in
+// Postgres, so the bump path must start a clean one.
+func (r *ModuleRepo) RegisterOrBumpVersion(
+	ctx context.Context,
+	modArg generated.CreateModuleParams,
+	verArg generated.CreateModuleVersionParams,
+) (generated.Module, generated.ModuleVersion, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := r.queries.WithTx(tx)
+
+	mod, err := q.CreateModule(ctx, modArg)
+	if err != nil {
+		if !isUniqueViolation(err) {
+			return generated.Module{}, generated.ModuleVersion{}, err
+		}
+		// Module exists (name+git_source) → version bump on a clean tx.
+		_ = tx.Rollback(ctx)
+		return r.bumpVersion(ctx, modArg, verArg)
+	}
+
+	ver, err := insertVersion(ctx, tx, q, mod.ID, verArg)
+	if err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	return mod, ver, nil
+}
+
+// bumpVersion loads the existing (name, git_source) module and appends a new
+// current version on its own transaction.
+func (r *ModuleRepo) bumpVersion(
+	ctx context.Context,
+	modArg generated.CreateModuleParams,
+	verArg generated.CreateModuleVersionParams,
+) (generated.Module, generated.ModuleVersion, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := r.queries.WithTx(tx)
+
+	var mod generated.Module
+	err = tx.QueryRow(ctx,
+		`SELECT id, name, git_source, module_path, provider, layer, owner_team_id, status, description, created_at, updated_at
+		 FROM modules WHERE name = $1 AND git_source = $2 AND deleted_at IS NULL`, modArg.Name, modArg.GitSource).
+		Scan(&mod.ID, &mod.Name, &mod.GitSource, &mod.ModulePath, &mod.Provider, &mod.Layer,
+			&mod.OwnerTeamID, &mod.Status, &mod.Description, &mod.CreatedAt, &mod.UpdatedAt)
+	if err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	ver, err := insertVersion(ctx, tx, q, mod.ID, verArg)
+	if err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return generated.Module{}, generated.ModuleVersion{}, err
+	}
+	return mod, ver, nil
+}
+
+// insertVersion creates the version row (mapping 23505 → the friendly
+// sentinel) and switches is_current when requested.
+func insertVersion(
+	ctx context.Context,
+	tx pgx.Tx,
+	q *generated.Queries,
+	moduleID int64,
+	verArg generated.CreateModuleVersionParams,
+) (generated.ModuleVersion, error) {
+	verArg.ModuleID = moduleID
+	ver, err := q.CreateModuleVersion(ctx, verArg)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return generated.ModuleVersion{}, ErrModuleVersionAlreadyRegistered
+		}
+		return generated.ModuleVersion{}, err
+	}
+	if verArg.IsCurrent {
+		if _, err := tx.Exec(ctx, `UPDATE module_versions SET is_current = FALSE WHERE module_id = $1 AND id <> $2`, moduleID, ver.ID); err != nil {
+			return generated.ModuleVersion{}, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE module_versions SET is_current = TRUE WHERE id = $1`, ver.ID); err != nil {
+			return generated.ModuleVersion{}, err
+		}
+		ver.IsCurrent = true
+	}
+	return ver, nil
+}
+
+// isUniqueViolation reports a Postgres 23505.
+func isUniqueViolation(err error) bool {
+	var pgErr interface{ SQLState() string }
+	if errors.As(err, &pgErr) {
+		return pgErr.SQLState() == "23505"
+	}
+	return false
 }

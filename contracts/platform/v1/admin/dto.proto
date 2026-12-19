@@ -1,0 +1,355 @@
+syntax = "proto3";
+
+package aether.platform.v1.admin;
+
+option go_package = "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin;adminv1";
+
+// ============================================================
+// Admin messages — AdminService surface for the unified credential
+// center + backends (State / Infra Repo / Module Sources) + Teams.
+//
+// Naming follows buf DEFAULT lint: each RPC has a dedicated Request/Response
+// message. The domain objects (Credential / StateBackend / ModuleSource /
+// Workspace / Team) appear as nested fields of the response messages.
+//
+// Credential plaintext (`secret`) appears ONLY on CreateCredentialRequest
+// (TLS-transport). The Credential message carries `has_secret` instead —
+// plaintext is never surfaced back. See spec/21-管理凭据中心.md.
+// ============================================================
+
+// --- Credentials ---
+
+// Credential is the safe (plaintext-free) view of a credentials row.
+message Credential {
+  string id = 1;                 // snowflake, string for JS precision
+  string kind = 2;               // 'git' | 'state' | 'cloud' | 'registry'
+  string name = 3;
+  string credential_type = 4;    // git: https_token|ssh_key; state: aksk
+  string target_host = 5;
+  string username = 6;           // git: oauth2/username; state: Access Key (public id)
+  bool   has_secret = 7;         // true iff a secret_blob is stored
+  string status = 8;             // 'active' | 'revoked' | 'expired'
+  string last_used_at = 9;       // RFC3339, empty if never used
+  string created_at = 10;
+}
+
+message CreateCredentialRequest {
+  string kind = 1;               // 'git' | 'state'
+  string name = 2;
+  string credential_type = 3;
+  string target_host = 4;
+  string username = 5;
+  string secret = 6;             // plaintext, only on this request; never returned
+}
+
+message CreateCredentialResponse {
+  Credential credential = 1;
+}
+
+message ListCredentialsRequest {
+  string kind = 1;               // optional filter; empty = all
+}
+
+message ListCredentialsResponse {
+  repeated Credential items = 1;
+}
+
+message DeleteCredentialRequest {
+  string id = 1;
+}
+
+message DeleteCredentialResponse {}
+
+message TestCredentialRequest {
+  string id = 1;
+}
+
+// TestCredentialResponse surfaces a real probe (git ls-remote / S3 HeadBucket).
+// `message` MUST NOT contain any secret fragment.
+message TestCredentialResponse {
+  bool   ok = 1;
+  string message = 2;
+  int32  latency_ms = 3;
+}
+
+// --- State Backends ---
+
+message StateBackend {
+  string id = 1;
+  string name = 2;
+  string kind = 3;               // s3 | oss | local
+  string bucket = 4;
+  string region = 5;
+  string endpoint = 6;
+  string access_style = 7;       // oidc | aksk | anonymous
+  string credential_id = 8;      // empty = none (oidc/anonymous or public)
+  string credential_name = 9;    // denormalized for UI; empty if none
+  bool   is_default = 10;
+  bool   encrypt = 11;
+  string lock_table = 12;
+  string created_at = 13;
+}
+
+message SaveStateBackendRequest {
+  string id = 1;                 // empty = create; non-empty = update
+  string name = 2;
+  string kind = 3;
+  string bucket = 4;
+  string region = 5;
+  string endpoint = 6;
+  string access_style = 7;
+  string credential_id = 8;      // aksk required; oidc/anonymous must be empty
+  bool   is_default = 9;
+  bool   encrypt = 10;
+  string lock_table = 11;
+}
+
+message SaveStateBackendResponse {
+  StateBackend state_backend = 1;
+}
+
+message ListStateBackendsRequest {}
+
+message ListStateBackendsResponse {
+  repeated StateBackend items = 1;
+}
+
+message DeleteStateBackendRequest {
+  string id = 1;
+}
+
+message DeleteStateBackendResponse {}
+
+// --- Module Sources ---
+
+message ModuleSource {
+  string id = 1;
+  string name = 2;
+  string git_url = 3;
+  string default_branch = 4;
+  string credential_id = 5;      // empty = public repo
+  string credential_name = 6;    // denormalized for UI
+  bool   is_default = 7;
+  string created_at = 8;
+}
+
+message SaveModuleSourceRequest {
+  string id = 1;                 // empty = create
+  string name = 2;
+  string git_url = 3;
+  string default_branch = 4;
+  string credential_id = 5;      // DEPRECATED — kept for backward compat. Prefer token below.
+  bool   is_default = 6;
+  // W6 inline credential entry: if token is non-empty, the backend creates a
+  // credentials(kind=git) row and links it to this module source. This lets
+  // the operator record URL + token in one form (no separate credential step).
+  // If both credential_id and token are set, token wins (creates/updates).
+  // If both are empty, the source is treated as a public repo.
+  string token_username = 7;    // optional; defaults to "oauth2"
+  string token = 8;             // plaintext, only on this request; never returned
+}
+
+message SaveModuleSourceResponse {
+  ModuleSource module_source = 1;
+}
+
+message ListModuleSourcesRequest {}
+
+message ListModuleSourcesResponse {
+  repeated ModuleSource items = 1;
+}
+
+message DeleteModuleSourceRequest {
+  string id = 1;
+}
+
+message DeleteModuleSourceResponse {}
+
+// --- Workspaces (infra-repo) ---
+
+message Workspace {
+  string id = 1;
+  string name = 2;
+  string remote_url = 3;
+  string default_branch = 4;
+  string credential_id = 5;
+  string credential_name = 6;
+  string created_at = 7;
+}
+
+message SaveWorkspaceRequest {
+  string name = 1;               // logical name; default "infra" if empty
+  string remote_url = 2;
+  string default_branch = 3;     // default "main"
+  string credential_id = 4;      // DEPRECATED — kept for backward compat. Prefer token below.
+  // W6 inline credential entry (same shape as SaveModuleSourceRequest).
+  string token_username = 5;    // optional; defaults to "oauth2"
+  string token = 6;             // plaintext, only on this request; never returned
+}
+
+message SaveWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message GetWorkspaceRequest {}
+
+message GetWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+// --- Teams ---
+
+message Team {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  string kind = 4;               // platform | dba | middleware | business
+  string status = 5;
+}
+
+message CreateTeamRequest {
+  string name = 1;
+  string slug = 2;
+  string kind = 3;               // default 'business' if empty
+}
+
+message CreateTeamResponse {
+  Team team = 1;
+}
+
+message ListTeamsRequest {}
+
+message ListTeamsResponse {
+  repeated Team items = 1;
+}
+
+// --- Cloud Accounts (D23) ---
+
+// CloudAccount is the safe (plaintext-free) view of a cloud_accounts row. The
+// Bootstrap AK/SK is stored encrypted in a linked credentials row; this message
+// only surfaces has_bootstrap_credential.
+message CloudAccount {
+  string id = 1;
+  string provider = 2;            // aliyun | aws | azure | gcp
+  string account_id = 3;          // cloud-native account number
+  string name = 4;
+  string alias = 5;
+  string display_name = 6;
+  string default_region = 7;
+  string status = 8;              // active | suspended
+  bool   has_bootstrap_credential = 9;
+  string bootstrap_status = 10;   // ok | rotate | none
+  bool   oidc_trust_configured = 11;
+  string created_at = 12;
+}
+
+message SaveCloudAccountRequest {
+  string id = 1;                  // empty = create
+  string provider = 2;
+  string account_id = 3;
+  string name = 4;
+  string alias = 5;
+  string display_name = 6;
+  string default_region = 7;
+  // W6 inline bootstrap credential: when both are non-empty, the backend
+  // creates a credentials(kind=cloud, credential_type=bootstrap) row and links
+  // it to cloud_accounts.bootstrap_credential_id. On update with empty values,
+  // the existing bootstrap credential is preserved.
+  string bootstrap_access_key = 8;  // plaintext, only on this request; never returned
+  string bootstrap_secret_key = 9;  // plaintext, only on this request; never returned
+}
+
+message SaveCloudAccountResponse {
+  CloudAccount cloud_account = 1;
+}
+
+message ListCloudAccountsRequest {
+  string team_id = 1;             // optional filter: only accounts granted to this team
+}
+
+message ListCloudAccountsResponse {
+  repeated CloudAccount items = 1;
+}
+
+message DeleteCloudAccountRequest {
+  string id = 1;
+}
+
+message DeleteCloudAccountResponse {}
+
+// --- Team Cloud Grants (D23 authorization matrix) ---
+
+message TeamCloudGrant {
+  string id = 1;
+  string team_id = 2;
+  string team_name = 3;           // denormalized for UI
+  string cloud_account_id = 4;
+  string cloud_account_name = 5;  // denormalized for UI
+  repeated string allowed_layers = 6;   // [] = all
+  repeated string env_scope = 7;        // [] = all
+  bool   enabled = 8;
+  string granted_by = 9;
+  string created_at = 10;
+}
+
+message SaveTeamGrantRequest {
+  string id = 1;                  // empty = create
+  string team_id = 2;
+  string cloud_account_id = 3;
+  repeated string allowed_layers = 4;  // [] = all
+  repeated string env_scope = 5;       // [] = all
+  bool   enabled = 6;
+}
+
+message SaveTeamGrantResponse {
+  TeamCloudGrant grant = 1;
+}
+
+message ListTeamGrantsRequest {
+  string team_id = 1;             // optional filter
+  string cloud_account_id = 2;    // optional filter
+}
+
+message ListTeamGrantsResponse {
+  repeated TeamCloudGrant items = 1;
+}
+
+message DeleteTeamGrantRequest {
+  string id = 1;
+}
+
+message DeleteTeamGrantResponse {}
+
+// --- Catalog Categories (dynamic taxonomy) ---
+
+// CatalogCategory is one admin-curated category (mirrors layer_logical_refs).
+message CatalogCategory {
+  string logical_id = 1;     // stable slug, e.g. "database"
+  string display_name = 2;   // "数据库"
+  int32  sort_order = 3;     // UI ordering
+  string notes = 4;
+  string created_at = 5;
+}
+
+message SaveCatalogCategoryRequest {
+  string logical_id = 1;     // empty = create; non-empty = update
+  string display_name = 2;
+  int32  sort_order = 3;
+  string notes = 4;
+}
+
+message SaveCatalogCategoryResponse {
+  CatalogCategory category = 1;
+}
+
+message ListCatalogCategoriesRequest {}
+
+message ListCatalogCategoriesResponse {
+  repeated CatalogCategory items = 1;
+}
+
+message DeleteCatalogCategoryRequest {
+  string logical_id = 1;
+}
+
+message DeleteCatalogCategoryResponse {}

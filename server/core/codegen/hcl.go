@@ -192,12 +192,12 @@ func isHCLIdentifier(s string) bool {
 	}
 	for i, r := range s {
 		if i == 0 {
-			if !(r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+			if r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
 				return false
 			}
 			continue
 		}
-		if !(r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
+		if r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
 			return false
 		}
 	}

@@ -33,6 +33,22 @@ type Config struct {
 	Connect   ConnectConfig   `mapstructure:"connect"`
 	OTel      OTelConfig      `mapstructure:"otel"`
 	Snowflake SnowflakeConfig `mapstructure:"snowflake"`
+	Workspace WorkspaceConfig `mapstructure:"workspace"`
+	Terramate TerramateConfig `mapstructure:"terramate"`
+}
+
+// WorkspaceConfig holds the infra-repo worktree root + node identity.
+// W7-B: used by workspace.NewManager to clone/checkout per-request worktrees.
+type WorkspaceConfig struct {
+	WorktreeRoot string `mapstructure:"worktree_root"` // absolute path to the worktree root dir
+	NodeID       string `mapstructure:"node_id"`       // unique node id (for Shared Clone isolation)
+}
+
+// TerramateConfig holds the terramate + terraform binary paths.
+// W7-B: used by PlanApplyRunner to shell out to terramate/terraform.
+type TerramateConfig struct {
+	BinaryPath    string `mapstructure:"binary_path"`    // path to terramate binary; default "terramate"
+	TerraformPath string `mapstructure:"terraform_path"` // path to terraform binary; default "terraform"
 }
 
 // SnowflakeConfig holds the snowflake ID generator node coordinates.
@@ -144,6 +160,13 @@ func Load(configPath, env string) (*Config, error) {
 	// override via config file or AETHER_SNOWFLAKE_MACHINE_ID/DATACENTER_ID.
 	v.SetDefault("snowflake.machine_id", 0)
 	v.SetDefault("snowflake.datacenter_id", 0)
+
+	// W7-B: workspace + terramate defaults. Override via config file or
+	// AETHER_WORKSPACE_WORKTREE_ROOT / AETHER_TERRAMATE_BINARY_PATH env vars.
+	v.SetDefault("workspace.worktree_root", "./tmp/workspaces")
+	v.SetDefault("workspace.node_id", "node-0")
+	v.SetDefault("terramate.binary_path", "terramate")
+	v.SetDefault("terramate.terraform_path", "terraform")
 
 	// Layer 3: config file (yaml)
 	// File not existing is OK — fall back to env + defaults (dev convenience).

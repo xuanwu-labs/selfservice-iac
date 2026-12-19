@@ -2,11 +2,14 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/terramate"
 )
 
 // --- Fakes ----------------------------------------------------------------
@@ -45,23 +48,29 @@ type fakeTerramateRunner struct {
 	mu          sync.Mutex
 	planCalls   int
 	applyCalls  int
-	planResult  PlanResult
+	planResult  *terramate.PlanArtifact
 	planErr     error
-	applyResult ApplyResult
+	applyResult *terramate.ApplyOutput
 	applyErr    error
 }
 
-func (f *fakeTerramateRunner) RunPlan(_ context.Context, _ string, _ []string) (PlanResult, error) {
+func (f *fakeTerramateRunner) RunPlan(_ context.Context, _ string, _ *terramate.PlanCtx) (*terramate.PlanArtifact, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.planCalls++
+	if f.planResult == nil {
+		f.planResult = &terramate.PlanArtifact{PlanFile: "plan.tfplan", PlanHash: "abc"}
+	}
 	return f.planResult, f.planErr
 }
 
-func (f *fakeTerramateRunner) RunApplySavedPlan(_ context.Context, _ string, _ string) (ApplyResult, error) {
+func (f *fakeTerramateRunner) RunApply(_ context.Context, _ string, _ string, _ *terramate.PlanCtx) (*terramate.ApplyOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.applyCalls++
+	if f.applyResult == nil {
+		f.applyResult = &terramate.ApplyOutput{ExitCode: 0}
+	}
 	return f.applyResult, f.applyErr
 }
 
@@ -83,6 +92,10 @@ func (f *fakeWorkspaceManager) WriteFiles(_ context.Context, _ int64, files code
 		return "", f.err
 	}
 	return f.commitSHA, nil
+}
+
+func (f *fakeWorkspaceManager) CheckoutCommit(_ context.Context, _ int64, _ string) (string, error) {
+	return "/tmp/fake-workdir", nil
 }
 
 // fakeDecisionRecorder captures approval decisions made by ApprovalService.
@@ -114,6 +127,9 @@ func (f *fakeDecisionRecorder) RecordApprovalDecision(_ context.Context, request
 type memRequestStore struct {
 	mu  sync.Mutex
 	req Request
+	// resolvedParams records the last provenance snapshot written by the
+	// generating stage (D28 / W13 B9 assertions).
+	resolvedParams []byte
 	// failOnUpdate, if set, makes the next UpdateStatus return this error
 	// (for error-path tests).
 	updateErr error
@@ -141,6 +157,24 @@ func (s *memRequestStore) UpdateStatus(_ context.Context, _ int64, status string
 	return nil
 }
 
+func (s *memRequestStore) UpdateResolvedParams(_ context.Context, _ int64, paramsJSON []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.resolvedParams = paramsJSON
+	return nil
+}
+
+func (s *memRequestStore) UpdatePinnedCommit(_ context.Context, _ int64, commitSHA string, version int32) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.req.Version != version {
+		return errors.New("optimistic lock mismatch")
+	}
+	s.req.PinnedCommit = &commitSHA
+	s.req.Version = version + 1
+	return nil
+}
+
 // newTestPipeline assembles a Pipeline with fakes and returns the fakes alongside
 // so a test can assert on their state after Execute runs.
 func newTestPipeline(initialStatus string) (*Pipeline, *fakeCodeGenerator, *fakeTerramateRunner, *fakeWorkspaceManager, *memRequestStore, *MemEventRecorder) {
@@ -150,7 +184,7 @@ func newTestPipeline(initialStatus string) (*Pipeline, *fakeCodeGenerator, *fake
 	store := &memRequestStore{req: Request{ID: 1, Status: initialStatus, Version: 1}}
 	rec := &MemEventRecorder{}
 	logger := NewEventLogger(rec)
-	p := NewPipeline(cg, tr, ws, store, logger)
+	p := NewPipeline(cg, tr, ws, store, logger, nil, nil, nil, nil, nil, nil)
 	return p, cg, tr, ws, store, rec
 }
 
@@ -180,7 +214,7 @@ func TestPipeline_SubmittedToPlanReady(t *testing.T) {
 		t.Errorf("terramate.RunPlan called %d times, want 1", tr.planCalls)
 	}
 	if tr.applyCalls != 0 {
-		t.Errorf("terramate.RunApplySavedPlan called %d times, want 0 (no approval yet)", tr.applyCalls)
+		t.Errorf("terramate.RunApply called %d times, want 0 (no approval yet)", tr.applyCalls)
 	}
 	// 4 transitions: submit, gen_done, plan_done, request_approval.
 	if got := rec.Count(); got != 4 {
@@ -201,11 +235,66 @@ func TestPipeline_ApplyAfterApproval(t *testing.T) {
 		t.Errorf("final status = %q, want %q", got, StatusSucceeded)
 	}
 	if tr.applyCalls != 1 {
-		t.Errorf("terramate.RunApplySavedPlan called %d times, want 1", tr.applyCalls)
+		t.Errorf("terramate.RunApply called %d times, want 1", tr.applyCalls)
 	}
 	// 2 transitions: apply_done, reconcile_done.
 	if got := rec.Count(); got != 2 {
 		t.Errorf("logged %d events, want 2 (apply_done/reconcile_done)", got)
+	}
+}
+
+// TestEventLogger_NoteRow: a log call that carries a note stores the note
+// itself, not an empty "from -> to" transition.
+func TestEventLogger_NoteRow(t *testing.T) {
+	rec := &MemEventRecorder{}
+	logger := NewEventLogger(rec)
+
+	if err := logger.LogEvent(context.Background(), 7, "", "", "pipeline", map[string]any{"note": "saved plan was stale"}); err != nil {
+		t.Fatalf("LogEvent returned error: %v", err)
+	}
+	got := rec.Last()
+	if got == nil || got.Message != "saved plan was stale" {
+		t.Fatalf("logged message = %v, want the note", got)
+	}
+	if got.FromStatus != nil || got.ToStatus != nil {
+		t.Errorf("a note row is not a state transition, got %v -> %v", got.FromStatus, got.ToStatus)
+	}
+}
+
+// TestPipeline_RecordsReplannedApply: when the runner reports that the plan
+// it applied was planned again (a new stack's saved plan is stale by apply
+// time), the request's timeline says so; the approved plan file being applied
+// leaves no such row.
+func TestPipeline_RecordsReplannedApply(t *testing.T) {
+	tests := []struct {
+		name      string
+		replanned bool
+		wantNotes int
+	}{
+		{name: "applied the approved plan file", replanned: false, wantNotes: 0},
+		{name: "applied a plan planned again", replanned: true, wantNotes: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, _, tr, _, store, rec := newTestPipeline(StatusApplying)
+			tr.applyResult = &terramate.ApplyOutput{ExitCode: 0, Replanned: tt.replanned}
+
+			if err := p.Execute(context.Background(), 1); err != nil {
+				t.Fatalf("Execute returned error: %v", err)
+			}
+			if got := store.req.Status; got != StatusSucceeded {
+				t.Fatalf("final status = %q, want %q", got, StatusSucceeded)
+			}
+			notes := 0
+			for _, e := range rec.Events {
+				if strings.Contains(e.Message, "重新生成") {
+					notes++
+				}
+			}
+			if notes != tt.wantNotes {
+				t.Errorf("timeline rows about a re-planned apply = %d, want %d; events: %+v", notes, tt.wantNotes, rec.Events)
+			}
+		})
 	}
 }
 
@@ -270,7 +359,7 @@ func TestPipeline_PlanFails(t *testing.T) {
 // transitions to failed_retryable (transient, retryable).
 func TestPipeline_ApplyTransientFail(t *testing.T) {
 	p, _, tr, _, store, _ := newTestPipeline(StatusApplying)
-	tr.applyResult = ApplyResult{ExitCode: 1, Stderr: "rate limited"}
+	tr.applyResult = &terramate.ApplyOutput{ExitCode: 1, Stderr: "rate limited"}
 	tr.applyErr = errors.New("exit status 1")
 
 	if err := p.Execute(context.Background(), 1); err == nil {
@@ -364,5 +453,30 @@ func TestApproval_WrongStatus(t *testing.T) {
 	}
 	if len(drec.decisions) != 0 {
 		t.Errorf("recorded %d decisions, want 0 (guard failed before recording)", len(drec.decisions))
+	}
+}
+
+// TestPipeline_GeneratingPersistsProvenance pins the D28 invariant (W13 B9):
+// the generating stage MUST write the codegen input snapshot to
+// requests.resolved_params_json — "code generation completed, provenance written"
+// is a doc-08 §4 MUST that was previously never implemented.
+func TestPipeline_GeneratingPersistsProvenance(t *testing.T) {
+	p, _, _, _, store, _ := newTestPipeline(StatusGenerating)
+
+	if err := p.Execute(context.Background(), 1); err != nil {
+		t.Fatalf("Execute returned error: %v", err)
+	}
+
+	if len(store.resolvedParams) == 0 {
+		t.Fatal("generating stage did not persist resolved_params_json (D28 provenance invariant)")
+	}
+	var snap map[string]any
+	if err := json.Unmarshal(store.resolvedParams, &snap); err != nil {
+		t.Fatalf("provenance snapshot is not JSON: %v", err)
+	}
+	for _, key := range []string{"component", "cardinality", "form_values", "governance", "dependencies"} {
+		if _, ok := snap[key]; !ok {
+			t.Errorf("provenance snapshot missing %q: %v", key, snap)
+		}
 	}
 }

@@ -18,6 +18,8 @@
 | TD-001 | wire CLI 工具链失败（NewManager 多参数歧义） | P2 | Platform Dev |
 | TD-002 | Windows 开发环境 Docker 不可用（DB 测试 14 FAIL） | P3 | Platform Dev |
 | TD-003 | 测试内嵌 migration 滞后（pkg/db/migrations 缺文件） | P3 | Platform Dev |
+| TD-004 | Provider / Executor 配置 UI 移除（W5 重设计，待 Phase 2 spec） | P3 | Platform Dev |
+| TD-005 | 凭据密文 AES-GCM fallback（待 Vault/KMS，Phase 2） | P2 | Platform Dev |
 
 ## 1a. 技术债追踪（2026-07-29 记录）
 
@@ -59,12 +61,39 @@
 
 **根因**：migration 文件在 `server/cmd/migrate/migrations/` 新增后，忘记同步到 `server/pkg/db/migrations/`（testcontainers embed 用的是后者）。
 
-**临时方案**：W3 实现时 Agent 已手动同步（复制 013/014/015 到 pkg/db/migrations/）。
+**临时方案**：W3 实现时 Agent 已手动同步（复制 013/014/015 到 pkg/db/migrations/）。W5 实现 016/017 时同步复制（本次已做）。
 
 **Phase 2 修复**：
 - 方案 A：改为 `//go:embed ../../cmd/migrate/migrations/*.sql`（单一真相源）
 - 方案 B：CI 检查 `diff server/cmd/migrate/migrations/ server/pkg/db/migrations/`（一致性校验）
 - 方案 C：testdb 直接用 cmd/migrate 的 goose runner（不 embed 副本）
+
+### TD-004：Provider / Executor 配置 UI 移除（2026-07-30 W5 记录）
+
+**现象**：Admin 页面原有的「Provider 配置」和「执行配置」两个 Tab 在 W5 重设计时被移除。
+
+**根因**：这两个 Tab 在 MVP 是**纯前端展示态**（只改 React state，不落库），违反"所有界面都接真实接口"的产品要求。W5 把 Admin 重构为两 Tab（凭据 + 后端）后，这两个无后端支撑的 Tab 被主动移除以保持界面诚实（Apple HIG Clarity）。
+
+**临时方案**：UI 上不可见；Provider 选择已在模块注册页（Provider 下拉，硬编码 6 项）；Executor 模式由配置文件 + env 决定（D20 四模式）。
+
+**Phase 2 修复**：
+- 方案 A：为 Provider 配置建 `provider_configs` 表 + AdminService RPC（镜像凭据中心模式）
+- 方案 B：Executor 模式（process/container/kubernetes/remote）走 `executor_profiles` 表 + ImageBuilder/ImageRegistry 配置 UI
+- 两者都应在有完整 spec + 真实接口后再加回 UI，不重复 MVP 的"假按钮"错误
+
+### TD-005：凭据密文 AES-GCM fallback（2026-07-30 W5 记录）
+
+**现象**：MVP 凭据密文用 AES-256-GCM 加密后存 DB `credentials.secret_blob`，密钥来自 `AETHER_SECRET_KEY` env。
+
+**根因**：D23 要求"DB 不存明文，仅存引用"，但 MVP 没有 Vault/KMS。AES-GCM 内嵌 SecretStore 是 docs/06 §2 + docs/06a Day-0 前置项写明的 "平台内嵌 secret store 至少一种可用" fallback。
+
+**临时方案**：`AETHER_SECRET_KEY` 缺失时启动随机生成 + WARN（dev only，重启后旧密文解不开）；生产 MUST 设置该 env。
+
+**Phase 2 修复**：
+- 方案 A：接 Vault（`credentials.secret_ref` 列已预留为 `vault://path`），SecretStore 接口不变只换 Resolve 内部
+- 方案 B：接云 KMS（AWS KMS / alicloud KMS），同上
+- 方案 C：保持 AES-GCM 但加密钥轮换 UI（`rotate_after` 字段，本 W5 已预留 schema 但 UI 未做）
+- 迁移路径：密文格式 `base64(nonce||ciphertext+tag)` 不变；Vault 模式下 `secret_blob` 留空、`secret_ref` 填 vault 路径，`Resolve` 优先读 `secret_ref`
 
 ## 2. RB-001 apply interrupted
 

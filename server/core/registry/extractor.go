@@ -44,7 +44,7 @@ type Contract struct {
 	Variables []ContractVariable `json:"variables"`
 	Outputs   []ContractOutput   `json:"outputs"`
 	// Providers mirrors required_providers from versions.tf (Gap 1 fix).
-	// Stored separately in module_versions.providers_json by RegistryService;
+	// Stored separately in module_versions.required_providers_json by RegistryService;
 	// included here so callers can inspect the full module surface in one type.
 	Providers    []ContractProvider `json:"providers,omitempty"`
 	RequiredCore []string           `json:"required_core,omitempty"`
@@ -55,7 +55,7 @@ type Contract struct {
 }
 
 // ContractProvider is one required_provider entry from versions.tf, used to
-// populate module_versions.providers_json (D22 toolchain compatibility check).
+// populate module_versions.required_providers_json (D22 toolchain compatibility check).
 type ContractProvider struct {
 	LocalName   string   `json:"local_name"`            // e.g. "alicloud"
 	Source      string   `json:"source"`                // e.g. "aliyun/alicloud"
@@ -118,7 +118,7 @@ func (e *ContractExtractor) Extract(moduleDir string) (*Contract, error) {
 	}
 
 	// Providers (Gap 1 fix): extract required_providers + required_core from
-	// versions.tf → module_versions.providers_json (D22 toolchain check input).
+	// versions.tf → module_versions.required_providers_json (D22 toolchain check input).
 	contract.RequiredCore = mod.RequiredCore
 	for localName, req := range mod.RequiredProviders {
 		contract.Providers = append(contract.Providers, ContractProvider{

@@ -11,4 +11,6 @@ module "{{.ComponentName}}" {
   {{.}} = each.value.{{.}}
 {{end}}{{end}}{{range $name, $val := .SharedVars}}
   {{$name}} = {{$val|renderHCL}}
+{{end}}{{range .SensitiveVars}}
+  {{.}} = var.{{.}}
 {{end}}}

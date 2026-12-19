@@ -2,10 +2,12 @@
 // (catalog_items.form_schema_json) from a registry.Contract (W1-03 D3).
 //
 // The contract captures every scalar variable of a module. The form schema
-// crops that down to ONLY what an end user (requester) should see: secrets and
-// platform-inferable identifiers are hidden, required fields are surfaced (and
-// enforced via the `required` array), and optional fields with a scalar default
-// are exposed as pre-filled defaults the user can override.
+// crops that down to ONLY what an end user (requester) should see:
+// platform-injected identifiers are hidden, sensitive scalar strings are
+// exposed as password fields (no default; D51 — CreateRequest seals them),
+// required fields are surfaced (and enforced via the `required` array), and
+// optional fields with a scalar default are exposed as pre-filled defaults
+// the user can override.
 //
 // The output is a Draft 2020-12 JSON Schema document; it is re-checked at
 // publish time by the D40 Validator (validator.go) before being persisted.
@@ -20,39 +22,34 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 )
 
-// platformInferredVars is the MVP heuristic (W1-03 D3) for variables that the
-// platform injects at request resolution time (doc 08 param pipeline S1-S5):
-// they are NOT user-facing, so they are hidden from the form regardless of
-// required/default. Matching is case-insensitive on the bare variable name
-// (terraform identifiers are lowercase by convention).
-//
-// Verified against atomic/ecs, atomic/rds, atomic/vpc modules in
-// terraform-alicloud-modules: these are the cross-layer injected variables
-// that the platform resolves via env_tenant_bindings + stack_dependencies
-// (S4/S7 of the D28 parameter pipeline), NOT user-facing form fields.
-//
-// region / vpc_id / subnet_id / vswitch_id     — injected from envtenant bindings (S4)
-// security_group_ids / security_group_id       — injected from stack_dependencies (S7)
-// tenant                                       — injected from request.tenant_id
-// env                                          — injected from request.env_id
-var platformInferredVars = map[string]struct{}{
-	"region":             {},
-	"vpc_id":             {},
-	"subnet_id":          {},
-	"vswitch_id":         {},
-	"security_group_ids": {},
-	"security_group_id":  {},
-	"tenant":             {},
-	"env":                {},
-}
+// platformInferredVars (hardcoded hide-list) was REMOVED in W13 R1: the
+// hide-set now comes from module_dependencies (the declared injection
+// contract), passed to GenerateFormSchema as injectedVars. See
+// formgen_injected_test.go for the pinned behavior.
 
 // GenerateFormSchema crops a module contract down to the user-visible form
 // schema (W1-03 D3). It is a free function: no state is needed and the result
-// is a pure function of the input contract, which makes it trivially testable.
+// is a pure function of the input contract + injected set, which makes it
+// trivially testable.
+//
+// injectedVars is the set of variable names the platform injects at request
+// resolution time — derived from module_dependencies (declared at
+// registration, W13 R1). It REPLACES the old hardcoded platformInferredVars
+// name list: a variable the platform does NOT inject must be user-fillable,
+// otherwise a module with e.g. a required vpc_id and no dependency row would
+// be unsatisfiable (hidden from the form AND never injected).
 //
 // Cropping rules (applied in order, first match wins):
-//  1. HIDE if Sensitive=true   — runtime injection (secrets), never user-facing.
-//  2. HIDE if platform-inferred (region, vpc_id, subnet_id, tenant, env).
+//  1. HIDE if in injectedVars  — platform-injected via module_dependencies
+//     (wins over everything, sensitive included: an injected secret is never
+//     user-facing).
+//  2. SENSITIVE (D51): a sensitive variable is user-FILLABLE only as a
+//     password field, only when it is a scalar string: property carries
+//     {"type":"string","writeOnly":true,"ui:widget":"password"} and NO
+//     default (the value must arrive fresh from the user; CreateRequest seals
+//     it before persisting). Required sensitive strings join `required`.
+//     Sensitive variables of any other (complex) type are HIDDEN — they
+//     cannot render as a password input and must not leak as literals.
 //  3. EXPOSE if Required=true  — added to `properties` AND `required`.
 //  4. EXPOSE if Required=false with a scalar Default — added to `properties`
 //     with that `default` (user may override).
@@ -64,21 +61,44 @@ var platformInferredVars = map[string]struct{}{
 //
 // `properties` and `required` are always present (possibly empty) so the
 // document is a legal object schema even when nothing is user-visible.
-func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
+func GenerateFormSchema(contract *registry.Contract, injectedVars []string) (json.RawMessage, error) {
 	if contract == nil {
 		return nil, fmt.Errorf("formgen: contract is nil")
+	}
+	injected := make(map[string]struct{}, len(injectedVars))
+	for _, v := range injectedVars {
+		injected[strings.ToLower(strings.TrimSpace(v))] = struct{}{}
 	}
 
 	properties := make(map[string]map[string]any)
 	var required []string
 
 	for _, v := range contract.Variables {
-		// Rule 1: secrets are never user-facing.
-		if v.Sensitive {
+		// Rule 1: platform-injected identifiers (module_dependencies) —
+		// never user-facing, sensitive or not.
+		if _, ok := injected[strings.ToLower(strings.TrimSpace(v.Name))]; ok {
 			continue
 		}
-		// Rule 2: platform-injected identifiers.
-		if isPlatformInferred(v.Name) {
+
+		// Rule 2 (D51): sensitive variables. Expose scalar strings as
+		// password fields (no default — secrets must be freshly entered);
+		// hide everything else.
+		if v.Sensitive {
+			if strings.TrimSpace(v.Type) != "string" {
+				continue
+			}
+			prop := map[string]any{
+				"type":      "string",
+				"writeOnly": true,
+				"ui:widget": "password",
+			}
+			if v.Description != "" {
+				prop["description"] = v.Description
+			}
+			properties[v.Name] = prop
+			if v.Required {
+				required = append(required, v.Name)
+			}
 			continue
 		}
 
@@ -114,7 +134,14 @@ func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
 	schema := map[string]any{
 		"type":       "object",
 		"properties": properties,
-		"required":   required,
+	}
+	// Ensure required is never nil — JSON marshals nil []string as null, but
+	// JSON Schema Draft 2020-12 requires an array (even empty). Initialize to
+	// []string{} when no user-visible required fields exist.
+	if len(required) > 0 {
+		schema["required"] = required
+	} else {
+		schema["required"] = []string{}
 	}
 
 	buf, err := json.Marshal(schema)
@@ -122,13 +149,6 @@ func GenerateFormSchema(contract *registry.Contract) (json.RawMessage, error) {
 		return nil, fmt.Errorf("formgen: marshal form schema: %w", err)
 	}
 	return buf, nil
-}
-
-// isPlatformInferred reports whether the variable name is one the platform
-// injects at resolution time. Case-insensitive on the bare name.
-func isPlatformInferred(name string) bool {
-	_, ok := platformInferredVars[strings.ToLower(strings.TrimSpace(name))]
-	return ok
 }
 
 // tfTypeToJSONSchema maps a Terraform type expression to a JSON Schema 2020-12

@@ -39,11 +39,12 @@ type Server struct {
 func NewServer(cfg *config.Config, ginEngine *gin.Engine, mwCfg *middleware.ServerConfig, logger *otelzap.Logger) *Server {
 	mux := http.NewServeMux()
 
-	// Mount Connect-RPC handlers under /api/ prefix (if enabled).
-	// Actual path: /api/aether.platform.v1.CatalogService/ListItems
+	// Mount Connect-RPC handlers (if enabled).
+	// Connect paths look like: /aether.platform.v1.catalog.CatalogService/ListItems
+	// ServeMux longest-prefix matching ensures these match before the "/" catch-all.
 	if cfg.Connect.Enabled {
 		for _, h := range mwCfg.ConnectHandlers {
-			mux.Handle("/api"+h.Path, h.Handler)
+			mux.Handle(h.Path, h.Handler)
 		}
 	}
 	// Gin handles operational endpoints (healthz, ready, metrics).
@@ -51,8 +52,15 @@ func NewServer(cfg *config.Config, ginEngine *gin.Engine, mwCfg *middleware.Serv
 	mux.Handle("/ready", ginEngine)
 	mux.Handle("/metrics", ginEngine)
 
+	// NOTE: /admin/* is NO LONGER served by gin. Admin operations now flow
+	// through the AdminService Connect-RPC handler (registered above as part
+	// of mwCfg.ConnectHandlers), which applies the full interceptor chain
+	// (Auth + RBAC + Audit + RateLimit). The old gin REST endpoints in
+	// api/http/admin.go have been removed (see spec/22-管理后端配置.md).
+
 	// Embedded frontend SPA (go:embed from server/internal/web/dist/).
 	// Serves React app with SPA fallback for client-side routing.
+	// Registered last so ServeMux longest-prefix matching prefers Connect + Gin routes.
 	mux.Handle("/", web.Handler())
 
 	return &Server{

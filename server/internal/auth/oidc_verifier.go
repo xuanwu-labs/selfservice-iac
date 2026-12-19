@@ -281,7 +281,9 @@ func fetchJWKS(ctx context.Context, httpClient *http.Client, url string) (*jwksR
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	// Close error is ignored on purpose: the response has already been read
+	// and a failed close must not mask the fetch result.
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		return nil, fmt.Errorf("jwks %s: status %d: %s", url, resp.StatusCode, string(body))
