@@ -823,9 +823,9 @@ func (h *AdminHandler) ListCloudAccounts(
 		err  error
 	)
 	if req.Msg.TeamId != "" {
-		teamID, err := parseID(req.Msg.TeamId, "team_id")
-		if err != nil {
-			return nil, err
+		teamID, perr := parseID(req.Msg.TeamId, "team_id")
+		if perr != nil {
+			return nil, perr
 		}
 		rows, err = h.pool.Query(ctx, `
 			SELECT DISTINCT ca.id, ca.provider, ca.account_id, ca.name, ca.alias,
@@ -923,9 +923,9 @@ func (h *AdminHandler) SaveTeamGrant(
 			&row.ID, &row.TeamID, &row.CloudAccountID, &row.AllowedLayers, &row.EnvScope,
 			&row.Enabled, &row.GrantedBy, &row.CreatedAt)
 	} else {
-		id, err := parseID(in.Id, "id")
-		if err != nil {
-			return nil, err
+		id, perr := parseID(in.Id, "id")
+		if perr != nil {
+			return nil, perr
 		}
 		const q = `UPDATE team_cloud_grants SET
 		    team_id=$2, cloud_account_id=$3, allowed_layers=$4, env_scope_json=$5,
