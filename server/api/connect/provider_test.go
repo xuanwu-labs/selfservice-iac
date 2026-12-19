@@ -11,9 +11,11 @@ package connect
 // provideLifecycleHandler in cmd/server/wire.go, because its W17 destroy
 // collaborators and D51 secret box are attached with setters that must
 // survive wire generation — the generated injector can only express them
-// through a composition-root provider. The test still enforces that the
-// constructor is actually referenced in cmd/server/wire.go, so the exception
-// cannot silently rot.
+// through a composition-root provider. This test keeps that exception
+// exclusive (a root-wired constructor must not be registered here as well);
+// the root wiring itself, the constructor call in wire.go and the injector
+// reaching it, is pinned by TestWiring_KeepsCompositionRootWiring in
+// cmd/server.
 
 import (
 	"go/ast"
@@ -104,21 +106,18 @@ func providerSetEntries(t *testing.T) []string {
 
 // rootWiredHandlers lists handler constructors that are wired at the
 // composition root (cmd/server/wire.go) instead of this package's
-// ProviderSet, with the reason. Each entry must still be referenced in
-// cmd/server/wire.go for the exception to hold.
+// ProviderSet, with the reason.
 var rootWiredHandlers = map[string]string{
 	"NewLifecycleHandler": "provideLifecycleHandler attaches the W17 destroy collaborators and the D51 secret box via setters",
 }
 
 func TestProviderSetRegistersEveryHandlerConstructor(t *testing.T) {
 	registered := providerSetEntries(t)
-	wireGo, err := os.ReadFile(filepath.Join("..", "..", "cmd", "server", "wire.go"))
-	require.NoError(t, err, "cmd/server/wire.go must be readable to verify root-wired handlers")
 
 	for _, ctor := range handlerConstructors(t) {
 		if reason, rootWired := rootWiredHandlers[ctor]; rootWired {
-			assert.Contains(t, string(wireGo), ctor,
-				"%s is root-wired (%s) but cmd/server/wire.go no longer references it; wire it here or re-register it in the ProviderSet",
+			assert.NotContains(t, registered, ctor,
+				"%s is wired at the composition root (%s); registering it here as well gives two bindings for one handler",
 				ctor, reason)
 			continue
 		}
