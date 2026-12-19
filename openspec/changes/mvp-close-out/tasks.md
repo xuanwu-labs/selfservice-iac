@@ -39,7 +39,7 @@
 - [x] 5.1 实现：注册表单版本字段恢复可手动输入（`normalizeVersionRef` 去掉装饰前缀）；Git 源拉取加 300ms 防抖（`web/src/pages/ModulesPage.tsx`）
 - [x] 5.2 测试：`normalizeVersionRef` 的 vitest 用例；`npx tsc --noEmit -p .`
 - [x] 5.3 实现：契约注释变更后 `buf generate`（远端插件已钉版本）；`NewEntitlementHandler` 进 ProviderSet；前端源码去除内网 IP
-- [ ] 5.3a 待维护者确认：`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项。手工写入的装配现有三处：W17 销毁协作者、D48 清单采集、D51 密封盒；重新生成时必须保留
+- [ ] 5.3a 维护者 2026-12-19 决定现在修。`make wire-gen` 仍无法运行。`wire_gen.go` 自 W7-B 起为手写维护；解除 `workspace.NewManager` 的 string 参数歧义后，wire 仍缺 15 个绑定（凭据仓储与 11 个 orchestrator 接口等）。属独立的依赖注入重构，建议移出本 change 另行立项。手工写入的装配现有三处：W17 销毁协作者、D48 清单采集、D51 密封盒；重新生成时必须保留
 - [x] 5.4 核对：生成物与契约一致（旧注释 0 处）；`go build ./...` 通过；`grep -rn '192\.168\.' web/src` 为 0 条
 - [x] 5.5 文档：change 内的契约文档对齐裁剪后的 RPC 清单（主线 specs 的同步由维护者发起 `/opsx:sync`）
 - [x] 5.6 实现：迁移工具的 `-config` 参数解析修复，`make migrate-up` / `migrate-down` / `migrate-status` 可用（`server/cmd/migrate`）
@@ -68,13 +68,13 @@
 - [x] 6.7 实现：`CreateRequest` 输入允许清单（表单 schema 之外的键拒绝，`SCHEMA_INVALID`）；`GetRequest` / `ListRequests` 对敏感值返回空串（含被迁移清洗成 `<scrubbed>` 的存量值）；工单详情对密码控件字段显示"已隐藏"（`server/core/catalog`、`server/api/connect/lifecycle.go`、`web/src`）
 - [x] 6.8 测试：允许清单纯函数的表驱动用例；proto 映射打码；前端显示逻辑的 vitest 用例
 - [x] 6.9 实现：存量清洗——已有工单 `form_values_json` 与 `resolved_params_json` 里的敏感明文替换为占位（goose 迁移，两份迁移目录同步）；开发库已执行，清洗 6 条工单 12 处，迁移前在真实数据副本上验证过；开发机遗留请求工作树已复核无明文（本地执行仓库与远端全历史均无）
-- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文。平台侧已走完 plan 与 apply 两段并核对：生成代码、库、接口、日志、事件、执行仓库本地与 Gitea 全历史 0 处明文；apply 在云侧被账号余额拒绝（`InvalidAccountStatus.NotEnoughBalance`），实例创建成功后的核对待账号恢复。维护者 2026-12-19 决定不充值：按量付费下单要求账户可用余额不低于 100 元，真实云上创建成功这一步不再验证，平台侧的验证到此为止
+- [ ] 6.10 验证：真实云上带密码申请 ECS 成功后，执行仓库、元数据库、接口响应均无明文。平台侧已走完 plan 与 apply 两段并核对：生成代码、库、接口、日志、事件、执行仓库本地与 Gitea 全历史 0 处明文；apply 在云侧被账号余额拒绝（`InvalidAccountStatus.NotEnoughBalance`），实例创建成功后的核对待账号恢复。维护者 2026-12-19 决定不充值：按量付费下单要求账户可用余额不低于 100 元，真实云上创建成功这一步不再验证，平台侧的验证到此为止。维护者 2026-12-19：先跳过，不验证
 
 ## 07-模块库与全链路一对一验证
 
 - [x] 7.1 实现（平台侧）：定位并修正 ECS 申请在真实云上 apply 失败的平台侧原因——目录项默认镜像 ID 不存在、默认规格在测试可用区无货（`server/core/catalog/defaults.go`）、必填规则误拦可选字段（见 2.5）、状态后端弃用告警（见 5.7）
-- [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）。阿里云 CLI 实测（2026-12-19，只读接口）：账号可用余额为 -2.23 元，这是根因。此前写的"`ecs.c6t.large` 另需开通 KMS"不准确：CLI 查到 KMS 可用（`ListKeys` 成功），该规格当时的报错原因待账号恢复后核实（维护者 2026-12-19：因云账号原因暂缓。维护者充值后复测（2026-12-19）：余额 17.77 元、无代金券与信用额度，申请 ECS 仍被同一错误码拒绝（工单 922095104343146496）。也就是说卡的门槛不是"余额不为负"：按量付费下单要求账户余额（含代金券）达到最低额度（阿里云文档写的是 100 元，原文页未能直接打开核对）。VVPC、交换机、安全组三个上游曾通过平台建好并保留供查看，维护者看完后已销毁，云上与执行仓库零残留。维护者 2026-12-19 决定不充值：按量付费下单要求账户可用余额不低于 100 元，不再验证
-- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留。VPC、vSwitch、安全组三个模块已通过；ECS 与 nat-gateway 同 7.1b，受账号计费状态阻断。维护者 2026-12-19 决定不充值：按量付费下单要求账户可用余额不低于 100 元：ECS 与 nat-gateway 不再验证，视为创建流程整体验证完成
+- [ ] 7.1b 待外部前提：测试账号结清欠费并充值后，在真实云上走通 ECS 与 nat-gateway（实测拦截：`InvalidAccountStatus.NotEnoughBalance`、`OperationFailed.UnpaidBillsExist`）。阿里云 CLI 实测（2026-12-19，只读接口）：账号可用余额为 -2.23 元，这是根因。此前写的"`ecs.c6t.large` 另需开通 KMS"不准确：CLI 查到 KMS 可用（`ListKeys` 成功），该规格当时的报错原因待账号恢复后核实（维护者 2026-12-19：因云账号原因暂缓。维护者充值后复测（2026-12-19）：余额 17.77 元、无代金券与信用额度，申请 ECS 仍被同一错误码拒绝（工单 922095104343146496）。也就是说卡的门槛不是"余额不为负"：按量付费下单要求账户余额（含代金券）达到最低额度（阿里云文档写的是 100 元，原文页未能直接打开核对）。VVPC、交换机、安全组三个上游曾通过平台建好并保留供查看，维护者看完后已销毁，云上与执行仓库零残留。维护者 2026-12-19 决定不充值：按量付费下单要求账户可用余额不低于 100 元，不再验证。维护者 2026-12-19：跳过，不验证
+- [ ] 7.2 验证：五个模块 ×（申请 → 审批 → apply → 清单可见 → 销毁）在真实云上逐一通过，测试后零残留。VPC、vSwitch、安全组三个模块已通过；ECS 与 nat-gateway 同 7.1b，受账号计费状态阻断。维护者 2026-12-19 决定不充值：按量付费下单要求账户可用余额不低于 100 元：ECS 与 nat-gateway 不再验证，视为创建流程整体验证完成。维护者 2026-12-19：按已通过的 3 个模块记录，其余跳过
 - [x] 7.3 验证：管理设置每个功能点一对一（零上下文 agent + 手册，逐项记录）。结果：主链路申请 → 审批 → 部署 → 清单 → 销毁全部通过，走查创建的资源已销毁、清单为空。走查报出的问题逐条核实后：详情页不显示失败原因、工单列表页签文案两处属实，已修（5.12、5.13）；交换机 apply 两秒失败属实，原因是模块的 `zone_id` 声明成默认空串而实际必填，开发库目录项已补默认可用区，根治在模块仓库（见 design 07）；手册 5 处描述不准，已修（5.14）；"重试后回到待审批"是设计行为，手册补充说明；下拉在自动化点击下不展开未能确认真实用户是否受影响。走查未能覆盖的点：上游未部署的告警、重复申请拦截、自审批被拒、下游依赖阻断销毁、销毁后 Gitea 目录移除
 - [x] 7.4 文档：操作手册对齐新行为（重复申请拦截、资源清单详情、版本手动输入、敏感字段、ECS / NAT 的账号前提）
 
@@ -95,5 +95,5 @@
 - [x] 9.4 文档：`CONTRIBUTING.md` 的提交规范对齐 `openspec/config.yaml` 与 `server/AGENTS.md`
 - [x] 9.5 实现：`server/AGENTS.md`、`server/config.yaml`、`server/.env.example` 不再含内网地址与开发库口令。开发库地址与口令改由 `AETHER_DATA_DATABASE_HOST` 与 `AETHER_DATA_DATABASE_PASSWORD` 提供，缺省时工具直接报错退出；`server/AGENTS.md` 里关于测试容器命名与清理的两处说明已更正
 - [x] 9.6 测试：`wire_gen.go` 的手工装配清单有测试守护（`TestWireGen_KeepsHandWrittenWiring`，`go test ./cmd/server/`），重新生成文件丢掉任何一处都会失败
-- [ ] 9.7 待维护者确认：两份历史评估记录（`iac-self-service-platform/assess/mvp-end-to-end-audit-20260716.md`、`platform-db-schema/audits/audit-honest-assessment.md`）里还有 3 处内网地址，属受保护的设计文档，未动
-- [ ] 9.8 待维护者确认：开发库口令仍留在本分支的 git 历史里，建议轮换
+- [x] 9.7 实现：两份历史评估记录（`iac-self-service-platform/assess/mvp-end-to-end-audit-20260716.md`、`platform-db-schema/audits/audit-honest-assessment.md`）里的 3 处内网地址替换为占位符（维护者 2026-12-19 决定修改）
+- [ ] 9.8 维护者 2026-12-19 决定暂不处理：开发库口令仍留在 git 历史里。仓库若要公开，或该口令在别处也使用，应先轮换
