@@ -93,10 +93,35 @@ func TestSaveStateBackend_BadCredentialReturnsError(t *testing.T) {
 	h := newAdminHandlerForBackendTest(t)
 
 	err := saveBackend(t, h, &adminv1.SaveStateBackendRequest{
-		Name: "badcred", Kind: "s3", Bucket: "b", IsDefault: false, CredentialId: "123456789",
+		Name: "badcred", Kind: "s3", Bucket: "b", IsDefault: false,
+		AccessStyle: "aksk", CredentialId: "123456789",
 	})
 	if err == nil {
 		t.Fatal("bad credential_id must fail")
+	}
+}
+
+// An omitted access_style means oidc, and oidc must not carry a credential.
+// The default used to be applied after validation, so this combination was
+// accepted and stored as oidc WITH the credential, against the contract the
+// handler documents.
+func TestSaveStateBackend_OmittedAccessStyleWithCredentialIsRejected(t *testing.T) {
+	h := newAdminHandlerForBackendTest(t)
+	ctx := context.Background()
+
+	err := saveBackend(t, h, &adminv1.SaveStateBackendRequest{
+		Name: "creds-without-style", Kind: "s3", Bucket: "b", CredentialId: "123",
+	})
+	if err == nil {
+		t.Fatal("an omitted access_style with a credential_id must be rejected, got nil")
+	}
+	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
+		t.Errorf("want invalid_argument, got %v (%v)", code, err)
+	}
+	var rows int
+	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM state_backends WHERE name = $1`, "creds-without-style").Scan(&rows)
+	if rows != 0 {
+		t.Errorf("no row may be stored for a rejected request, found %d", rows)
 	}
 }
 

@@ -1150,7 +1150,12 @@ func validateStateBackend(in *adminv1.SaveStateBackendRequest) error {
 	}
 	switch in.AccessStyle {
 	case "":
-		// Default to oidc for backward compat.
+		// Means oidc (the caller applies it), and oidc carries no
+		// credential: a credential without a style is a contradictory
+		// request, not something to store under the default.
+		if in.CredentialId != "" {
+			return invalidArg("credential_id requires access_style=aksk")
+		}
 	case "oidc", "anonymous":
 		if in.CredentialId != "" {
 			return invalidArg("access_style=%s must NOT set credential_id", in.AccessStyle)
