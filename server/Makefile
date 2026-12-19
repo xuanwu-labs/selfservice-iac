@@ -33,8 +33,18 @@ migrate-status:
 sqlc-gen:
 	cd pkg/db && sqlc generate
 
+# wire CLI is pinned in tools/ (separate Go module) — no global install, no
+# PATH entry. It is built from source into bin/ (gitignored) on every run.
+ifeq ($(shell go env GOOS),windows)
+WIRE := bin/wire.exe
+else
+WIRE := bin/wire
+endif
+
 wire-gen:
-	wire gen ./cmd/...
+	mkdir -p bin
+	cd tools && go build -o ../bin/ github.com/google/wire/cmd/wire
+	$(WIRE) gen ./cmd/...
 
 proto-gen:
 	cd ../contracts && buf generate

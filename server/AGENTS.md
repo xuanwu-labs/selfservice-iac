@@ -69,8 +69,10 @@ server/
 
 ## 依赖注入（wire）
 
-各层用 `wire.NewSet(...)` 定义 ProviderSet。`cmd/*/wire.go` 用 `//go:build wireinject` 触发 `wire gen`。
+各层用 `wire.NewSet(...)` 定义 ProviderSet。`cmd/*/wire.go` 是装配根（composition root，`//go:build wireinject`）：普通构造器登记在各层 ProviderSet 里，wire 按类型表达不了的装配（config 取值的字符串参数、setter 挂载的协作方、事件总线的 handler 注册、一个具体类型实现多个接口的 bind）以命名 provider 函数写在装配根里，`wire gen` 据此生成 `wire_gen.go`（生成物入库，不手改）。
 
+- **wire CLI 免安装**：版本钉在 `tools/`（独立 Go 模块，含 go.mod/go.sum）。`make wire-gen` 每次从 `tools/` 构建到 `bin/`（gitignored）再执行生成，新机器克隆即可用，不需要全局 `go install`。
+- **改装配必重跑生成**：动过装配根 provider 或 ProviderSet 后重跑 `make wire-gen`；`cmd/server/wire_gen_guard_test.go` 守护 setter 装配在生成后不丢失（`wire_gen.go` 不进 lint，靠这个测试兜底）。
 - **DI 用于启动期装配**:server 的依赖图(config→data→core→api→connect→server)在启动时全部已知,用 wire 编译期检查 + 无反射装配。
 - **不加空 ProviderSet**:如果包当前无 provider 可注入(auth/httpclient 等待 config 字段就绪),不要加空 `wire.NewSet()`——空集是仪式主义,等真正有依赖时再加。
 
@@ -350,5 +352,5 @@ make test           # 运行测试（含 race detector）
 make lint           # golangci-lint
 make migrate-up     # 应用 DB 迁移
 make sqlc-gen       # 生成 sqlc 代码
-make wire-gen       # 生成 wire 装配代码
+make wire-gen       # 生成 wire 装配代码（wire 钉在 tools/，自动构建到 bin/，无需安装）
 ```

@@ -8,7 +8,7 @@
 |---|---|---|
 | Go | **1.25+** | 见 `server/go.mod`(对齐 Terramate 上游) |
 | sqlc | 最新 | SQL → Go 代码生成 |
-| wire | v0.6+ | 编译时依赖注入 |
+| wire | v0.6.0(钉在 `server/tools/`,免安装) | 编译时依赖注入;`make wire-gen` 自动从源码构建 |
 | protoc / buf | 最新 | proto 契约生成(Connect-RPC) |
 | golangci-lint | v2.x | 代码检查 |
 | Docker | 20+ | 集成测试(testcontainers 起临时 PG 容器;本地或远程均可) |
@@ -116,7 +116,7 @@ make test-db        # 全量测试(含 DB 集成测试,需 Docker)
 make lint           # golangci-lint
 make migrate-up     # 应用 DB 迁移
 make sqlc-gen       # 生成 sqlc 代码(在 pkg/db/ 下执行)
-make wire-gen       # 生成 wire 装配代码
+make wire-gen       # 生成 wire 装配代码(wire 钉在 tools/,自动构建到 bin/,无需安装)
 make proto-gen      # 生成 proto/Connect-RPC 代码
 ```
 
