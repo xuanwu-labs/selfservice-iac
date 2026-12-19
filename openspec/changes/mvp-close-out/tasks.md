@@ -96,4 +96,4 @@
 - [x] 9.5 实现：`server/AGENTS.md`、`server/config.yaml`、`server/.env.example` 不再含内网地址与开发库口令。开发库地址与口令改由 `AETHER_DATA_DATABASE_HOST` 与 `AETHER_DATA_DATABASE_PASSWORD` 提供，缺省时工具直接报错退出；`server/AGENTS.md` 里关于测试容器命名与清理的两处说明已更正
 - [x] 9.6 测试：`wire_gen.go` 的手工装配清单有测试守护（`TestWireGen_KeepsHandWrittenWiring`，`go test ./cmd/server/`），重新生成文件丢掉任何一处都会失败
 - [x] 9.7 实现：两份历史评估记录（`iac-self-service-platform/assess/mvp-end-to-end-audit-20260716.md`、`platform-db-schema/audits/audit-honest-assessment.md`）里的 3 处内网地址替换为占位符（维护者 2026-12-19 决定修改）
-- [ ] 9.8 维护者 2026-12-19 决定暂不处理：开发库口令仍留在 git 历史里。仓库若要公开，或该口令在别处也使用，应先轮换
+- [x] 9.8 实现：开发库口令已轮换。维护者 2026-12-19 先决定暂缓，随后改为现在做。做法：在远程主机的 `aether-postgres` 容器里执行 `ALTER USER`，新口令随机生成，只写入本机不入库的 `server/.env`。验证：新口令可用；git 历史里的旧口令被数据库拒绝；服务已用新口令重启并正常读库
