@@ -109,7 +109,7 @@
 - [敏感信息入库] → D49 脱敏；测试覆盖 sensitive 输出与 `password`、`private_key` 属性被丢弃。
 - [存量清洗不可逆] → 只改敏感键；迁移前先按同样条件计数核对。开发库实际清洗 6 条失败的 ECS 测试工单（迁移 025 已执行）。迁移的第一版把契约对象当数组遍历，会静默一行都不清洗；已改为读取 `variables` 键并在真实数据副本上验证，另有数据库回归测试。
 - [敏感值经环境变量进入子进程] → 与云凭据走同一条 `buildEnv` 路径，子进程结束即消失；`PlanCtx` 的格式化输出不包含 `SecretVars`。Terraform 对 `sensitive` 变量的值在 plan / apply 输出里打码。
-- [`wire_gen.go` 手工维护] → wire 无法生成（见任务 5.3a）。目前手工写入的装配有三处：W17 销毁协作者、D48 清单采集、D51 密封盒（`secrets.NewBox` 与两处 `SetSecretBox`）。重新生成 `wire_gen.go` 会静默丢掉它们，解除 wire 阻碍时必须一并核对。
+- [`wire_gen.go` 手工维护] → 已解除（任务 5.3a）。此前 wire 无法生成，文件自 W7-B 起手工维护，W17 销毁协作者、D48 清单采集、D51 密封盒（`secrets.NewBox` 与两处 `SetSecretBox`）是手工写入的，重新生成会静默丢掉。现在 wire 以固定版本钉在 `server/tools/`，`make wire-gen` 能真正生成；这几处装配连同 W5 凭据存储、D5 审计注册都写成装配根 `cmd/server/wire.go` 里的 provider 函数，生成物是 wire 的输出。
 - [6.10 的真实云验证受同一账号阻断] → 平台侧已用一条带密码的 ECS 工单走完 plan 与 apply 两段：生成的 `main.tf` 只有 `var.password`，`form_values_json` 是密封值，溯源快照是 `<secret>`，`GetRequest` / `ListRequests` 返回空串，服务日志、事件表、执行仓库本地与 Gitea 全历史 0 处明文。apply 在云侧被 `InvalidAccountStatus.NotEnoughBalance` 拒绝，实例创建后的核对待账号恢复。
 - [允许清单误伤既有调用方] → 只拦表单 schema 之外的键；前端提交的就是 schema 内的字段加 `__upstream_*`，不受影响。
 - [模块用"默认空串 + validation"表达必填] → 修正模块写法之前，这类字段不会被提前拦截；提交后由 terraform 在 plan 阶段报出校验错误，损失约 20 秒和一次失败工单。
@@ -121,7 +121,7 @@
 - [旧的数据库测试从未运行] → 迁移 013 修好之后，11 个本分支未触碰的旧用例第一次运行并失败，维护者指示一并修。多数是造数过时；其中三处是产品缺陷，均已修：保存 State 后端时省略的 `access_style` 没有落到默认值（校验函数的注释说默认 oidc，但没有代码实现）；销毁接口的下游依赖拦截排在了"本节点未配置销毁"和确认组件名之后，与手册不符，现在紧跟在加载资源栈之后；`ModuleRepo.ListByDynamicFilter` 的查询缺 `module_path` 列。含数据库的全量测试现在 35 个包全部通过。
 - [测试容器在远程主机上堆积] → 共享的测试库容器没有任何地方终止它：没有 `TestMain` 的测试二进制没有退出钩子，远程 Docker 又禁用了 ryuk。一轮全量测试留下 42 个运行中的容器。容器现在启动 15 分钟后自行退出并删除，已停止的会被重建。`server/AGENTS.md` 里"容器名带 `testdb_` 前缀"的说法不成立，已更正。
 - [内网地址与开发库口令入库] → `server/AGENTS.md`、`server/config.yaml`、`server/.env.example` 三个受控文件里有真实值，违反 `rules.git`。已改为占位符；开发库地址与口令改由 `AETHER_DATA_DATABASE_HOST` 与 `AETHER_DATA_DATABASE_PASSWORD` 提供，缺省时工具报错退出。口令仍留在 git 历史里，但已于 2026-12-19 轮换，旧值被数据库拒绝，失效；两份历史评估记录里的 3 处地址也已按维护者决定换成占位符。注意容器环境变量里的旧值不会影响登录（只在首次初始化数据目录时使用）；若清空数据目录重建容器，启动参数里的口令要和 `server/.env` 对上。
-- [`wire_gen.go` 的手工装配没有守护] → linter 跳过生成物，重新生成会悄悄丢掉三处装配。加了测试钉住这三处调用（完整形式，接收者加方法）。
+- [`wire_gen.go` 的手工装配没有守护] → linter 跳过生成物。`cmd/server/wire_gen_guard_test.go` 守护两半：`wire.go` 里必须保留各处 setter 与 `Register` 的调用，生成物的注入函数必须调用对应的 provider。后半只看注入函数里的调用：wire 会把 `wire.go` 的全部声明原样拷进生成物，只按名字找的话，注入函数不再调用某个 provider 也发现不了（第四轮两轴评审发现，已修）；有一个用例专门把注入函数改成手写内联，断言守护必须报出来。
 - 维护者 2026-12-19：6.10、7.1b、7.2 因云账号原因暂缓。
 - 开放问题：已发布的目录项没有更新或下线的接口（`PublishCatalogItem` 只做插入，`UpdateCatalogItem` 查询已生成但未接入），修正默认值目前只能直接改库。MVP 之后补目录项生命周期。
 - 开放问题：模块仓库建议同步修改（尚未动）——镜像 ID 改为数据源查询、默认规格换成可购的、必填改为惯用写法（不带默认值）、规格校验正则放宽连字符。推送远端需维护者确认。

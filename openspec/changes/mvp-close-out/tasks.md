@@ -92,7 +92,12 @@
 - [x] 8.7 测试：工单列表页签文案的 vitest 用例（页签文案抽成纯函数）
 - [x] 8.8 测试：修复偶发失败的 JWT 篡改用例。原因：原用例改的是令牌最后一个 base64 字符，只有高 4 位有效，实测 500 个令牌里 23 个改完签名仍有效；改为改签名段第一个字符后 2000 个里 0 个
 - [x] 8.9 文档：手册里"该规格需开通 KMS"的旧说法、依赖地址的出处两处更正；提交类型清单在三处文档里对齐（`build`）
-- [ ] 8.10 待维护者确认：历史整理——三个修复提交补上加固测试、lint 清理提交拆成修复与清理两个（分支未推送，可改写）
+- [ ] 8.10 待维护者确认：历史整理——三个修复提交补上加固测试、lint 清理提交拆成修复与清理两个（分支未推送，可改写）。维护者 2026-12-19：同意，做
+- [x] 8.11 两轴 code-review 第四轮（范围：wire 的两个提交）。属实的发现全部处理：
+- [x] 8.11b 测试：守护测试的后半段永远为真——wire 会把 `wire.go` 的全部声明原样拷进生成物，只按名字找，注入函数不再调用 provider 也发现不了；把生成文件里的 provider 调用换成手写内联后旧测试照样通过。改为只看注入函数里的调用，并加一个"注入函数被改成手写内联后守护必须报错"的用例。`api/connect` 的 `provider_test.go` 不再跨层读 `cmd/server/wire.go` 做子串匹配，改为断言例外的构造器不会同时登记在两处
+- [x] 8.11c 实现：`secrets.NewBox` 是普通构造器，从装配根移回 `core/secrets` 的 ProviderSet；重新生成后注入函数不变，`wire check` 通过
+- [x] 8.11d 文档：`server/AGENTS.md` 的扩展指南与目录树、`CONTRIBUTING.md` 的目录表、`api/connect/provider.go` 的包注释、装配根与 `SetInventoryCollector` 的注释、`docs/architecture.md` 里"纯 ProviderSet 聚合"的说法，都与装配根的实际做法对齐
+- 判断性意见里留到后续的：事件总线目前没有任何发布方，D5 的审计注册是空转的；凭据存储"缺主密钥时随机生成一把"写死为开启，非开发环境缺 `AETHER_SECRET_KEY` 不会拒绝启动（早于本轮范围，已报告维护者）；`identity.ProviderSet` 在生成的装配里已不可达；`wire_gen.go` 头部的 `go:generate` 指向的不是钉住的那个命令；主 change 的运维手册与任务清单里仍有"手工维护 `wire_gen.go`"的旧说法（受保护文档，待维护者决定）
 
 ## 09-遗留数据库测试与仓库卫生
 
@@ -105,6 +110,6 @@
 - [x] 9.3 测试：修好 11 个从未运行过的旧数据库用例（初始化 id 生成器、造数补齐后来加的非空列与检查约束、避开迁移自带的种子、更新用例传整行、删掉自相矛盾的断言）。含数据库的全量测试（远程 Docker）首次全绿：35 个包，0 失败
 - [x] 9.4 文档：`CONTRIBUTING.md` 的提交规范对齐 `openspec/config.yaml` 与 `server/AGENTS.md`
 - [x] 9.5 实现：`server/AGENTS.md`、`server/config.yaml`、`server/.env.example` 不再含内网地址与开发库口令。开发库地址与口令改由 `AETHER_DATA_DATABASE_HOST` 与 `AETHER_DATA_DATABASE_PASSWORD` 提供，缺省时工具直接报错退出；`server/AGENTS.md` 里关于测试容器命名与清理的两处说明已更正
-- [x] 9.6 测试：`wire_gen.go` 的手工装配清单有测试守护（`TestWireGen_KeepsHandWrittenWiring`，`go test ./cmd/server/`），重新生成文件丢掉任何一处都会失败
+- [x] 9.6 测试：`wire_gen.go` 的装配有测试守护（现为 `TestWiring_KeepsCompositionRootWiring`，`go test ./cmd/server/`）：`wire.go` 丢掉任何一处 setter 调用，或生成物的注入函数不再调用对应的 provider，都会失败
 - [x] 9.7 实现：两份历史评估记录（`iac-self-service-platform/assess/mvp-end-to-end-audit-20260716.md`、`platform-db-schema/audits/audit-honest-assessment.md`）里的 3 处内网地址替换为占位符（维护者 2026-12-19 决定修改）
 - [x] 9.8 实现：开发库口令已轮换。维护者 2026-12-19 先决定暂缓，随后改为现在做。做法：在远程主机的 `aether-postgres` 容器里执行 `ALTER USER`，新口令随机生成，只写入本机不入库的 `server/.env`。验证：新口令可用；git 历史里的旧口令被数据库拒绝；服务已用新口令重启并正常读库
