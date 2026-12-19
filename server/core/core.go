@@ -18,6 +18,7 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/identity"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
+	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/tenancy"
 )
@@ -43,6 +44,7 @@ var ProviderSet = wire.NewSet(
 	stackmodel.ProviderSet,
 	codegen.ProviderSet,
 	orchestrator.ProviderSet,
+	secrets.ProviderSet,
 	identity.ProviderSet,
 	audit.ProviderSet,
 	git.NewGoGitProvider,

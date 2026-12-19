@@ -214,7 +214,6 @@ var allProviders = wire.NewSet(
 	provideExecAdapter,
 	providePlanApplyRunner,
 	provideSecretStore,
-	secrets.NewBox,
 	provideResolver,
 	providePipeline,
 	provideLifecycleHandler,

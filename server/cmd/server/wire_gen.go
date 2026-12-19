@@ -265,7 +265,8 @@ var allProviders = wire.NewSet(data.ProviderSet, core.ProviderSet, api.ProviderS
 	provideLifecycleRepo,
 	provideExecAdapter,
 	providePlanApplyRunner,
-	provideSecretStore, secrets.NewBox, provideResolver,
+	provideSecretStore,
+	provideResolver,
 	providePipeline,
 	provideLifecycleHandler, wire.Bind(new(orchestrator.RequestStore), new(*repo.LifecycleRepo)), wire.Bind(new(orchestrator.EventRecorder), new(*repo.LifecycleRepo)), wire.Bind(new(orchestrator.ApprovalDecisionRecorder), new(*repo.LifecycleRepo)), wire.Bind(new(repo.CredentialResolver), new(*repo.LocalResolver)), wire.Struct(new(App), "*"),
 )
