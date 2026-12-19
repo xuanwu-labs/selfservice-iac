@@ -15,22 +15,24 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/clock"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
-	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/identity"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/stackmodel"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/tenancy"
-	"github.com/xuanwu-labs/selfservice-iac/server/core/workspace"
 )
 
 // ProviderSet aggregates domain-layer dependencies.
 // W1-03: catalog + registry + git GoGitProvider
 // W1-04: tenancy + stackmodel (PathGenerator + LayerService)
 // W2: codegen (Generator) + orchestrator (StateMachine + Pipeline + Approval)
-//   - workspace (Shared Clone Manager)
 //
-// W3: identity (IdentityService) + events (EventBus) + audit (AuditLogger)
+// W3: identity (IdentityService) + audit (AuditLogger)
+//
+// workspace (Shared Clone Manager) and events (EventBus) are wired at the
+// composition root (cmd/server/wire.go): the Manager needs two config-sourced
+// strings wire cannot tell apart, and the bus needs the audit handler
+// registered right after construction.
 //
 // queue.ProviderSet will be added when the worker lifecycle wrapper lands.
 var ProviderSet = wire.NewSet(
@@ -41,9 +43,7 @@ var ProviderSet = wire.NewSet(
 	stackmodel.ProviderSet,
 	codegen.ProviderSet,
 	orchestrator.ProviderSet,
-	workspace.ProviderSet,
 	identity.ProviderSet,
-	events.ProviderSet,
 	audit.ProviderSet,
 	git.NewGoGitProvider,
 	wire.Bind(new(git.GitProvider), new(*git.GoGitProvider)),

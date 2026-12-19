@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"github.com/google/wire"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/uptrace/opentelemetry-go-extra/otelzap"
 	"github.com/xuanwu-labs/selfservice-iac/server/api"
 	"github.com/xuanwu-labs/selfservice-iac/server/api/connect"
@@ -18,7 +19,6 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/core/catalog"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/codegen"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/events"
-	"github.com/xuanwu-labs/selfservice-iac/server/core/identity"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/orchestrator"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/registry"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
@@ -36,10 +36,6 @@ import (
 
 // InitializeApp builds the server app via wire. cfg is loaded by main.go
 // (before wire) from flags + env + yaml — wire receives it as a bound value.
-//
-// NOTE: this file is hand-maintained until the pre-existing
-// workspace.NewManager(string, string) wire ambiguity (multiple string params)
-// is resolved upstream. The structure mirrors what `wire` would generate.
 func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	logger := provideLogger(cfg)
 	context := provideAppContext()
@@ -49,105 +45,42 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	}
 	v := api.NewPingFunc(pool)
 	handler := server.ProvideMetricsHandler()
-	// Repos (W1-02)
 	catalogRepo := repo.NewCatalogRepo(pool)
+	catalogHandler := connect.NewCatalogHandler(catalogRepo)
 	moduleVersionRepo := repo.NewModuleVersionRepo(pool)
 	moduleRepo := repo.NewModuleRepo(pool)
-	// Catalog stack: validator + service + handlers (read + admin)
-	catalogValidator := catalog.NewValidator()
-	moduleDepRepo := repo.NewModuleDependencyRepo(pool)
-	catalogService := catalog.NewCatalogService(catalogRepo, moduleVersionRepo, moduleRepo, moduleDepRepo, catalogValidator)
-	catalogHandler := connect.NewCatalogHandler(catalogRepo)
+	moduleDependencyRepo := repo.NewModuleDependencyRepo(pool)
+	validator := catalog.NewValidator()
+	catalogService := catalog.NewCatalogService(catalogRepo, moduleVersionRepo, moduleRepo, moduleDependencyRepo, validator)
 	catalogAdminHandler := connect.NewCatalogAdminHandler(catalogService)
-	// W3: identity + events + audit + lifecycle handler. The orchestrator
-	// Pipeline / ApprovalService are constructed with nil Phase-1 stubs here
-	// (their concrete adapters land in W2-07/W2-08); the lifecycle handler
-	// only needs the types to satisfy its constructor signature.
-	identityService := identity.NewIdentityService(pool)
-	// The event bus + the W5 SecretStore share the same base *zap.Logger.
-	// Construct it once and reuse for both.
-	baseLogger, _ := zap.NewProduction()
-	if cfg.LogLevel == "debug" {
-		baseLogger, _ = zap.NewDevelopment()
-	}
-	eventBus := events.NewEventBus(baseLogger)
-	auditLogger := audit.NewAuditLogger(pool)
-	// Wire the audit logger as an event handler so published events become
-	// audit rows. Other handlers can be registered here as they land.
-	eventBus.Register(auditLogger.AsEventHandler())
-	// Suppress unused-symbol lints for service objects whose consumption is
-	// wired in Phase 2 (RBAC interceptor reads identity, gate evaluation
-	// reads events). Keeping the construction here means the DI graph is
-	// correct and only the consumption is pending.
-	_ = identityService
-	_ = eventBus
-
-	// W5: unified credential center. SecretStore reads AETHER_SECRET_KEY; when
-	// missing, dev mode auto-generates a random key (with a WARN log).
-	// Production MUST pin the key. One store is shared by the resolver (used
-	// by RegistryService.Clone) and the admin handler (CredentialsRepo).
-	secretStore, err := secrets.NewSecretStore(baseLogger, true)
+	goGitProvider := git.NewGoGitProvider()
+	contractExtractor := registry.NewContractExtractor()
+	zapLogger := provideBaseLogger(cfg)
+	secretStore, err := provideSecretStore(zapLogger)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
-	// D51: the sealed box shares the platform master key with the credential
-	// store. Request sensitive values are sealed on CreateRequest and
-	// unsealed at plan time (resolver + runner).
-	secretBox := secrets.NewBox(secretStore)
-	credsRepo := repo.NewCredentialsRepo(pool, secretStore)
-	moduleSourceRepo := repo.NewModuleSourceRepo(pool)
-	credentialResolver := repo.NewLocalResolver(credsRepo)
-
-	// Registry stack: git provider + extractor + service + handler. The
-	// credential resolver is injected so private module sources clone with
-	// the credential selected at registration time (doc 06 §4a Path A).
-	gitProvider := git.NewGoGitProvider()
-	contractExtractor := registry.NewContractExtractor()
-	registryService := registry.NewRegistryService(moduleRepo, moduleDepRepo, gitProvider, contractExtractor, credentialResolver)
+	credentialsRepo := repo.NewCredentialsRepo(pool, secretStore)
+	localResolver := repo.NewLocalResolver(credentialsRepo)
+	registryService := registry.NewRegistryService(moduleRepo, moduleDependencyRepo, goGitProvider, contractExtractor, localResolver)
 	registryHandler := connect.NewRegistryHandler(registryService, pool)
-	entitlementHandler := connect.NewEntitlementHandler(pool)
-
-	// W7-B: real Pipeline wiring. Resolves TD-001 (workspace.NewManager wire
-	// ambiguity) by constructing inline (not via wire CLI). This connects the
-	// full chain: codegen → workspace manager → terramate runner → state machine.
-	pathGen := pathgenerator.NewPathGenerator()
-	codeGen := codegen.NewGenerator(pathGen)
-	wsManager := workspace.NewManager(cfg.Workspace.WorktreeRoot, cfg.Workspace.NodeID, pool)
-	execAdapter := terramate.NewExecAdapter(cfg.Terramate.BinaryPath)
-	planApplyRunner := terramate.NewPlanApplyRunner(execAdapter, credentialResolver, cfg.Terramate.TerraformPath)
-	lifecycleRepo := repo.NewLifecycleRepo(pool, cfg.Workspace.WorktreeRoot)
-	orchestratorResolver := orchestrator.NewResolver(pool)
+	pathGenerator := pathgenerator.NewPathGenerator()
+	generator := codegen.NewGenerator(pathGenerator)
+	execAdapter := provideExecAdapter(cfg)
+	planApplyRunner := providePlanApplyRunner(execAdapter, localResolver, cfg)
+	manager := provideWorkspaceManager(cfg, pool)
+	lifecycleRepo := provideLifecycleRepo(pool, cfg)
 	eventLogger := orchestrator.NewEventLogger(lifecycleRepo)
-	pipeline := orchestrator.NewPipeline(
-		codeGen,              // CodeGenerator
-		planApplyRunner,      // TerramateRunner
-		wsManager,            // WorkspaceManager
-		lifecycleRepo,        // RequestStore
-		eventLogger,          // EventLogger
-		orchestratorResolver, // CodegenInputResolver
-		lifecycleRepo,        // PlanArtifactStore
-		orchestratorResolver, // PlanCtxResolver
-		lifecycleRepo,        // ApprovalRunCreator (W8-A)
-		lifecycleRepo,        // StackRecorder (W8 P0-1)
-		lifecycleRepo,        // MergePusher (W12)
-	)
-	// W8-A: wire real ApprovalService (was nil → DecideApproval would panic).
+	box := secrets.NewBox(secretStore)
+	resolver := provideResolver(pool, box)
+	pipeline := providePipeline(generator, planApplyRunner, manager, lifecycleRepo, eventLogger, resolver)
 	approvalService := orchestrator.NewApprovalService(lifecycleRepo, eventLogger, lifecycleRepo)
-	// Lifecycle handler now drives real terraform plan/apply + approval.
-	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, approvalService)
-	// W17: destroy-from-the-UI collaborators (runner + worktree + cred resolution).
-	lifecycleHandler.SetDestroyCollaborators(planApplyRunner, lifecycleRepo, orchestratorResolver)
-	// D51: seal sensitive form values on CreateRequest.
-	lifecycleHandler.SetSecretBox(secretBox)
-	// D51: unseal them into PlanCtx.SecretVars at plan/apply/destroy time.
-	orchestratorResolver.SetSecretBox(secretBox)
-	// D48: reconciling-stage inventory collection (same runner + repo).
-	pipeline.SetInventoryCollector(planApplyRunner, lifecycleRepo)
-
-	// Admin handler writes a row per Create/Delete/Save for compliance via the
-	// shared audit logger (registered on the bus above).
-	adminHandler := connect.NewAdminHandler(pool, credsRepo, moduleSourceRepo, auditLogger)
+	lifecycleHandler := provideLifecycleHandler(pool, pipeline, approvalService, planApplyRunner, lifecycleRepo, resolver, box)
+	moduleSourceRepo := repo.NewModuleSourceRepo(pool)
+	auditLogger := audit.NewAuditLogger(pool)
+	adminHandler := connect.NewAdminHandler(pool, credentialsRepo, moduleSourceRepo, auditLogger)
+	entitlementHandler := connect.NewEntitlementHandler(pool)
 	serverConfig, err := server.ProvideServerConfig(catalogHandler, catalogAdminHandler, registryHandler, lifecycleHandler, adminHandler, entitlementHandler, logger)
 	if err != nil {
 		cleanup()
@@ -155,10 +88,12 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 	}
 	engine := server.NewHTTPServer(logger, v, handler, pool, serverConfig)
 	serverServer := server.NewServer(cfg, engine, serverConfig, logger)
+	eventBus := provideEventBus(zapLogger, auditLogger)
 	app := &App{
-		Config: cfg,
-		Logger: logger,
-		Server: serverServer,
+		Config:   cfg,
+		Logger:   logger,
+		Server:   serverServer,
+		EventBus: eventBus,
 	}
 	return app, func() {
 		cleanup()
@@ -168,10 +103,16 @@ func InitializeApp(cfg *config.Config) (*App, func(), error) {
 // wire.go:
 
 // App is the assembled platform server — the output of wire.
+//
+// EventBus is an App field (not a local) because Phase 1 has no other
+// consumer for the bus: the audit handler registration inside provideEventBus
+// is the wiring that must survive generation, and wire only constructs what
+// the injector output reaches.
 type App struct {
-	Config *config.Config
-	Logger *otelzap.Logger
-	Server *server.Server
+	Config   *config.Config
+	Logger   *otelzap.Logger
+	Server   *server.Server
+	EventBus *events.EventBus
 }
 
 // provideLogger returns a trace-aware otelzap logger. OTel SDK is initialized
@@ -187,12 +128,144 @@ func provideLogger(cfg *config.Config) *otelzap.Logger {
 	return otelzap.New(base)
 }
 
+// provideBaseLogger returns the plain zap logger shared by the event bus and
+// the secret store (same selection rules as provideLogger, separate instance —
+// those components log plaintext-free operational lines, not traces).
+func provideBaseLogger(cfg *config.Config) *zap.Logger {
+	baseLogger, _ := zap.NewProduction()
+	if cfg.LogLevel == "debug" {
+		baseLogger, _ = zap.NewDevelopment()
+	}
+	return baseLogger
+}
+
 // provideAppContext supplies the background context used by data-layer
 // providers (e.g. pgxpool construction).
 func provideAppContext() context.Context { return context.Background() }
 
-// allProviders aggregates every layer's ProviderSet. Adding a new package
-// means adding its ProviderSet here — nothing else changes in wire.go.
+// provideEventBus constructs the in-process event bus and registers the audit
+// logger as a handler so published events become audit rows (D5). Other
+// handlers can be registered here as they land.
+func provideEventBus(baseLogger *zap.Logger, auditLogger *audit.AuditLogger) *events.EventBus {
+	eventBus := events.NewEventBus(baseLogger)
+	eventBus.Register(auditLogger.AsEventHandler())
+	return eventBus
+}
+
+// provideWorkspaceManager reads the two config-sourced strings the Manager
+// needs. wire cannot distinguish same-typed parameters, so the composition
+// root resolves them from config and NewManager keeps its test-friendly
+// signature.
+func provideWorkspaceManager(cfg *config.Config, pool *pgxpool.Pool) *workspace.Manager {
+	return workspace.NewManager(cfg.Workspace.WorktreeRoot, cfg.Workspace.NodeID, pool)
+}
+
+// provideLifecycleRepo reads the config-sourced worktree root the repo needs
+// for stack-dir paths (same value workspace.NewManager receives).
+func provideLifecycleRepo(pool *pgxpool.Pool, cfg *config.Config) *repo.LifecycleRepo {
+	return repo.NewLifecycleRepo(pool, cfg.Workspace.WorktreeRoot)
+}
+
+// provideExecAdapter reads the terramate binary path from config (empty =
+// "terramate" on PATH).
+func provideExecAdapter(cfg *config.Config) *terramate.ExecAdapter {
+	return terramate.NewExecAdapter(cfg.Terramate.BinaryPath)
+}
+
+// providePlanApplyRunner reads the terraform binary path from config (empty =
+// "terraform" on PATH).
+func providePlanApplyRunner(
+	execAdapter *terramate.ExecAdapter,
+	credentialResolver *repo.LocalResolver,
+	cfg *config.Config,
+) *terramate.PlanApplyRunner {
+	return terramate.NewPlanApplyRunner(execAdapter, credentialResolver, cfg.Terramate.TerraformPath)
+}
+
+// provideSecretStore builds the W5 unified credential store. It reads
+// AETHER_SECRET_KEY; when missing, dev mode auto-generates a random key (with
+// a WARN log). Production MUST pin the key.
+func provideSecretStore(baseLogger *zap.Logger) (*secrets.SecretStore, error) {
+	return secrets.NewSecretStore(baseLogger, true)
+}
+
+// provideResolver constructs the orchestrator resolver and hands it the
+// sealed box (D51) so sensitive values are unsealed into PlanCtx.SecretVars
+// at plan/apply/destroy time.
+func provideResolver(pool *pgxpool.Pool, secretBox *secrets.Box) *orchestrator.Resolver {
+	orchestratorResolver := orchestrator.NewResolver(pool)
+	orchestratorResolver.SetSecretBox(secretBox)
+	return orchestratorResolver
+}
+
+// providePipeline constructs the orchestrator pipeline, passing the shared
+// collaborators wherever the pipeline asks for them under several interface
+// names, and wires the D48 reconciling-stage inventory collector (same runner
+// + repo).
+func providePipeline(
+	codeGen *codegen.Generator,
+	planApplyRunner *terramate.PlanApplyRunner,
+	wsManager *workspace.Manager,
+	lifecycleRepo *repo.LifecycleRepo,
+	eventLogger orchestrator.EventLogger,
+	orchestratorResolver *orchestrator.Resolver,
+) *orchestrator.Pipeline {
+	pipeline := orchestrator.NewPipeline(
+		codeGen,
+		planApplyRunner,
+		wsManager,
+		lifecycleRepo,
+		eventLogger,
+		orchestratorResolver,
+		lifecycleRepo,
+		orchestratorResolver,
+		lifecycleRepo,
+		lifecycleRepo,
+		lifecycleRepo,
+	)
+	pipeline.SetInventoryCollector(planApplyRunner, lifecycleRepo)
+	return pipeline
+}
+
+// provideLifecycleHandler constructs the lifecycle handler and attaches the
+// collaborators that are expressed as setters rather than constructor
+// parameters: the W17 destroy path and the D51 sealed box.
+func provideLifecycleHandler(
+	pool *pgxpool.Pool,
+	pipeline *orchestrator.Pipeline,
+	approvalService *orchestrator.ApprovalService,
+	planApplyRunner *terramate.PlanApplyRunner,
+	lifecycleRepo *repo.LifecycleRepo,
+	orchestratorResolver *orchestrator.Resolver,
+	secretBox *secrets.Box,
+) *connect.LifecycleHandler {
+	lifecycleHandler := connect.NewLifecycleHandler(pool, pipeline, approvalService)
+	lifecycleHandler.SetDestroyCollaborators(planApplyRunner, lifecycleRepo, orchestratorResolver)
+	lifecycleHandler.SetSecretBox(secretBox)
+	return lifecycleHandler
+}
+
+// allProviders aggregates every layer's ProviderSet plus the composition-root
+// providers above. Adding a new package means adding its ProviderSet here —
+// nothing else changes unless the package needs config-sourced values or
+// setter wiring.
+//
+// Interface bindings (one concrete type, several consumer interfaces):
+//   - *repo.LifecycleRepo is the RequestStore / EventRecorder /
+//     ApprovalDecisionRecorder the orchestrator's constructors ask for (its
+//     five other roles are passed by providePipeline / provideResolver which
+//     see the concrete type);
+//   - *repo.LocalResolver is the CredentialResolver the registry service and
+//     the terramate runner ask for.
 var allProviders = wire.NewSet(data.ProviderSet, core.ProviderSet, api.ProviderSet, connect.ProviderSet, server.ProviderSet, provideLogger,
-	provideAppContext, wire.Struct(new(App), "*"),
+	provideBaseLogger,
+	provideAppContext,
+	provideEventBus,
+	provideWorkspaceManager,
+	provideLifecycleRepo,
+	provideExecAdapter,
+	providePlanApplyRunner,
+	provideSecretStore, secrets.NewBox, provideResolver,
+	providePipeline,
+	provideLifecycleHandler, wire.Bind(new(orchestrator.RequestStore), new(*repo.LifecycleRepo)), wire.Bind(new(orchestrator.EventRecorder), new(*repo.LifecycleRepo)), wire.Bind(new(orchestrator.ApprovalDecisionRecorder), new(*repo.LifecycleRepo)), wire.Bind(new(repo.CredentialResolver), new(*repo.LocalResolver)), wire.Struct(new(App), "*"),
 )

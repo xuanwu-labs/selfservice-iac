@@ -6,6 +6,14 @@ package connect
 // NewEntitlementHandler were missing once, so wire_gen.go had to inline both
 // by hand; the guide is only enforceable if "every constructor is registered"
 // is an assertion.
+//
+// One exception is documented: NewLifecycleHandler is constructed by
+// provideLifecycleHandler in cmd/server/wire.go, because its W17 destroy
+// collaborators and D51 secret box are attached with setters that must
+// survive wire generation — the generated injector can only express them
+// through a composition-root provider. The test still enforces that the
+// constructor is actually referenced in cmd/server/wire.go, so the exception
+// cannot silently rot.
 
 import (
 	"go/ast"
@@ -94,9 +102,26 @@ func providerSetEntries(t *testing.T) []string {
 	return nil
 }
 
+// rootWiredHandlers lists handler constructors that are wired at the
+// composition root (cmd/server/wire.go) instead of this package's
+// ProviderSet, with the reason. Each entry must still be referenced in
+// cmd/server/wire.go for the exception to hold.
+var rootWiredHandlers = map[string]string{
+	"NewLifecycleHandler": "provideLifecycleHandler attaches the W17 destroy collaborators and the D51 secret box via setters",
+}
+
 func TestProviderSetRegistersEveryHandlerConstructor(t *testing.T) {
 	registered := providerSetEntries(t)
+	wireGo, err := os.ReadFile(filepath.Join("..", "..", "cmd", "server", "wire.go"))
+	require.NoError(t, err, "cmd/server/wire.go must be readable to verify root-wired handlers")
+
 	for _, ctor := range handlerConstructors(t) {
+		if reason, rootWired := rootWiredHandlers[ctor]; rootWired {
+			assert.Contains(t, string(wireGo), ctor,
+				"%s is root-wired (%s) but cmd/server/wire.go no longer references it; wire it here or re-register it in the ProviderSet",
+				ctor, reason)
+			continue
+		}
 		assert.Contains(t, registered, ctor,
 			"%s is not in api/connect.ProviderSet; add it there (server/AGENTS.md, registering a handler, step 4)", ctor)
 	}

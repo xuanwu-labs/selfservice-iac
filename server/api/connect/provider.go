@@ -10,13 +10,15 @@ import "github.com/google/wire"
 // ProviderSet aggregates all Connect-RPC handler providers.
 // W1-03: CatalogHandler (List/Get) + CatalogAdminHandler (Publish — the
 // Update/Deprecate RPCs were removed) + RegistryHandler (RegisterModule).
-// W3-01: LifecycleHandler (request/approval full lifecycle).
+// W3-01: LifecycleHandler (request/approval full lifecycle) — constructed by
+// provideLifecycleHandler in cmd/server/wire.go, because its W17 destroy
+// collaborators and D51 secret box are attached via setters that must survive
+// wire generation (provider_test.go documents this exception).
 // W5: AdminHandler (admin settings) + EntitlementHandler (D23 entitlements).
 var ProviderSet = wire.NewSet(
 	NewCatalogHandler,
 	NewCatalogAdminHandler,
 	NewRegistryHandler,
-	NewLifecycleHandler,
 	NewAdminHandler,
 	NewEntitlementHandler,
 )
