@@ -110,9 +110,7 @@ server/
 
 **为什么没有 InternalServer proto**:内部操作(codegen/executor/CMDB ingest/drift scan)是同一 Go 进程内的**函数调用**(D39 直接调用原则),不暴露 Connect-RPC。
 
-**Admin 权限拦截**:Connect 拦截器按 service 名前缀校验 admin 角色:
-- `ModuleRegistryService.*` → 需要 admin 角色
-- `CatalogAdminService.*` → 需要 admin 角色
+**Admin 权限拦截(MVP 现状:未启用)**:设计上 Connect 拦截器按 service 名前缀校验 admin 角色(`ModuleRegistryService.*`、`CatalogAdminService.*`、`AdminService.*`),但 MVP 没有实现:`internal/middleware.ConnectRBAC` 目前直接放行,身份取自请求头 `X-Aether-User`(由调用方自报,没有 OIDC 登录),`internal/auth.EvaluateRBAC` 没有调用方。因此管理类接口目前**没有角色校验**,服务只能部署在可信网络内。启用真正的校验属于 Phase 2(见 `openspec/changes/mvp-close-out/proposal.md` 的"不做"项)。
 
 **判断标准**:
 - 终端用户调的 → Server

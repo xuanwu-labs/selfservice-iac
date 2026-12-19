@@ -102,6 +102,7 @@
 - [x] 8.12c 测试：`TestRunApply_ApprovedPlanOnly`（没有 plan、过期且一致、过期但值不同、过期但动作不同，四种结果的表驱动用例）、`TestPipeline_RecordsReplannedApply`、`TestEventLogger_NoteRow`；原先把旧行为钉死的 `TestRunApply_FallsBackToFreshApplyOnStalePlan` 替换掉。改动前新用例因"错误类型不存在"失败，实现后通过（`go test ./core/terramate/ ./core/orchestrator/`）
 - [x] 8.12d 实现：销毁资源栈前的下游依赖检查在查询出错时改为拒绝销毁，此前是记一条日志后放行；读取过程中出错同样拒绝（`server/api/connect/lifecycle.go`）
 - [x] 8.12e 测试：收回依赖表的查询权限后，销毁必须被拒绝且资源栈记录还在（`TestDestroyStack_DependencyGateFailsClosed`，真库用例）。改动前该用例失败：检查被跳过，流程走到了下一步
+- [x] 8.12f 文档：`server/AGENTS.md` 里"按服务名前缀校验 admin 角色"与事实不符，改为如实写明 MVP 阶段没有角色校验；操作手册补充「权限校验」一行（身份由调用方自报，管理类接口没有角色校验，服务只能部署在可信网络内）
 - [x] 8.12g 验证：真实云上用 VPC 走了两遍申请 → 审批 → 部署 → 清单 → 销毁，一遍用 `dev`，一遍用从未用过的环境标识（状态文件全新）；两遍都成功，云上与清单零残留。两遍里已审批的 plan 都直接执行成功、没有过期，所以"过期后核对"这条分支没有被真实触发，只有单元测试覆盖
 
 ## 09-遗留数据库测试与仓库卫生
