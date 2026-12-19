@@ -15,9 +15,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	platformerrors "github.com/xuanwu-labs/selfservice-iac/server/internal/errors"
-	commonv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/common"
 	cloudv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/cloud"
 	cloudv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/cloud/cloudv1connect"
+	commonv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/common"
 )
 
 // EntitlementHandler implements the EntitlementService Connect RPC.

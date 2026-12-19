@@ -23,9 +23,9 @@ import (
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/storage/memory"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	"github.com/go-git/go-git/v5/plumbing/transport/ssh"
+	"github.com/go-git/go-git/v5/storage/memory"
 )
 
 // GoGitProvider implements GitProvider using go-git/v5.
@@ -121,7 +121,8 @@ func (g *GoGitProvider) applyCredentials(opts *git.CloneOptions, url string, aut
 		// (go-git's signer requires a file path or []byte with passphrase).
 		keyFile, err := writeSSHKeyTemp(auth.SSHKey)
 		if err == nil {
-			defer os.Remove(keyFile)
+			// Cleanup is best effort: a stale temp key file is harmless.
+			defer func() { _ = os.Remove(keyFile) }()
 			if signer, err := ssh.NewPublicKeys("git", auth.SSHKey, ""); err == nil {
 				opts.Auth = signer
 			}
@@ -182,14 +183,15 @@ func writeSSHKeyTemp(key []byte) (string, error) {
 		return "", fmt.Errorf("git: create ssh key temp file: %w", err)
 	}
 	if _, err := f.Write(key); err != nil {
-		f.Close()
-		os.Remove(f.Name())
+		// Cleanup on the failure path is best effort: report the write error.
+		_ = f.Close()
+		_ = os.Remove(f.Name())
 		return "", fmt.Errorf("git: write ssh key: %w", err)
 	}
-	f.Close()
+	_ = f.Close()
 	// SSH requires 0600 on private key files.
 	if err := os.Chmod(f.Name(), 0o600); err != nil {
-		os.Remove(f.Name())
+		_ = os.Remove(f.Name())
 		return "", fmt.Errorf("git: chmod ssh key: %w", err)
 	}
 	return filepath.Join(dir, f.Name()), nil

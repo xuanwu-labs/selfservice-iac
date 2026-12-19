@@ -19,18 +19,18 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 )
 
 // CredentialKind enumerates the credentials.kind values allowed by the DB
 // CHECK constraint. MVP surfaces only git+state; cloud+registry are reserved
 // for Phase 2 (schema accepts them today, no UI yet).
 const (
-	CredentialKindGit       = "git"
-	CredentialKindState     = "state"
-	CredentialKindCloud     = "cloud"     // Phase 2
-	CredentialKindRegistry  = "registry"  // Phase 2
+	CredentialKindGit      = "git"
+	CredentialKindState    = "state"
+	CredentialKindCloud    = "cloud"    // Phase 2
+	CredentialKindRegistry = "registry" // Phase 2
 )
 
 // Credential is the safe (plaintext-free) view of a credentials row. The

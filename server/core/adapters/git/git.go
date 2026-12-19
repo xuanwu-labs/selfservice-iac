@@ -19,9 +19,9 @@ import (
 // caller (CredentialResolver) is responsible for zeroing the slices after
 // use. nil CloneAuth = anonymous clone (public repo).
 type CloneAuth struct {
-	Username string  // HTTPS BasicAuth username (e.g. "oauth2" for GitHub/Gitea tokens)
-	Password string  // HTTPS BasicAuth password (the token itself) — or app password
-	SSHKey   []byte  // optional PEM-encoded private key for SSH URLs
+	Username string // HTTPS BasicAuth username (e.g. "oauth2" for GitHub/Gitea tokens)
+	Password string // HTTPS BasicAuth password (the token itself) — or app password
+	SSHKey   []byte // optional PEM-encoded private key for SSH URLs
 }
 
 // GitProvider abstracts git operations so the platform can swap

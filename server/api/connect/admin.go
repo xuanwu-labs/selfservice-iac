@@ -46,10 +46,10 @@ var _ adminv1connect.AdminServiceHandler = (*AdminHandler)(nil)
 type AdminHandler struct {
 	adminv1connect.UnimplementedAdminServiceHandler
 
-	pool   *pgxpool.Pool
-	creds  *repo.CredentialsRepo
-	srcs   *repo.ModuleSourceRepo
-	audit  *audit.AuditLogger
+	pool  *pgxpool.Pool
+	creds *repo.CredentialsRepo
+	srcs  *repo.ModuleSourceRepo
+	audit *audit.AuditLogger
 }
 
 // NewAdminHandler constructs an AdminHandler. creds/srcs may be nil only in
@@ -503,10 +503,9 @@ func (h *AdminHandler) upsertInlineCredential(
 	if err != nil {
 		if isUniqueViolation(err) {
 			// Race: another caller created the same (kind, name) between our
-			// FindByName and Create. Retry the update path once.
-			if err := h.creds.UpdateSecret(ctx, 0, username, secret); err != nil {
-				// Fall through to generic error.
-			}
+			// FindByName and Create. Best-effort retry of the update path; if
+			// it fails we still report the original create error below.
+			_ = h.creds.UpdateSecret(ctx, 0, username, secret)
 		}
 		return repo.Credential{}, errInternal("create inline credential: %v", err)
 	}
@@ -1086,9 +1085,10 @@ func (h *AdminHandler) DeleteCatalogCategory(
 	if h.pool == nil {
 		return nil, errInternal("db pool not configured")
 	}
-	// Check for references before deleting.
+	// Check for references before deleting. Best effort: if the count query
+	// fails, fall through and let the delete below surface the real error.
 	var refCount int
-	h.pool.QueryRow(ctx, `SELECT count(*) FROM catalog_items WHERE category = $1`, req.Msg.LogicalId).Scan(&refCount)
+	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM catalog_items WHERE category = $1`, req.Msg.LogicalId).Scan(&refCount)
 	if refCount > 0 {
 		return nil, failedPrecondition("category %q is used by %d catalog item(s); reassign them first", req.Msg.LogicalId, refCount)
 	}
@@ -1235,12 +1235,12 @@ type stateBackendRow struct {
 }
 
 type workspaceRow struct {
-	ID           int64
-	Name         string
-	RemoteURL    string
+	ID            int64
+	Name          string
+	RemoteURL     string
 	DefaultBranch string
-	CredentialID *int64
-	CreatedAt    time.Time
+	CredentialID  *int64
+	CreatedAt     time.Time
 }
 
 type teamRow struct {
@@ -1255,18 +1255,18 @@ type teamRow struct {
 // CloudAccount message. BootstrapCredID is a *int64 so NULL → nil →
 // has_bootstrap_credential=false.
 type cloudAccountRow struct {
-	ID                 int64
-	Provider           string
-	AccountID          string
-	Name               string
-	Alias              string
-	DisplayName        string
-	DefaultRegion      string
-	Status             string
-	BootstrapCredID    *int64
-	BootstrapStatus    string
+	ID                  int64
+	Provider            string
+	AccountID           string
+	Name                string
+	Alias               string
+	DisplayName         string
+	DefaultRegion       string
+	Status              string
+	BootstrapCredID     *int64
+	BootstrapStatus     string
 	OIDCTrustConfigured bool
-	CreatedAt          time.Time
+	CreatedAt           time.Time
 }
 
 // teamGrantRow mirrors team_cloud_grants plus the denormalized team/cloud
@@ -1286,11 +1286,11 @@ type teamGrantRow struct {
 
 // catalogCategoryRow mirrors catalog_categories columns.
 type catalogCategoryRow struct {
-	LogicalID    string
-	DisplayName  string
-	SortOrder    int32
-	Notes        string
-	CreatedAt    time.Time
+	LogicalID   string
+	DisplayName string
+	SortOrder   int32
+	Notes       string
+	CreatedAt   time.Time
 }
 
 func credentialToProto(c repo.Credential) *adminv1.Credential {
@@ -1384,18 +1384,18 @@ func teamToProto(t teamRow) *adminv1.Team {
 
 func cloudAccountToProto(r cloudAccountRow) *adminv1.CloudAccount {
 	return &adminv1.CloudAccount{
-		Id:                      strconv.FormatInt(r.ID, 10),
-		Provider:                r.Provider,
-		AccountId:               r.AccountID,
-		Name:                    r.Name,
-		Alias:                   r.Alias,
-		DisplayName:             r.DisplayName,
-		DefaultRegion:           r.DefaultRegion,
-		Status:                  r.Status,
-		HasBootstrapCredential:  r.BootstrapCredID != nil,
-		BootstrapStatus:         r.BootstrapStatus,
-		OidcTrustConfigured:     r.OIDCTrustConfigured,
-		CreatedAt:               r.CreatedAt.UTC().Format(time.RFC3339Nano),
+		Id:                     strconv.FormatInt(r.ID, 10),
+		Provider:               r.Provider,
+		AccountId:              r.AccountID,
+		Name:                   r.Name,
+		Alias:                  r.Alias,
+		DisplayName:            r.DisplayName,
+		DefaultRegion:          r.DefaultRegion,
+		Status:                 r.Status,
+		HasBootstrapCredential: r.BootstrapCredID != nil,
+		BootstrapStatus:        r.BootstrapStatus,
+		OidcTrustConfigured:    r.OIDCTrustConfigured,
+		CreatedAt:              r.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 

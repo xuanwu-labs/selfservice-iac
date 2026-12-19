@@ -4,8 +4,10 @@
 // decrypting on demand and updating last_used_at.
 //
 // Lives in data/repo (not core/secrets) to avoid an import cycle:
-//   core/secrets   → (no deps on repo)
-//   data/repo      → core/secrets (for SecretStore), core/adapters/git (for CloneAuth)
+//
+//	core/secrets   → (no deps on repo)
+//	data/repo      → core/secrets (for SecretStore), core/adapters/git (for CloneAuth)
+//
 // This file composes both, so it must be in repo.
 //
 // The single injection point consumed by GitProvider.Clone and the state
@@ -18,7 +20,6 @@ import (
 	"fmt"
 
 	"github.com/xuanwu-labs/selfservice-iac/server/core/adapters/git"
-	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 )
 
 // CredentialResolver resolves credential IDs into plaintext auth material.
@@ -85,7 +86,3 @@ func (r *LocalResolver) ResolveState(ctx context.Context, credentialID int64) (s
 
 // Compile-time check.
 var _ CredentialResolver = (*LocalResolver)(nil)
-
-// secretsZero is an alias so callers can `defer repo.secretsZero(...)` without
-// importing the secrets package directly. Kept here for ergonomics.
-func secretsZero(b []byte) { secrets.ZeroBytes(b) }

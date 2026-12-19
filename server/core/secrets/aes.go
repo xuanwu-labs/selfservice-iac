@@ -87,7 +87,8 @@ func NewSecretStore(logger *zap.Logger, allowRandomFallback bool) (*SecretStore,
 
 // Encrypt encrypts plain with AES-256-GCM using a fresh random nonce and the
 // provided additional authenticated data (aad). The blob format is:
-//   base64( nonce(12B) || ciphertext_with_tag )
+//
+//	base64( nonce(12B) || ciphertext_with_tag )
 //
 // The aad is NOT included in the blob — it must be supplied verbatim on
 // Decrypt. Mismatched aad causes Decrypt to fail (GCM tag verification).

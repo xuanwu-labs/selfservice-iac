@@ -323,7 +323,7 @@ func normalizePlaceholders(sqlStr string, args []any) (string, error) {
 				return "", fmt.Errorf("query_wrapper: more placeholders (%d) than args (%d)", argIdx, len(args))
 			}
 			out.WriteString("$")
-			out.WriteString(fmt.Sprintf("%d", argIdx))
+			fmt.Fprintf(&out, "%d", argIdx)
 			continue
 		}
 		out.WriteByte(sqlStr[i])

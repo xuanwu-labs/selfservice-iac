@@ -103,4 +103,3 @@ func mustSaveBackend(t *testing.T, h *AdminHandler, in *adminv1.SaveStateBackend
 	}
 	return resp.Msg.StateBackend.Id
 }
-

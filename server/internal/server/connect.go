@@ -18,9 +18,9 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/middleware"
 	adminv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin/adminv1connect"
 	catalogv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/catalog/catalogv1connect"
+	cloudv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/cloud/cloudv1connect"
 	lifecyclev1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/lifecycle/lifecyclev1connect"
 	registryv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/registry/registryv1connect"
-	cloudv1connect "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/cloud/cloudv1connect"
 )
 
 // ProvideServerConfig assembles the full ServerConfig: gin middleware chain

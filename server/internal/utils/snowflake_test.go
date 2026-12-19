@@ -183,7 +183,8 @@ func TestGenerateIDPanicsIfNotInit(t *testing.T) {
 	// storing nil — safe because this test does not run in parallel with others
 	// that depend on the global.
 	defaultNode.Store(nil)
-	defer Init(0, 0) // restore for subsequent tests in the package
+	// Restore a valid global state for subsequent tests in the package.
+	defer func() { _ = Init(0, 0) }()
 
 	defer func() {
 		if r := recover(); r == nil {

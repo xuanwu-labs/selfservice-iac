@@ -3,10 +3,10 @@
 //   - cmd/migrate/migrations  (the migrate binary)
 //   - pkg/db/migrations       (testdb, used by all DB-backed tests)
 //
-// go:embed cannot reference parent directories, so the files are physically
-// duplicated. The providers_json drift bug (W12 P0-1) came from exactly this
-// shape. This test fails with the exact differing file so a new migration
-// can never land in only one copy.
+// The go:embed directive cannot reference parent directories, so the files
+// are physically duplicated. The providers_json drift bug (W12 P0-1) came
+// from exactly this shape. This test fails with the exact differing file so
+// a new migration can never land in only one copy.
 package main_test
 
 import (

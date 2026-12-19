@@ -8,8 +8,8 @@ import (
 
 	"github.com/xuanwu-labs/selfservice-iac/server/data/repo"
 	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
-	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 	testdb "github.com/xuanwu-labs/selfservice-iac/server/pkg/db"
+	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
 
 func modArgs(name string) (generated.CreateModuleParams, generated.CreateModuleVersionParams) {

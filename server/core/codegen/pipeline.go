@@ -39,6 +39,7 @@ import (
 //   - formValues: user form input (Stage 4)
 //   - governance: platform-forced values (Stage 3) — highest priority
 //   - deps:       cross-layer dependencies (Stage 5) — vars injected per ref
+//
 // ResolveParams is the exported parameter-pipeline entry (pure function,
 // used by the orchestrator and tests). See the internal doc above for the
 // stage semantics.

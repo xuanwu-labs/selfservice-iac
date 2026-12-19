@@ -20,7 +20,7 @@ import (
 // newlines for easy substring assertions.
 func captureLogger(buf *strings.Builder) func(string, ...any) {
 	return func(format string, args ...any) {
-		buf.WriteString(fmt.Sprintf(format, args...))
+		fmt.Fprintf(buf, format, args...)
 		buf.WriteString("\n")
 	}
 }

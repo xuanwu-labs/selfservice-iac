@@ -73,19 +73,19 @@ func (h *CatalogAdminHandler) PublishCatalogItem(
 	}
 
 	ci, err := h.svc.Publish(ctx, catalog.PublishInput{
-		ModuleVersionID:    moduleVersionID,
-		DisplayName:        in.Name,
-		Description:        in.Description,
-		Category:           in.Category,
-		LayerLogicalID:     in.LayerLogicalId,
-		OwnerTeamID:        ownerTeamID,
-		Visibility:         in.VisibleToTeams,
-		Defaults:           in.DefaultValues,
-		Cardinality:        cardinality,
-		InstanceKey:        in.InstanceKey,
-		PerInstanceFields:  in.PerInstanceFields,
-		SharedFields:       in.SharedFields,
-		DefaultTags:        in.DefaultTags,
+		ModuleVersionID:   moduleVersionID,
+		DisplayName:       in.Name,
+		Description:       in.Description,
+		Category:          in.Category,
+		LayerLogicalID:    in.LayerLogicalId,
+		OwnerTeamID:       ownerTeamID,
+		Visibility:        in.VisibleToTeams,
+		Defaults:          in.DefaultValues,
+		Cardinality:       cardinality,
+		InstanceKey:       in.InstanceKey,
+		PerInstanceFields: in.PerInstanceFields,
+		SharedFields:      in.SharedFields,
+		DefaultTags:       in.DefaultTags,
 	})
 	if err != nil {
 		return nil, platformerrors.New(commonv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR, connect.CodeInternal,

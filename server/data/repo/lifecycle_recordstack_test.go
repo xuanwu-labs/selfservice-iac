@@ -41,11 +41,11 @@ func TestRecordStack_InsertsRowAndPinsRuleSet(t *testing.T) {
 	}
 
 	req := generated.Request{
-		ID:           920000001001,
+		ID:            920000001001,
 		CatalogItemID: cid,
-		EnvID:        "dev",
-		TenantID:     "",
-		TeamID:       920000000001,
+		EnvID:         "dev",
+		TenantID:      "",
+		TeamID:        920000000001,
 	}
 	pin := "abc123def"
 	req.PinnedCommit = &pin

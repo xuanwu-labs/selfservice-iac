@@ -58,7 +58,7 @@ func TestGenerate_UndeclaredFormKeysNotRendered(t *testing.T) {
 		Meta:          pathgenerator.StackMeta{Layer: "global", Tenant: "platform-default", Component: "vpc", Env: "dev"},
 		PathTemplate:  "global/{{.component}}-{{.env}}",
 		ComponentName: "vpc",
-		ModuleSource: "git::http://example/x.git//atomic/vpc?ref=abc",
+		ModuleSource:  "git::http://example/x.git//atomic/vpc?ref=abc",
 		Contract: &registry.Contract{
 			Variables: []registry.ContractVariable{
 				{Name: "vpc_cidr", Type: "string", Required: true},

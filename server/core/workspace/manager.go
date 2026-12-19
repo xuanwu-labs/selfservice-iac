@@ -466,18 +466,17 @@ func fetchRepo(ctx context.Context, repoDir, remoteURL string) error {
 	if err != nil {
 		return fmt.Errorf("open %s: %w", repoDir, err)
 	}
-	// (Re)create origin so the URL is always current.
-	if _, err := repo.CreateRemote(&config.RemoteConfig{
+	// (Re)create origin so the URL is always current. Best effort: if origin
+	// already exists (git.ErrRemoteExists) or creation fails for another
+	// reason, the plain Fetch below keeps working with the existing config.
+	_, _ = repo.CreateRemote(&config.RemoteConfig{
 		Name: "origin",
 		URLs: []string{remoteURL},
 		Fetch: []config.RefSpec{
 			config.RefSpec("+refs/heads/*:refs/heads/*"),
 			config.RefSpec("+refs/tags/*:refs/tags/*"),
 		},
-	}); err != nil && err != git.ErrRemoteExists {
-		// If origin exists, fall through to a plain Fetch — the existing
-		// config is fine for a re-fetch.
-	}
+	})
 	if err := repo.FetchContext(ctx, &git.FetchOptions{
 		RemoteName: "origin",
 		RefSpecs: []config.RefSpec{
@@ -512,7 +511,7 @@ func initBareWithInitialCommit(repoDir string) error {
 	if err != nil {
 		return fmt.Errorf("tempdir: %w", err)
 	}
-	defer os.RemoveAll(tmp) // best effort
+	defer func() { _ = os.RemoveAll(tmp) }() // best effort: temp dir only
 
 	tmpRepo, err := git.PlainInit(tmp, false)
 	if err != nil {

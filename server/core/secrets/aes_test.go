@@ -3,7 +3,6 @@ package secrets
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"os"
 	"strings"
 	"testing"
 
@@ -11,23 +10,15 @@ import (
 )
 
 // withPinnedKey sets AETHER_SECRET_KEY to a fresh random 32-byte key for the
-// duration of the test, restoring the previous value on cleanup. This makes
-// the tests deterministic and independent of the host environment.
+// duration of the test (t.Setenv restores the previous value on cleanup).
+// This makes the tests deterministic and independent of the host environment.
 func withPinnedKey(t *testing.T) {
 	t.Helper()
-	prev, hadPrev := os.LookupEnv(envSecretKey)
 	key := make([]byte, keyLen)
 	if _, err := rand.Read(key); err != nil {
 		t.Fatalf("rand key: %v", err)
 	}
-	os.Setenv(envSecretKey, base64.StdEncoding.EncodeToString(key))
-	t.Cleanup(func() {
-		if hadPrev {
-			os.Setenv(envSecretKey, prev)
-		} else {
-			os.Unsetenv(envSecretKey)
-		}
-	})
+	t.Setenv(envSecretKey, base64.StdEncoding.EncodeToString(key))
 }
 
 func TestEncryptDecryptRoundTrip(t *testing.T) {
@@ -37,7 +28,7 @@ func TestEncryptDecryptRoundTrip(t *testing.T) {
 		t.Fatalf("NewSecretStore: %v", err)
 	}
 	cases := []struct {
-		name string
+		name  string
 		plain string
 		aad   string
 	}{
@@ -117,7 +108,7 @@ func TestDecryptWrongKeyFails(t *testing.T) {
 	// Generate a different key and build a second store.
 	key2 := make([]byte, keyLen)
 	rand.Read(key2)
-	os.Setenv(envSecretKey, base64.StdEncoding.EncodeToString(key2))
+	t.Setenv(envSecretKey, base64.StdEncoding.EncodeToString(key2))
 	s2, err := NewSecretStore(zap.NewNop(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +119,9 @@ func TestDecryptWrongKeyFails(t *testing.T) {
 }
 
 func TestMissingKeyFallbackAllowed(t *testing.T) {
-	os.Unsetenv(envSecretKey)
+	// The store reads the key with os.Getenv, so an empty value behaves the
+	// same as an unset one; t.Setenv("", ...) also restores the env on cleanup.
+	t.Setenv(envSecretKey, "")
 	s, err := NewSecretStore(zap.NewNop(), true)
 	if err != nil {
 		t.Fatalf("fallback expected to succeed, got %v", err)
@@ -143,7 +136,8 @@ func TestMissingKeyFallbackAllowed(t *testing.T) {
 }
 
 func TestMissingKeyFallbackDisallowed(t *testing.T) {
-	os.Unsetenv(envSecretKey)
+	// Empty behaves the same as unset for the Getenv-based lookup above.
+	t.Setenv(envSecretKey, "")
 	_, err := NewSecretStore(zap.NewNop(), false)
 	if err != ErrKeyMissing {
 		t.Fatalf("expected ErrKeyMissing, got %v", err)
@@ -151,7 +145,7 @@ func TestMissingKeyFallbackDisallowed(t *testing.T) {
 }
 
 func TestBadKeyLength(t *testing.T) {
-	os.Setenv(envSecretKey, base64.StdEncoding.EncodeToString([]byte("too-short")))
+	t.Setenv(envSecretKey, base64.StdEncoding.EncodeToString([]byte("too-short")))
 	_, err := NewSecretStore(zap.NewNop(), false)
 	if err == nil {
 		t.Fatalf("expected error for short key")
