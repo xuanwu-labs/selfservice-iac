@@ -53,6 +53,7 @@ server/
 ├── data/                            # 数据访问层(pgxpool provider + repo/ + dbset/ + query_wrapper)
 ├── internal/                        # 只装私有基建(config/otel/model/proto/cli/cmdutil/...)
 ├── pkg/db/{queries,generated}/      # sqlc 输入输出(可复用数据层)
+├── tools/                           # 钉住版本的代码生成命令(独立 Go 模块,现为 wire)
 └── cmd/migrate/migrations/          # goose 迁移(embed)
 ```
 
@@ -329,11 +330,11 @@ ssh root@<远程主机地址> "docker container prune -f && docker image prune -
 1. **写 proto**: `contracts/platform/v1/request.proto`
 2. **生成代码**: `cd contracts && buf generate`
 3. **写 handler**: `api/connect/request.go` — 实现 `RequestServiceHandler` 接口
-4. **注册到 ProviderSet**: `api/connect/provider.go` 加 `NewRequestHandler`
+4. **注册到 ProviderSet**: `api/connect/provider.go` 加 `NewRequestHandler`。例外：构造之后还要用 setter 挂协作方的 handler（如 `LifecycleHandler` 的销毁协作者与密封盒）不进 ProviderSet，在装配根 `cmd/server/wire.go` 写一个 provider 函数来构造它（见 `provideLifecycleHandler`），并在 `api/connect/provider_test.go` 的 `rootWiredHandlers` 登记这个例外
 5. **注册到 mux**: `internal/server/connect.go` 的 `ProvideServerConfig` 加 `NewRequestServiceHandler` 调用 + `WithConnectHandler`
 6. **重新生成 wire**: `make wire-gen`
 
-不需要改 `internal/server/server.go` 或 `cmd/server/wire.go` — Option 模式自动处理。
+`internal/server/server.go` 不需要改；`cmd/server/wire.go` 只在第 4 步的例外情况下才改 — 其余情况 Option 模式自动处理。
 
 ## 优雅关闭
 

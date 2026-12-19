@@ -88,6 +88,7 @@ Aether server 采用 **领域核心顶层分层**(`core/` 为一等公民,`inter
 | `data/` | pgxpool provider + dbset 表分组 | ❌ SQL 源(在 pkg/db) |
 | `pkg/db/` | sqlc 输入(`queries/`)与输出(`generated/`) | ❌ 手写查询逻辑 |
 | `internal/` | 私有基建(config/otel/errors/cli/cmdutil/...) | ❌ 业务逻辑 |
+| `tools/` | 钉住版本的代码生成命令(独立 Go 模块,现为 wire) | ❌ 业务代码、❌ 进 server 二进制 |
 
 **数据访问路径**（混合范式：ferret Repo struct × DIP 可演进 × sqlc SQL-as-truth）：`core/<domain>/`（业务层，通过 wire 注入 Repo struct）→ `data/repo/`（Repo struct 薄包装 `*generated.Queries` + 跨表事务 WithTx + 动态查询 query_wrapper）→ `pkg/db/generated`（sqlc `*Queries`）→ `data/`（pgxpool 池）。core 不直接 import `pkg/db`（DIP 依赖方向正确）；需要测试/mock 时在 core 提取小 interface（Go 隐式 interface，无需改 data 层）。
 

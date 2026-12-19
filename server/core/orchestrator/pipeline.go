@@ -202,8 +202,8 @@ func NewPipeline(
 
 // SetInventoryCollector wires the optional reconciling-stage inventory
 // collection (D48). Both collaborators MUST be set for collection to run; the
-// setter form keeps NewPipeline's call sites (hand-maintained wire_gen.go,
-// tests) unchanged. collector is typically *terramate.PlanApplyRunner and
+// setter form keeps NewPipeline's call sites (the composition root in
+// cmd/server/wire.go, tests) unchanged. collector is typically *terramate.PlanApplyRunner and
 // recorder *repo.LifecycleRepo.
 func (p *Pipeline) SetInventoryCollector(collector InventoryCollector, recorder StackInventoryRecorder) {
 	p.inventory = collector

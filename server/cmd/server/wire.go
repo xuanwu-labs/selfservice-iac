@@ -195,8 +195,8 @@ func provideLifecycleHandler(
 // Interface bindings (one concrete type, several consumer interfaces):
 //   - *repo.LifecycleRepo is the RequestStore / EventRecorder /
 //     ApprovalDecisionRecorder the orchestrator's constructors ask for (its
-//     five other roles are passed by providePipeline / provideResolver which
-//     see the concrete type);
+//     five other roles are passed by providePipeline / provideLifecycleHandler,
+//     which see the concrete type);
 //   - *repo.LocalResolver is the CredentialResolver the registry service and
 //     the terramate runner ask for.
 var allProviders = wire.NewSet(

@@ -3,6 +3,9 @@
 //
 // As new services land (RequestService, ApprovalService, ...), add their
 // constructors here so wire picks them up without touching cmd/server/wire.go.
+// The exception is a handler whose collaborators are attached by setters
+// after construction (LifecycleHandler below): it is built by a provider at
+// the composition root instead.
 package connect
 
 import "github.com/google/wire"
