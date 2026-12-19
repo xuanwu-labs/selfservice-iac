@@ -93,13 +93,18 @@ func TestJWTRejectsTamperedToken(t *testing.T) {
 	tok, err := s.Sign(auth.Claims{UserID: "u1"}, time.Hour)
 	require.NoError(t, err)
 
-	// Flip the last byte to corrupt the signature.
-	tampered := tok[:len(tok)-1]
-	if tok[len(tok)-1] == 'A' {
-		tampered += "B"
-	} else {
-		tampered += "A"
+	// Corrupt the first character of the signature. The LAST character must
+	// not be used: it carries only four significant bits, so swapping it for a
+	// character that shares those bits decodes to the same signature, and the
+	// tampered token verifies (about one token in twenty).
+	parts := strings.Split(tok, ".")
+	require.Len(t, parts, 3)
+	sig := []byte(parts[2])
+	replacement := byte('A')
+	if sig[0] == 'A' {
+		replacement = 'B'
 	}
-	_, err = s.Verify(tampered)
+	sig[0] = replacement
+	_, err = s.Verify(parts[0] + "." + parts[1] + "." + string(sig))
 	require.ErrorIs(t, err, auth.ErrInvalidToken)
 }
