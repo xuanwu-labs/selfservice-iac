@@ -13,12 +13,17 @@ import (
 
 	"connectrpc.com/connect"
 	adminv1 "github.com/xuanwu-labs/selfservice-iac/server/internal/proto/platform/v1/admin"
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db"
 )
 
 func newAdminHandlerForBackendTest(t *testing.T) *AdminHandler {
 	t.Helper()
 	pool := db.New(t)
+	// SaveStateBackend mints ids with snowflake.
+	if err := utils.Init(0, 0); err != nil {
+		t.Fatalf("snowflake init: %v", err)
+	}
 	return NewAdminHandler(pool, nil, nil, nil)
 }
 
@@ -92,6 +97,23 @@ func TestSaveStateBackend_BadCredentialReturnsError(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("bad credential_id must fail")
+	}
+}
+
+// An omitted access_style without a credential is stored as oidc, the
+// column's documented default.
+func TestSaveStateBackend_OmittedAccessStyleDefaultsToOidc(t *testing.T) {
+	h := newAdminHandlerForBackendTest(t)
+	ctx := context.Background()
+
+	id := mustSaveBackend(t, h, &adminv1.SaveStateBackendRequest{Name: "implicit-oidc", Kind: "s3", Bucket: "b"})
+
+	var style string
+	if err := h.pool.QueryRow(ctx, `SELECT access_style FROM state_backends WHERE id = $1`, id).Scan(&style); err != nil {
+		t.Fatalf("read stored backend: %v", err)
+	}
+	if style != "oidc" {
+		t.Errorf("access_style = %q, want oidc", style)
 	}
 }
 

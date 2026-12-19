@@ -239,6 +239,11 @@ func (h *AdminHandler) SaveStateBackend(
 	if err := validateStateBackend(in); err != nil {
 		return nil, err
 	}
+	// An omitted access_style means the column default; without this the
+	// empty value reached state_backends and failed its CHECK constraint.
+	if in.AccessStyle == "" {
+		in.AccessStyle = "oidc"
+	}
 	var credID *int64
 	if in.CredentialId != "" {
 		v, err := parseID(in.CredentialId, "credential_id")
