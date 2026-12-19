@@ -10,7 +10,7 @@
 |---|---|
 | 服务在线 | 打开 `http://localhost:8080/healthz` 应显示 `{"status":"ok"}` |
 | 数据库已迁移 | `make migrate-status` 全部 applied（当前 v25） |
-| 依赖服务 | PostgreSQL、Gitea、MinIO 可达（地址以管理设置页里保存的配置和 `server/config.yaml` 为准） |
+| 依赖服务 | PostgreSQL、Gitea、MinIO 可达（数据库的地址与口令在本机不入库的 `server/.env` 里；Gitea、MinIO 的地址在管理设置页里） |
 
 ---
 
@@ -151,7 +151,7 @@
 | ECS / NAT 实例 apply | 实测卡在云账号计费状态：ECS 返回 `InvalidAccountStatus.NotEnoughBalance`，
       NAT 返回 `OperationFailed.UnpaidBillsExist`，需要账号所有者结清欠费并充值。
       平台侧的缺陷已修（目录项默认镜像 ID、默认规格 `ecs.hfc6.large`、必填规则）；
-      `ecs.c6t.large` 另需在账号内开通 KMS |
+      `ecs.c6t.large` 当时还报过一次与 KMS 有关的错，原因待账号能下单后核实，暂不作为默认规格 |
 | 首次登录 | 身份/团队选择在页面右上角头像下拉（MVP 本地身份，无 OIDC 登录页）；API 直调时身份由 `X-Aether-User` 请求头指定，不传则视为匿名 |
 | 环境 ID | env_id 即字符串 `dev`/`staging`/`prod`/`dr`，无独立环境表查询接口 |
 | 重复申请 | 同一资源 + 环境 + 团队已有部署或进行中的工单时直接拒绝（提示先销毁或等待）；同一表单在工单进行中时重复提交为幂等重放，返回原工单 |
