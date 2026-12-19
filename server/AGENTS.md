@@ -172,12 +172,12 @@ config.yaml                   ← 非敏感默认值(端口, 日志级别, OTel 
 ## 远程 Docker 测试环境操作流程
 
 测试依赖 testcontainers-go 启动 PG 容器，需要 Docker daemon。本地无 Docker 时，
-通过远程 Docker daemon（socat TCP proxy）运行。远程主机：`<intranet-host>`（CentOS 7）。
+通过远程 Docker daemon（socat TCP proxy）运行。远程主机：`<远程主机地址>`（CentOS 7）。
 
 ### 架构
 
 ```
-本机 (Windows)                          远程主机 <intranet-host> (CentOS 7)
+本机 (Windows)                          远程主机 <远程主机地址> (CentOS 7)
 ┌─────────────────┐                    ┌──────────────────────────────────┐
 │ go test         │  DOCKER_HOST ──→   │ socat proxy (容器)               │
 │ testcontainers  │  tcp:23750         │   0.0.0.0:23750 → /var/run/      │
@@ -196,7 +196,7 @@ config.yaml                   ← 非敏感默认值(端口, 日志级别, OTel 
 
 ```bash
 # 远程 Docker daemon 的 socat TCP proxy 地址
-export DOCKER_HOST=tcp://<intranet-host>:23750
+export DOCKER_HOST=tcp://<远程主机地址>:23750
 # 远程 Docker 无法拉取 ryuk 镜像时必须禁用（ryuk 是 testcontainers 的清理 sidecar）
 export TESTCONTAINERS_RYUK_DISABLED=true
 ```
@@ -211,7 +211,7 @@ cp server/.env.example server/.env  # 然后按需修改
 通过 SSH 连到远程主机后执行：
 
 ```bash
-ssh root@<intranet-host>
+ssh root@<远程主机地址>
 
 # 1. 确保 Docker 服务运行
 sudo systemctl start docker
@@ -228,7 +228,7 @@ docker run -d --name aether-postgres --restart unless-stopped \
   -p 5433:5432 \
   --security-opt seccomp=unconfined \
   -e POSTGRES_USER=aether \
-  -e POSTGRES_PASSWORD=<redacted> \
+  -e POSTGRES_PASSWORD=<口令> \
   -e POSTGRES_DB=aether_dev \
   postgres:16-alpine
 ```
@@ -241,11 +241,11 @@ docker run -d --name aether-postgres --restart unless-stopped \
 
 ```bash
 # 从本机检查 Docker proxy 可达
-curl -s http://<intranet-host>:23750/_ping  # 应返回 OK
+curl -s http://<远程主机地址>:23750/_ping  # 应返回 OK
 
 # 从本机检查 dev PG 可达
 # (无 psql 时用 Go 的 /dev/tcp 探测)
-timeout 2 bash -c "echo > /dev/tcp/<intranet-host>/5433" && echo "PG OPEN" || echo "PG CLOSED"
+timeout 2 bash -c "echo > /dev/tcp/<远程主机地址>/5433" && echo "PG OPEN" || echo "PG CLOSED"
 ```
 
 ### 跑测试
@@ -275,7 +275,7 @@ go test -v -count=1 -timeout=180s ./cmd/migrate/...
 
 ```bash
 # 1. SSH 到远程主机检查
-ssh root@<intranet-host>
+ssh root@<远程主机地址>
 
 # 2. 检查 Docker 服务
 systemctl is-active docker  # 应为 active
@@ -291,7 +291,7 @@ docker run -d --name docker-api-proxy --restart unless-stopped \
 
 docker run -d --name aether-postgres --restart unless-stopped \
   -p 5433:5432 --security-opt seccomp=unconfined \
-  -e POSTGRES_USER=aether -e POSTGRES_PASSWORD=<redacted> \
+  -e POSTGRES_USER=aether -e POSTGRES_PASSWORD=<口令> \
   -e POSTGRES_DB=aether_dev postgres:16-alpine
 ```
 
@@ -299,7 +299,7 @@ docker run -d --name aether-postgres --restart unless-stopped \
 
 测试容器积累占满了远程主机磁盘：
 ```bash
-ssh root@<intranet-host> "docker container prune -f && docker image prune -f"
+ssh root@<远程主机地址> "docker container prune -f && docker image prune -f"
 ```
 
 **症状：testcontainers 报 ryuk 超时**
@@ -309,11 +309,11 @@ ssh root@<intranet-host> "docker container prune -f && docker image prune -f"
 ### 注意事项
 
 1. **不要误删 socat proxy 容器**：清理测试容器时**只删 postgres 测试容器**，不删
-   `docker-api-proxy` 和 `aether-postgres`。testcontainers 创建的容器名含 `testdb_` 前缀，
-   可据此区分。
+   `docker-api-proxy` 和 `aether-postgres`。testcontainers 创建的容器名是随机的，没有固定
+   前缀；按镜像区分：镜像是 `postgres:16-alpine` 而名字不是 `aether-postgres` 的就是测试容器。
 2. **磁盘空间**：远程主机磁盘有限（CentOS 7 虚拟机），testcontainers 每次测试创建
-   临时 PG 容器，正常会自动销毁。如果 ryuk 被禁用（`RYUK_DISABLED=true`），临时容器
-   不会自动清理——定期手动 prune。
+   临时 PG 容器。`pkg/db/testdb.go` 让每个测试进程的容器在 15 分钟后自行退出并删除
+   （ryuk 在远程 Docker 上被禁用，靠不了它回收）；仍建议定期检查有没有残留。
 3. **CentOS 7 seccomp**：PG 16 的 initdb 用了 CentOS 7 默认 seccomp 拒绝的 syscall。
    `testdb.go` 的 `startContainer()` 已设 `seccomp=unconfined`（针对 testcontainers
    创建的 PG）；dev PG 容器也需手动加 `--security-opt seccomp=unconfined`。

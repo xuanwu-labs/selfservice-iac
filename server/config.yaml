@@ -17,14 +17,14 @@ log_level: "info"
 
 data:
   database:
-    host: "<intranet-host>"        # dev PG (aether-postgres container)
+    host: ""                     # 内网地址不入库：用 AETHER_DATA_DATABASE_HOST 设置
     port: 5433
     user: "aether"
     database: "aether_dev"
     ssl_mode: "disable"
     max_conns: 10
     timeout: "5s"
-    password: "<redacted>"     # dev PG password (remote Docker aether-postgres)
+    password: ""                  # 口令不入库：用 AETHER_DATA_DATABASE_PASSWORD 设置
   redis:
     addr: ""                     # empty = Redis disabled
     # password: local dev can set here; production use AETHER_DATA_REDIS_PASSWORD
