@@ -3,6 +3,7 @@ package repo_test
 import (
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -12,9 +13,10 @@ import (
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
 
-func modArgs(name string) (generated.CreateModuleParams, generated.CreateModuleVersionParams) {
+func modArgs(name string, ownerTeamID int64) (generated.CreateModuleParams, generated.CreateModuleVersionParams) {
 	return generated.CreateModuleParams{
-			ID: utils.GenerateID(), Name: name, GitSource: "http://git.example.com/" + name + ".git",
+			OwnerTeamID: ownerTeamID,
+			ID:          utils.GenerateID(), Name: name, GitSource: "http://git.example.com/" + name + ".git",
 			ModulePath: "atomic/" + name, Status: "validated",
 		},
 		generated.CreateModuleVersionParams{
@@ -35,7 +37,8 @@ func TestModuleRepo_RegisterOrBumpVersion_NewModule(t *testing.T) {
 	r := repo.NewModuleRepo(pool)
 	ctx := t.Context()
 
-	modArg, verArg := modArgs("bump-new-" + envSuffix(t))
+	team := seedOwnerTeam(t, pool) // modules.owner_team_id needs a row to point at
+	modArg, verArg := modArgs("bump-new-"+envSuffix(t), team.ID)
 	mod, ver, err := r.RegisterOrBumpVersion(ctx, modArg, verArg)
 	require.NoError(t, err)
 	assert.Equal(t, modArg.Name, mod.Name)
@@ -55,7 +58,8 @@ func TestModuleRepo_RegisterOrBumpVersion_Bump(t *testing.T) {
 	r := repo.NewModuleRepo(pool)
 	ctx := t.Context()
 
-	modArg, verArg := modArgs("bump-same-" + envSuffix(t))
+	team := seedOwnerTeam(t, pool) // modules.owner_team_id needs a row to point at
+	modArg, verArg := modArgs("bump-same-"+envSuffix(t), team.ID)
 	mod1, _, err := r.RegisterOrBumpVersion(ctx, modArg, verArg)
 	require.NoError(t, err)
 
@@ -86,7 +90,8 @@ func TestModuleRepo_RegisterOrBumpVersion_DuplicateVersion(t *testing.T) {
 	r := repo.NewModuleRepo(pool)
 	ctx := t.Context()
 
-	modArg, verArg := modArgs("bump-dup-" + envSuffix(t))
+	team := seedOwnerTeam(t, pool) // modules.owner_team_id needs a row to point at
+	modArg, verArg := modArgs("bump-dup-"+envSuffix(t), team.ID)
 	_, _, err := r.RegisterOrBumpVersion(ctx, modArg, verArg)
 	require.NoError(t, err)
 
@@ -95,4 +100,21 @@ func TestModuleRepo_RegisterOrBumpVersion_DuplicateVersion(t *testing.T) {
 	_, _, err = r.RegisterOrBumpVersion(ctx, modArg, verArg2)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, repo.ErrModuleVersionAlreadyRegistered)
+}
+
+// seedOwnerTeam creates the team the test modules belong to, in the same
+// database as those modules: modules.owner_team_id is a foreign key.
+func seedOwnerTeam(t *testing.T, pool *pgxpool.Pool) *generated.Team {
+	t.Helper()
+	team, err := generated.New(pool).CreateTeam(t.Context(), generated.CreateTeamParams{
+		ID:         utils.GenerateID(),
+		Name:       "DBA Team",
+		Slug:       "dba",
+		Kind:       "dba",
+		Status:     "active",
+		TagsJson:   []byte(`{}`),
+		PolicyJson: []byte(`{}`),
+	})
+	require.NoError(t, err)
+	return &team
 }

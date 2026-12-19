@@ -34,6 +34,8 @@ func setupEnvTenantTestDB(t *testing.T) (*repo.EnvironmentRepo, *repo.TenantRepo
 		DisplayName:      "Test Env",
 		Stage:            "dev",
 		Region:           "cn-hangzhou",
+		NetworkTopology:  "shared",
+		Status:           "active",
 		TagNamespaceJson: []byte(`{}`),
 	})
 	require.NoError(t, err)
@@ -44,6 +46,7 @@ func setupEnvTenantTestDB(t *testing.T) (*repo.EnvironmentRepo, *repo.TenantRepo
 		Name:             "Test Tenant",
 		IsolationLevel:   "vpc-per-env",
 		Kind:             "internal",
+		Status:           "active",
 		TagNamespaceJson: []byte(`{}`),
 	})
 	require.NoError(t, err)
@@ -72,10 +75,16 @@ func TestEnvironmentRepo_CRUD(t *testing.T) {
 	assert.GreaterOrEqual(t, len(list), 5)
 
 	// Update — change display name + region.
+	// Update replaces the whole row: carry the created values along.
 	updated, err := r.Update(c, generated.UpdateEnvironmentParams{
-		ID:          env.ID,
-		DisplayName: "Updated Env",
-		Region:      "cn-shanghai",
+		ID:               env.ID,
+		DisplayName:      "Updated Env",
+		Stage:            env.Stage,
+		CloudAccountID:   env.CloudAccountID,
+		Region:           "cn-shanghai",
+		NetworkTopology:  env.NetworkTopology,
+		TagNamespaceJson: env.TagNamespaceJson,
+		Status:           env.Status,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "Updated Env", updated.DisplayName)
@@ -108,10 +117,15 @@ func TestTenantRepo_CRUD(t *testing.T) {
 	assert.GreaterOrEqual(t, len(list), 2)
 
 	// Update — change name + isolation level.
+	// Update replaces the whole row: carry the created values along.
 	updated, err := r.Update(c, generated.UpdateTenantParams{
-		ID:             tenant.ID,
-		Name:           "Updated Tenant",
-		IsolationLevel: "account-per-env",
+		ID:               tenant.ID,
+		Name:             "Updated Tenant",
+		IsolationLevel:   "account-per-env",
+		Kind:             tenant.Kind,
+		OwnerTeamID:      tenant.OwnerTeamID,
+		TagNamespaceJson: tenant.TagNamespaceJson,
+		Status:           tenant.Status,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "Updated Tenant", updated.Name)

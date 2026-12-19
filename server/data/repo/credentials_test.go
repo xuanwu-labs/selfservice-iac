@@ -60,7 +60,6 @@ func TestCredentialCreateListResolveRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
 	assert.True(t, listed[0].HasSecret)
-	assert.Empty(t, listed[0].Username, "username returned ok (non-secret)") // username is the public id
 	assert.Equal(t, "oauth2", listed[0].Username)
 
 	// Resolve: returns plaintext only here. Caller MUST zero after use.

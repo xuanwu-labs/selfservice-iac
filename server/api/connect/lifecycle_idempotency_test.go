@@ -35,8 +35,8 @@ func TestGetRequestByIdempotencyKey_StatusFilter(t *testing.T) {
 	var cid int64
 	err := pool.QueryRow(ctx, `
 		WITH tm AS (
-			INSERT INTO teams (id, name, slug)
-			VALUES (910000000001, 'idem-team', 'idem-team')
+			INSERT INTO teams (id, name, slug, kind)
+			VALUES (910000000001, 'idem-team', 'idem-team', 'platform')
 			ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
 			RETURNING id
 		), m AS (
@@ -51,8 +51,8 @@ func TestGetRequestByIdempotencyKey_StatusFilter(t *testing.T) {
 			ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version
 			RETURNING id
 		)
-		INSERT INTO catalog_items (id, module_version_id, display_name)
-		VALUES (910000000004, (SELECT id FROM mv), 'Idem Item')
+		INSERT INTO catalog_items (id, module_version_id, display_name, owner_team_id)
+		VALUES (910000000004, (SELECT id FROM mv), 'Idem Item', (SELECT id FROM tm))
 		ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name
 		RETURNING id`).Scan(&cid)
 	if err != nil {

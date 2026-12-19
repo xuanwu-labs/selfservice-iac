@@ -9,6 +9,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/xuanwu-labs/selfservice-iac/server/internal/utils"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db/generated"
 )
@@ -16,12 +17,16 @@ import (
 func TestRecordStack_InsertsRowAndPinsRuleSet(t *testing.T) {
 	pool := db.New(t)
 	r := NewLifecycleRepo(pool, "")
+	// RecordStack mints the stack id with snowflake.
+	if err := utils.Init(0, 0); err != nil {
+		t.Fatalf("snowflake init: %v", err)
+	}
 
 	// Seed the FK chain: team → module → module_version → catalog_item.
 	var cid int64
 	err := pool.QueryRow(context.Background(), `
 		WITH tm AS (
-			INSERT INTO teams (id, name, slug) VALUES (920000000001, 'rs-team', 'rs-team')
+			INSERT INTO teams (id, name, slug, kind) VALUES (920000000001, 'rs-team', 'rs-team', 'platform')
 			ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name RETURNING id
 		), m AS (
 			INSERT INTO modules (id, name, git_source, module_path, provider, owner_team_id)
@@ -32,8 +37,8 @@ func TestRecordStack_InsertsRowAndPinsRuleSet(t *testing.T) {
 			VALUES (920000000003, (SELECT id FROM m), 'v0.0.1', 'cafe')
 			ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version RETURNING id
 		)
-		INSERT INTO catalog_items (id, module_version_id, display_name, layer_logical_id)
-		VALUES (920000000004, (SELECT id FROM mv), 'RS Item', 'global')
+		INSERT INTO catalog_items (id, module_version_id, display_name, layer_logical_id, owner_team_id)
+		VALUES (920000000004, (SELECT id FROM mv), 'RS Item', 'global', (SELECT id FROM tm))
 		ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name
 		RETURNING id`).Scan(&cid)
 	if err != nil {
