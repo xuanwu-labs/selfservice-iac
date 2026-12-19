@@ -1090,10 +1090,13 @@ func (h *AdminHandler) DeleteCatalogCategory(
 	if h.pool == nil {
 		return nil, errInternal("db pool not configured")
 	}
-	// Check for references before deleting. Best effort: if the count query
-	// fails, fall through and let the delete below surface the real error.
+	// The reference count protects catalog items from losing their category,
+	// so a count that cannot be read refuses the delete rather than skipping
+	// the check.
 	var refCount int
-	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM catalog_items WHERE category = $1`, req.Msg.LogicalId).Scan(&refCount)
+	if err := h.pool.QueryRow(ctx, `SELECT count(*) FROM catalog_items WHERE category = $1`, req.Msg.LogicalId).Scan(&refCount); err != nil {
+		return nil, errInternal("count category references: %v", err)
+	}
 	if refCount > 0 {
 		return nil, failedPrecondition("category %q is used by %d catalog item(s); reassign them first", req.Msg.LogicalId, refCount)
 	}
