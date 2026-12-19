@@ -122,9 +122,14 @@ make proto-gen      # 生成 proto/Connect-RPC 代码
 
 ## 提交规范
 
-- 一个 change 对应一个 PR(或多个聚焦 PR)
-- commit message 中文/英文均可,建议:`<scope>: <描述>`
-- PR 必须通过 `make build` + `make test` + `make lint`(CI 自动检查)
+与 `openspec/config.yaml` 的 `rules.git`、`server/AGENTS.md` 一致，那两处为准：
+
+- 一个 change 对应一个分支（`feat/<change-name>`），一个提交只做一件事
+- commit message 全英文，格式为 Conventional Commits：`type(scope): subject`
+  - type：`feat` / `fix` / `docs` / `refactor` / `test` / `chore` / `perf` / `build` / `ci`
+  - subject：祈使句、小写、结尾不加句号，不超过 72 字符；正文每行不超过 72 字符
+- 禁止提交密码、密钥、内网 IP、个人 DSN
+- PR 必须通过 `make build` + `make test` + `make lint`(CI 自动检查)；改到数据库或迁移时再跑 `make test-db`
 - 涉及架构决策的改动,需先更新 `openspec/` 对应 design.md
 
 ## 问题与讨论
