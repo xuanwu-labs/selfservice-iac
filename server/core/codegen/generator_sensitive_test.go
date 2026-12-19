@@ -196,6 +196,46 @@ func TestGenerate_SensitiveVar_NonEmptyDefault_Errors(t *testing.T) {
 	assert.Empty(t, fs, "nothing is generated for a refused contract")
 }
 
+// TestGenerate_SensitiveVar_DefaultKinds pins which contract defaults a
+// sensitive variable may carry: the empty string only. Defaults of other
+// scalar kinds are refused like any non-empty value, whatever their rendered
+// shape.
+func TestGenerate_SensitiveVar_DefaultKinds(t *testing.T) {
+	tests := []struct {
+		name    string
+		deflt   any
+		wantErr bool
+	}{
+		{name: "empty string is carried", deflt: "", wantErr: false},
+		{name: "non-empty string is refused", deflt: "x", wantErr: true},
+		{name: "number is refused", deflt: float64(0), wantErr: true},
+		{name: "boolean is refused", deflt: false, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := newGenerator()
+			_, err := g.Generate(context.Background(), codegen.CodegenInput{
+				Meta:         pathgenerator.StackMeta{Layer: "middleware", Tenant: "t", Component: "rds", Env: "prod"},
+				PathTemplate: tmplMiddleware,
+				Contract: &registry.Contract{
+					Variables: []registry.ContractVariable{
+						{Name: "password", Type: "string", Sensitive: true, Default: tt.deflt},
+					},
+				},
+				Cardinality:   "single",
+				ModuleSource:  "x",
+				ComponentName: "rds",
+				Backend:       codegen.BackendConfig{Kind: "s3", Bucket: "b", Region: "r"},
+			})
+			if tt.wantErr {
+				assert.ErrorIs(t, err, codegen.ErrSensitiveDefaultNotEmpty)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
 // TestGenerate_NoSensitiveVars_UnchangedOutput guards the compatibility rule:
 // when the contract has NO sensitive variables the output must be exactly
 // what the previous generator produced — in particular NO variables.tf file

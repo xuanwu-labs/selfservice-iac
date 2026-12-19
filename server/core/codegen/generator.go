@@ -505,13 +505,13 @@ func sensitiveVarDecls(contract *registry.Contract) ([]sensitiveVarDecl, error) 
 		decl := sensitiveVarDecl{Name: v.Name, TypeExpr: typeExpr}
 		if v.Default != nil {
 			// Complex defaults (already nilled out by the extractor's
-			// scalarDefault rule) never reach here.
-			if expr := renderHCLValue(v.Default); expr == `""` {
-				decl.DefaultExpr = expr
-			} else {
-				// The value is deliberately left out of the error.
+			// scalarDefault rule) never reach here. Only the empty string is
+			// a legitimate default for a secret ("unset"); any other value is
+			// kept out of both the generated file and the error.
+			if s, ok := v.Default.(string); !ok || s != "" {
 				return nil, fmt.Errorf("%w: %s: remove the default from the module", ErrSensitiveDefaultNotEmpty, v.Name)
 			}
+			decl.DefaultExpr = `""`
 		}
 		out = append(out, decl)
 	}
