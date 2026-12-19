@@ -1833,10 +1833,6 @@ func encodeFormValues(m map[string]string) ([]byte, string, error) {
 	return b, hex.EncodeToString(sum[:]), nil
 }
 
-// scrubbedPlaceholder is what migration 025 wrote over the plaintext
-// sensitive values of requests stored before sealing existed.
-const scrubbedPlaceholder = "<scrubbed>"
-
 // redactSealedFormValues blanks every form value that must not leave the
 // server: sealed envelopes (D51: the API never echoes ciphertext) and the
 // migration-025 placeholder that replaced older plaintext. Ordinary values
@@ -1847,7 +1843,7 @@ func redactSealedFormValues(m map[string]string) map[string]string {
 	}
 	out := make(map[string]string, len(m))
 	for k, v := range m {
-		if secrets.IsSealed(v) || v == scrubbedPlaceholder {
+		if secrets.IsSealed(v) || v == secrets.ScrubbedPlaceholder {
 			out[k] = ""
 			continue
 		}

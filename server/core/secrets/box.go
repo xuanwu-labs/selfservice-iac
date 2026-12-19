@@ -23,6 +23,12 @@ import (
 // Version 1 = AES-256-GCM via SecretStore, AAD = MakeAAD("request-var", varName).
 const SealedPrefix = "secbox:v1:"
 
+// ScrubbedPlaceholder is what migration 025 wrote over the plaintext value
+// of sensitive request variables stored before sealing existed. The
+// migration (both copies), the API and the unsealing step agree on this
+// spelling; a test checks the SQL against this constant.
+const ScrubbedPlaceholder = "<scrubbed>"
+
 // requestVarAADKind is the AAD kind binding sealed values to request
 // variables. Distinct from the credentials-table kinds ("git", "state", ...)
 // so a sealed form value cannot decrypt as a credential blob or vice versa.

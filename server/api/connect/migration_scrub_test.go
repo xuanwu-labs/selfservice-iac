@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/xuanwu-labs/selfservice-iac/server/core/secrets"
 	"github.com/xuanwu-labs/selfservice-iac/server/pkg/db"
 )
 
@@ -34,6 +35,20 @@ func migrationUp(t *testing.T, name string) string {
 	body, _, ok := strings.Cut(after, "-- +goose Down")
 	require.True(t, ok, "no Down section in %s", name)
 	return strings.TrimSpace(body)
+}
+
+// TestMigration025_WritesTheSharedPlaceholder pins the spelling the scrub
+// migration and the API agree on: the migration writes a fixed placeholder
+// over plaintext secrets and the API answers an empty string for it. Both
+// copies of the migration are checked against the shared constant, so the
+// SQL cannot drift from the Go side unnoticed.
+func TestMigration025_WritesTheSharedPlaceholder(t *testing.T) {
+	quoted := `'"` + secrets.ScrubbedPlaceholder + `"'::jsonb`
+	for _, dir := range []string{"../../cmd/migrate/migrations", "../../pkg/db/migrations"} {
+		raw, err := os.ReadFile(filepath.Join(dir, "025_scrub_request_secrets.sql"))
+		require.NoError(t, err, dir)
+		assert.Contains(t, string(raw), quoted, "%s must replace plaintext with the shared placeholder", dir)
+	}
 }
 
 func TestMigration025_ScrubsPlaintextSensitiveValues(t *testing.T) {
