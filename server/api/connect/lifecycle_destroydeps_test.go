@@ -25,7 +25,7 @@ func seedDestroyChain(t *testing.T, pool *pgxpool.Pool, deployVswitch bool) (vpc
 	// Reuse the idempotent seed chain helper shape from the idempotency test.
 	var mvVPC, mvVSW int64
 	stmts := []string{
-		`INSERT INTO teams (id, name, slug) VALUES (940000000001, 'dep-team', 'dep-team')
+		`INSERT INTO teams (id, name, slug, kind) VALUES (940000000001, 'dep-team', 'dep-team', 'platform')
 		 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
 		`INSERT INTO modules (id, name, git_source, module_path, provider, owner_team_id)
 		 VALUES (940000000002, 'vpc', 'http://g.example/x.git', 'atomic/vpc', 'aliyun', 940000000001)
@@ -42,11 +42,11 @@ func seedDestroyChain(t *testing.T, pool *pgxpool.Pool, deployVswitch bool) (vpc
 		`INSERT INTO module_dependencies (id, module_version_id, variable_name, depends_on_layer, depends_on_module, output_key, required)
 		 VALUES (940000000006, 940000000005, 'vpc_id', 'global', 'vpc', 'vpc_id', true)
 		 ON CONFLICT (id) DO UPDATE SET variable_name = EXCLUDED.variable_name`,
-		`INSERT INTO catalog_items (id, module_version_id, display_name, layer_logical_id)
-		 VALUES (940000000007, 940000000004, 'VPC', 'global')
+		`INSERT INTO catalog_items (id, module_version_id, display_name, layer_logical_id, owner_team_id)
+		 VALUES (940000000007, 940000000004, 'VPC', 'global', 940000000001)
 		 ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name`,
-		`INSERT INTO catalog_items (id, module_version_id, display_name, layer_logical_id)
-		 VALUES (940000000008, 940000000005, 'VSwitch', 'global')
+		`INSERT INTO catalog_items (id, module_version_id, display_name, layer_logical_id, owner_team_id)
+		 VALUES (940000000008, 940000000005, 'VSwitch', 'global', 940000000001)
 		 ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name`,
 		`INSERT INTO stacks (id, stack_id, catalog_item_id, layer, component, env, owner_team_id,
 		                   repo_path, state_key, terramate_tags_json, pinned_commit, migration_status, version, created_at, updated_at)
@@ -113,6 +113,26 @@ func TestDestroyStack_GatePassesWithoutDownstream(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "downstream") || strings.Contains(err.Error(), "先销毁") {
 		t.Fatalf("dependency gate fired although no downstream is deployed: %v", err)
+	}
+}
+
+// The dependency gate runs before the node check: a caller that confirmed
+// the component name still learns which stacks to destroy first, even on a
+// node that cannot run a destroy.
+func TestDestroyStack_GateRunsBeforeNodeCheck(t *testing.T) {
+	pool := db.New(t)
+	h := NewLifecycleHandler(pool, nil, nil)
+	vpcStackID, _ := seedDestroyChain(t, pool, true)
+
+	_, err := h.DestroyStack(context.Background(), connect.NewRequest(&lifecyclev1.DestroyStackRequest{
+		StackId:          itoa(vpcStackID),
+		ConfirmComponent: "vpc",
+	}))
+	if err == nil {
+		t.Fatal("destroy must be blocked while a downstream stack is deployed")
+	}
+	if msg := err.Error(); !strings.Contains(msg, "先销毁") || strings.Contains(msg, "not configured") {
+		t.Fatalf("the dependency gate must answer before the node check, got: %v", err)
 	}
 }
 

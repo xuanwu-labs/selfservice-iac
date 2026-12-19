@@ -1951,11 +1951,6 @@ func (h *LifecycleHandler) DestroyStack(
 	if err != nil {
 		return nil, err
 	}
-	if h.destroyRunner == nil || h.destroyRepo == nil || h.planCtxRes == nil {
-		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
-			"destroy is not configured on this node")
-	}
-
 	// 1. Load the stack row (repo path + owning team + catalog item).
 	var repoPath, stackEnv, stackComponent string
 	var ownerTeamID int64
@@ -1966,18 +1961,6 @@ func (h *LifecycleHandler) DestroyStack(
 	if err != nil {
 		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_REQUEST_NOT_FOUND, connect.CodeNotFound,
 			"资源栈 %q 不存在或已销毁", in.StackId)
-	}
-
-	// W30 (agent-found C5): API-level high-risk confirmation. The caller must
-	// echo the component name — the same token the UI's typed-name modal
-	// collects — so a bare scripted call can no longer destroy a stack.
-	if in.ConfirmComponent == "" {
-		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
-			"高危操作：请提供 confirm_component（须等于组件名 %q）后重试", stackComponent)
-	}
-	if in.ConfirmComponent != stackComponent {
-		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
-			"confirm_component %q 与组件名 %q 不一致，已拒绝销毁", in.ConfirmComponent, stackComponent)
 	}
 
 	// W18 dependency gate: block the destroy while DEPLOYED downstream
@@ -2012,6 +1995,25 @@ func (h *LifecycleHandler) DestroyStack(
 			return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
 				"存在下游依赖资源，请先销毁：%s（它们引用了本资源的输出）", strings.Join(blockers, "、"))
 		}
+	}
+
+	// W30 (agent-found C5): API-level high-risk confirmation. The caller must
+	// echo the component name — the same token the UI's typed-name modal
+	// collects — so a bare scripted call can no longer destroy a stack.
+	if in.ConfirmComponent == "" {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"高危操作：请提供 confirm_component（须等于组件名 %q）后重试", stackComponent)
+	}
+	if in.ConfirmComponent != stackComponent {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"confirm_component %q 与组件名 %q 不一致，已拒绝销毁", in.ConfirmComponent, stackComponent)
+	}
+
+	// The dependency gate runs first: it needs only the database, so a caller
+	// learns which stacks to destroy first before anything about this node.
+	if h.destroyRunner == nil || h.destroyRepo == nil || h.planCtxRes == nil {
+		return nil, pkgerrors.New(commonv1.ErrorCode_ERROR_CODE_STATE_CONFLICT, connect.CodeFailedPrecondition,
+			"destroy is not configured on this node")
 	}
 
 	// 2. Resolve cloud credentials (same path as plan/apply).
